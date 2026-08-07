@@ -1,0 +1,205 @@
+name: sca-infra
+
+# 基础设施 7 件套编排：MySQL 8.4 + Redis 7.4 + Nacos 2.4 + PostgreSQL 18 + Elasticsearch 8.19 + MongoDB 8 + XXL-JOB 3.4
+# 端口/账号与后端 application.yml 默认值对齐（spring-cloud-alibaba/CLAUDE.md §10 + §3）
+# 技术栈用途落位（《技术栈调整.md》推荐方案 A）：
+#   MySQL     → 业务主库（认证/系统/文章）
+#   PostgreSQL→ 评论库（sca_comment）
+#   MongoDB   → 日志/行为埋点/文章草稿箱（sca_log）
+#   ES        → 文章+评论全文检索（ik 分词，仅检索索引）
+#   XXL-JOB   → ES 增量同步 / 回写阅读量 / 归档操作日志
+
+services:
+  # MySQL 8.4：业务主库（认证/系统/文章库），仅宿主回环地址暴露，防止外部直连
+  mysql:
+    image: mysql:8.4.3
+    container_name: sca-mysql
+    restart: unless-stopped
+    environment:
+      # 以下变量被 MySQL 官方镜像 docker-entrypoint.sh 消费：初始化 root 密码与默认库
+      MYSQL_ROOT_PASSWORD: root          # root 密码（仅开发环境，生产必须改）
+      MYSQL_DATABASE: sca_system         # 初始化时创建的默认库
+      # 供 01-nacos-db.sh 创建 nacos 账号；同一值同步给 nacos 容器 MYSQL_SERVICE_PASSWORD（见下方 nacos 服务）
+      NACOS_DB_PASSWORD: ${NACOS_DB_PASSWORD:?必须在 .env 设置}
+      TZ: Asia/Shanghai                  # 时区：与后端 LocalDateTime 保持一致
+    command:
+      - --character-set-server=utf8mb4   # 全 UTF8 编码，避免中文乱码
+      - --collation-server=utf8mb4_unicode_ci
+      - --lower_case_table_names=1       # 表名大小写不敏感（Windows/macOS 开发机兼容）
+    ports:
+      - "127.0.0.1:3306:3306"           # 仅本机可访问，端口 3306
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # 首次启动自动执行 script/sql/mysql/ 下带数字前缀的基础设施脚本（01/02/03/06 按序执行；
+      # 业务建表脚本 04/05 已删除，业务表改由各服务启动时 Flyway 自动迁移创建）
+      # 注意：官方镜像 docker-entrypoint.sh 只遍历 initdb.d 下的直接子文件（不递归子目录），
+      # 且 seed.sql / fix-mojibake.sql 为手动脚本不可自动执行，故逐文件挂载 01-06
+      - ../sql/mysql/01-nacos-db.sh:/docker-entrypoint-initdb.d/01-nacos-db.sh:ro
+      - ../sql/mysql/02-nacos-schema.sql:/docker-entrypoint-initdb.d/02-nacos-schema.sql:ro
+      - ../sql/mysql/03-nacos-config.sql:/docker-entrypoint-initdb.d/03-nacos-config.sql:ro
+      - ../sql/mysql/06-xxl-job.sql:/docker-entrypoint-initdb.d/06-xxl-job.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  # Redis 7.4：分布式缓存 + Sa-Token 会话存储，AOF 持久化
+  redis:
+    image: redis:7.4.2
+    container_name: sca-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "rootpass"]
+    ports:
+      - "127.0.0.1:6379:6379"           # 仅本机可访问，端口 6379
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "rootpass", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Nacos 2.4：注册配置中心，standalone 单机 + MySQL 持久化（替代默认 Derby）
+  nacos:
+    image: nacos/nacos-server:v2.4.3
+    container_name: sca-nacos
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      MODE: standalone
+      PREFER_HOST_MODE: hostname
+      # === 认证（改造前 NACOS_AUTH_ENABLE=false，任意可读写）===
+      # 以下变量注入到 nacos 容器，被镜像内部 application.properties 消费：NACOS_AUTH_ENABLE/TOKEN 系列绑定 nacos.core.auth.*（JWT 认证），NACOS_AUTH_IDENTITY_* 绑定 serverIdentity（运维请求身份识别）
+      NACOS_AUTH_ENABLE: "true"
+      NACOS_AUTH_TOKEN_SECRET_KEY: ${NACOS_AUTH_TOKEN_SECRET_KEY:?必须在 .env 设置}
+      # 兼容：Nacos 2.4.3 镜像默认 application.properties 读取旧变量名 NACOS_AUTH_TOKEN 作为 JWT secret key
+      # 注意：镜像中 nacos.core.auth.plugin.nacos.token.secret.key=${NACOS_AUTH_TOKEN}，故 NACOS_AUTH_TOKEN 必须为 Base64 ≥32 字节密钥
+      NACOS_AUTH_TOKEN: ${NACOS_AUTH_TOKEN_SECRET_KEY:?必须在 .env 设置}
+      NACOS_AUTH_IDENTITY_KEY: serverIdentity
+      NACOS_AUTH_IDENTITY_VALUE: ${NACOS_AUTH_IDENTITY_VALUE:?必须在 .env 设置}
+      NACOS_AUTH_ENABLE_USER_AGENT_AUTH_WHITE: "false"
+      # === MySQL 持久化（改造前 Derby 内嵌，容器重建即丢配置）===
+      # 以下变量注入到 nacos 容器，组成 Nacos 持久化到 MySQL 的 DataSource：SPRING_DATASOURCE_PLATFORM 指定库类型，MYSQL_SERVICE_* 指定 host/port/库名/账号密码，被 Nacos 镜像 DataSource 装配消费
+      SPRING_DATASOURCE_PLATFORM: mysql
+      MYSQL_SERVICE_HOST: mysql
+      MYSQL_SERVICE_PORT: 3306
+      MYSQL_SERVICE_DB_NAME: nacos
+      MYSQL_SERVICE_USER: nacos
+      MYSQL_SERVICE_PASSWORD: ${NACOS_DB_PASSWORD:?必须在 .env 设置}
+      MYSQL_SERVICE_DB_PARAM: characterEncoding=utf8&connectTimeout=1000&socketTimeout=3000&autoReconnect=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+      JVM_XMS: 512m
+      JVM_Xmx: 512m
+      JVM_XMN: 128m
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:8848:8848"
+      - "127.0.0.1:9848:9848"
+      - "127.0.0.1:9849:9849"
+    volumes:
+      - nacos-logs:/home/nacos/logs
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8848/nacos/v1/console/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  # PostgreSQL 18：评论库（sca_comment），首次启动自动执行 script/sql/postgres 建库建表
+  postgres:
+    image: postgres:18
+    container_name: sca-postgres
+    restart: unless-stopped
+    environment:
+      # 被 PG 官方镜像 docker-entrypoint.sh 消费：初始化 postgres 超级用户密码（后端 comment 服务经 Nacos 读取同值）
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?必须在 .env 设置}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:5432:5432"           # 仅本机可访问，端口 5432
+    volumes:
+      # PG 18+ 官方镜像要求挂载 /var/lib/postgresql（数据落在其子目录，支持 pg_upgrade）
+      - pg-data:/var/lib/postgresql
+      - ../sql/postgres:/docker-entrypoint-initdb.d:ro   # 首次启动自动建 sca_comment 库与评论表
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -h 127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 15s
+
+  # Elasticsearch 8.19：全文检索索引（含 ik 中文分词），镜像构建自 script/elasticsearch/Dockerfile（见该目录说明）
+  elasticsearch:
+    build:
+      context: ../elasticsearch
+    container_name: sca-elasticsearch
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "true"
+      # 被 ES 内置 xpack.security 消费，初始化 elastic 用户密码；后端 article/comment 连 ES 用 ES_PASSWORD（需与 ELASTIC_PASSWORD 同值，见 script/CLAUDE.md §5）
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?必须在 .env 设置}
+      xpack.security.http.ssl.enabled: "false"   # 开发环境关闭 HTTPS，后端可用 http+密码连接
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"          # 限制堆内存，避免开发机 OOM
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:9200:9200"
+      - "127.0.0.1:9300:9300"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -u elastic:$$ELASTIC_PASSWORD http://127.0.0.1:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  # MongoDB 8：操作日志/行为埋点/文章草稿箱（sca_log），首次启动自动执行 script/sql/mongodb 建集合
+  mongodb:
+    image: mongo:8
+    container_name: sca-mongodb
+    restart: unless-stopped
+    environment:
+      # 被 Mongo 官方镜像 docker-entrypoint.sh 消费：初始化 root 用户；后端 common-mongo 经 Nacos 的 ${MONGO_INITDB_ROOT_PASSWORD} 读取同值
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?必须在 .env 设置}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:27017:27017"         # 仅本机可访问，端口 27017
+    volumes:
+      - mongo-data:/data/db
+      - ../sql/mongodb:/docker-entrypoint-initdb.d:ro   # 首次启动自动建 sca_log 三集合
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok", "-u", "root", "-p", "${MONGO_INITDB_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  # XXL-JOB 3.4 Admin：调度中心，调度数据持久化于 MySQL xxl_job 库（script/sql/mysql/06-xxl-job.sql）
+  xxl-job:
+    image: xuxueli/xxl-job-admin:3.4.2
+    container_name: sca-xxl-job
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      # PARAMS 注入到 xxl-job Admin 容器，被镜像作为 Spring 启动参数消费：数据源指向 MySQL 的 xxl_job 库（账号密码为开发环境 root/root，生产必须改）
+      PARAMS: "--spring.datasource.url=jdbc:mysql://mysql:3306/xxl_job?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai --spring.datasource.username=root --spring.datasource.password=root --server.port=8099"
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:8099:8099"           # 仅本机可访问，端口 8099
+    volumes:
+      - xxl-job-logs:/data/applogs
+
+volumes:
+  mysql-data:
+  redis-data:
+  nacos-logs:
+  pg-data:
+  es-data:
+  mongo-data:
+  xxl-job-logs:

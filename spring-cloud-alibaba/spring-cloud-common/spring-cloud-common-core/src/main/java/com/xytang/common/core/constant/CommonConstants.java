@@ -10,6 +10,17 @@ public final class CommonConstants {
 
     public static final String SUPER_ADMIN_ROLE_CODE = "super_admin";
 
+    /**
+     * 超级管理员保留登录 ID（0）。
+     *
+     * <p>火花 ID 恒为正大数,0 不会与任何 {@code sys_user.id} 冲突,可安全作为
+     * "不落库超管"(凭据由 Nacos 配置驱动)的固定 loginId。
+     */
+    public static final Long SUPER_ADMIN_ID = 0L;
+
+    /** 超级管理员全权限通配符(Sa-Token 权限码,使所有 @SaCheckPermission/@SaCheckRole 放行) */
+    public static final String SUPER_ADMIN_PERMS = "*:*:*";
+
     public static final int STATUS_DRAFT = 1;
     public static final int STATUS_NORMAL = 2;
     public static final int STATUS_DISABLED = 3;

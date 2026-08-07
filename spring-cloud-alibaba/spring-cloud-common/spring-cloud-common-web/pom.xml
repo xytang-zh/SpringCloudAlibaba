@@ -16,6 +16,11 @@
             <groupId>com.xytang</groupId>
             <artifactId>spring-cloud-common-core</artifactId>
         </dependency>
+        <!-- MongoDB 写入封装（操作日志切面异步落库，无 mongo 配置时不装配） -->
+        <dependency>
+            <groupId>com.xytang</groupId>
+            <artifactId>spring-cloud-common-mongo</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>

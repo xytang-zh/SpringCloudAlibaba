@@ -50,3 +50,35 @@ CREATE TABLE IF NOT EXISTS t_favorite (
     UNIQUE KEY uk_favorite_article_user (article_id, user_id)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE INDEX idx_favorite_user ON t_favorite (user_id);
+
+-- ===== 4. portal_content 公开内容表（原 script/sql/mysql/05-spring-cloud-article.sql，容器建表移除后并入本迁移）=====
+CREATE TABLE IF NOT EXISTS portal_content (
+    id              BIGINT          NOT NULL,
+    title           VARCHAR(255)    NOT NULL,
+    slug            VARCHAR(255)    NOT NULL                          COMMENT 'URL 友好标识',
+    content_type    SMALLINT        NOT NULL                          COMMENT '1=博客 2=新闻 3=产品介绍',
+    body            MEDIUMTEXT      NOT NULL                         COMMENT '正文（Markdown + HTML，XSS 清洗）',
+    summary         VARCHAR(512)    NULL,
+    cover_image     VARCHAR(255)    NULL,
+    category        VARCHAR(64)     NULL,
+    tags            VARCHAR(255)    NULL,
+    seo_title       VARCHAR(255)    NULL,
+    seo_description VARCHAR(512)    NULL,
+    seo_keywords    VARCHAR(255)    NULL,
+    og_image        VARCHAR(255)    NULL,
+    status          SMALLINT        NOT NULL DEFAULT 1                COMMENT '1=草稿 2=待审核 3=已发布 4=已下架',
+    author_id       BIGINT          NOT NULL,
+    reviewer_id     BIGINT          NULL,
+    publish_time    DATETIME        NULL,
+    creator         BIGINT          NULL,
+    create_time     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updater         BIGINT          NULL,
+    update_time     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    version         INT            NOT NULL DEFAULT 0,
+    deleted         SMALLINT        NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_portal_slug (slug)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE INDEX idx_portal_content_type_status ON portal_content (content_type, status);
+CREATE INDEX idx_portal_content_publish_time ON portal_content (publish_time);
+CREATE INDEX idx_portal_content_author_id ON portal_content (author_id);

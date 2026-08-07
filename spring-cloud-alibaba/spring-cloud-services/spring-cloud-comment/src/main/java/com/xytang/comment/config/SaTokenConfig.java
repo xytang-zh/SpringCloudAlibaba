@@ -29,6 +29,9 @@ public class SaTokenConfig implements WebMvcConfigurer {
     /** 评论列表路径前缀：GET 请求匿名放行，供游客浏览已审核评论 */
     private static final String ARTICLES_PREFIX = "/articles";
 
+    /** 评论全文搜索路径：GET /search 匿名放行（仅查已入索引的已审核评论） */
+    private static final String SEARCH_PATH = "/search";
+
     /**
      * 注册 Sa-Token 拦截器：除白名单外全部要求登录，仅"GET /articles/**"对游客放行。
      *
@@ -42,9 +45,9 @@ public class SaTokenConfig implements WebMvcConfigurer {
                 .check(r -> {
                     String method = SaHolder.getRequest().getMethod();
                     String path = SaHolder.getRequest().getRequestPath();
-                    // 游客浏览：GET 评论列表匿名放行（网关已剥离 /api/comments 前缀）
+                    // 游客浏览：GET 评论列表 / 全文搜索匿名放行（网关已剥离 /api/comments 前缀）
                     boolean publicRead = "GET".equals(method)
-                            && path.startsWith(ARTICLES_PREFIX + "/");
+                            && (path.startsWith(ARTICLES_PREFIX + "/") || SEARCH_PATH.equals(path));
                     if (!publicRead) {
                         StpUtil.checkLogin();
                     }

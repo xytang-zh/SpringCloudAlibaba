@@ -11,7 +11,7 @@
 
 `sca-fullstack-lab`（企业级一体化智能管理平台）是一个 **前后端分离的 Monorepo**：
 
-- 后端：Spring Cloud Alibaba 微服务体系（1 个网关 + 1 个认证中心 + 3 个业务服务 + 6 个公共子模块）
+- 后端：Spring Cloud Alibaba 微服务体系（1 个网关 + 1 个认证中心 + 3 个业务服务 + 7 个公共子模块）
 - 前端：Vue 3 + Vite + pnpm Monorepo（2 个独立部署应用 + 5 个共享包）
 
 | 维度 | 值 |
@@ -38,7 +38,7 @@ sca-fullstack-lab/
 │   ├── src/                        仓库级共享资源
 │   │   ├── checkstyle.xml          Checkstyle 规则（阿里规范 + 项目红线）
 │   │   └── checkstyle-suppressions.xml
-│   ├── spring-cloud-common/        公共能力下沉层（6 个子模块，packaging=pom）
+│   ├── spring-cloud-common/        公共能力下沉层（7 个子模块，packaging=pom）
 │   ├── spring-cloud-gateway/       网关服务（端口 8080）
 │   ├── spring-cloud-auth/          认证中心（端口 8081）
 │   └── spring-cloud-services/      业务服务聚合（3 个微服务，packaging=pom）
@@ -47,14 +47,12 @@ sca-fullstack-lab/
 │   ├── pnpm-workspace.yaml         workspace 声明
 │   ├── apps/                       2 个独立部署应用（admin / portal）
 │   └── packages/                   5 个共享包（ui / api / utils / types / uno-preset）
-├── docker/                         基础设施 Compose
-│   └── compose/                    docker-compose 文件（MySQL/Redis/Nacos/MinIO 等）
-├── docs/                           设计文档（按编号组织）
-│   ├── 01-项目概述.md
-│   ├── 02-技术栈选型.md
-│   ├── ...
-│   └── requirements/               需求文档
-└── scripts/                        辅助脚本（初始化、批量操作）
+├── script/                         基础设施编排与脚本（详见该目录下 CLAUDE.md）
+│   ├── docker/                     docker-compose 文件 + .env 凭据 + data 卷说明
+│   ├── elasticsearch/              ES ik 分词镜像 Dockerfile
+│   └── sql/                        初始化脚本，按数据库分组（mysql/ postgres/ mongodb/）
+├── openspec/                       规范与变更（specs/ + changes/，详见 §10 设计文档索引）
+└── todolist/                       任务清单与总览（技术栈调整后的不完善点修正）
 ```
 
 ---
@@ -80,6 +78,10 @@ sca-fullstack-lab/
 | 后端测试容器 | Testcontainers | 1.20.0 | 集成测试 |
 | 后端架构守护 | ArchUnit | 1.3.0 | 架构规则测试 |
 | 后端 HTTP Mock | WireMock | 3.9.1 | 集成测试 |
+| 数据库 | PostgreSQL | 18 | 评论库（JSONB/窗口函数/CHECK） |
+| 文档库 | MongoDB | mongo:8 | 操作日志/行为埋点/文章草稿箱 |
+| 全文检索 | Elasticsearch | 8.19.19（含 ik 8.19.19） | 文章+评论全文检索索引（已接入：Spring Data ES，见 TASK-01） |
+| 任务调度 | XXL-JOB | 3.4.2 | ES 增量同步/阅读量回写/日志归档（代码待 TASK-02 接入） |
 | JDK | OpenJDK | 21 | 语言版本 |
 | 前端框架 | Vue | 3.5+ | 视图框架 |
 | 前端语言 | TypeScript | 5.5+ | 类型安全 |
@@ -186,16 +188,16 @@ sca-fullstack-lab/
 
 | 组件 | 端口 | 用途 |
 |------|------|------|
-| MySQL | 3306 | 业务主库 |
-| PostgreSQL | 5432 | pgvector 向量库 |
+| MySQL | 3306 | 业务主库（sca_system） |
+| PostgreSQL | 5432 | 评论库（sca_comment） |
 | Redis | 6379 | 分布式缓存 |
-| MongoDB | 27017 | 文档库（对话/日志） |
-| ElasticSearch | 9200 / 9300 | 全文检索 |
+| MongoDB | 27017 | 日志/行为埋点/文章草稿箱（sca_log） |
+| ElasticSearch | 9200 / 9300 | 全文检索（ik 中文分词） |
 | Nacos | 8848 / 9848（gRPC） | 注册配置中心 |
 | Sentinel Dashboard | 8858 | 限流熔断 |
 | MinIO | 9000（API）/ 9001（控制台） | 对象存储 |
 | TDengine | 6030 / 6041 | 时序库 |
-| XXL-JOB Admin | 8099 | 调度中心 |
+| XXL-JOB Admin | 8099 | 调度中心（ES 增量同步/日志归档） |
 | Knife4j 文档 | 8080 | 网关聚合 |
 | KKFileView | 8012 | 文件预览 |
 
@@ -208,7 +210,7 @@ sca-fullstack-lab/
 详见 [`spring-cloud-alibaba/CLAUDE.md`](./spring-cloud-alibaba/CLAUDE.md)。
 
 包含 4 个一级子模块：
-- `spring-cloud-common/` — 公共能力下沉层（6 个子模块），详见 [`spring-cloud-common/CLAUDE.md`](./spring-cloud-alibaba/spring-cloud-common/CLAUDE.md)
+- `spring-cloud-common/` — 公共能力下沉层（7 个子模块，含 `common-mongo`），详见 [`spring-cloud-common/CLAUDE.md`](./spring-cloud-alibaba/spring-cloud-common/CLAUDE.md)
 - `spring-cloud-gateway/` — 网关服务，详见 [`spring-cloud-gateway/CLAUDE.md`](./spring-cloud-alibaba/spring-cloud-gateway/CLAUDE.md)
 - `spring-cloud-auth/` — 认证中心，详见 [`spring-cloud-auth/CLAUDE.md`](./spring-cloud-alibaba/spring-cloud-auth/CLAUDE.md)
 - `spring-cloud-services/` — 业务服务聚合（3 个微服务：system/article/comment），详见 [`spring-cloud-services/CLAUDE.md`](./spring-cloud-alibaba/spring-cloud-services/CLAUDE.md)
@@ -298,6 +300,59 @@ sca-fullstack-lab/
 - `fix/{模块}-{问题}` — 修复分支
 - `release/{版本号}` — 发布分支
 
+### 7.4 配置与占位符注释规范（配置讲解）
+
+> 本项目的核心读者是**学习者**。配置类文件（`application.yml`、`docker-compose.yml`、`.env*`、`pom.xml <properties>`、Nacos 配置快照 SQL）与配置消费端代码，必须让读者能回答两个问题：**「这个配置在哪生效、被谁消费？」** 和 **「这个 `${}` 占位符解析到哪个值？」（这里消费的是哪个配置中的参数？）**。
+
+#### 7.4.1 配置文件注释：三段式行尾注释
+
+配置项的注释统一采用「三段式」格式，一行写完：
+
+```
+# {key}：{一句话用途}｜生效：{消费方全限定类名或框架装配点}｜链路：{如何被读取/何时生效}
+```
+
+- **消费方**：能 `Ctrl+点击` 跳转的类，写全限定类名（如 `com.xytang.common.xxljob.config.XxlJobProperties`）；框架装配点用框架术语（如 `Spring Boot 自动装配`、`Nacos 配置中心客户端`、`Dubbo Registry`）
+- **链路**：一句话说明该配置从文件到代码的读取路径（如「启动时被 Nacos 客户端读取，用于拼接 dataId」）
+- 分组注释用 `# ==== 组名 ====`（沿用例，保持全仓库风格统一）
+
+#### 7.4.2 `${}` 占位符注释格式
+
+每个 `${...}` 占位符必须说明「解析来源 + 兜底值 + 消费组件」：
+
+| 来源类型 | 示例 | 注释模板 |
+|---------|------|---------|
+| 系统环境变量 | `${NACOS_ADDR:127.0.0.1:8848}` | `← 环境变量 NACOS_ADDR（未设置默认 127.0.0.1:8848），由操作系统注入，被 Nacos 客户端读取` |
+| Spring 内置属性 | `${spring.application.name}` | `← Spring 内置属性，来自 spring.application.name 配置，用于拼接 Nacos dataId` |
+| 组合表达式 | `${spring.application.name}-${spring.profiles.active}.yaml` | `注释整条 dataId 拼接规则` |
+
+**关键原则**：`${VAR:default}` 中，`VAR` 是**外部注入点**（环境变量 / 命令行参数 / CI 流程），`:default` 是**兜底值**。注释必须同时说明两者，并指出消费组件，禁止只写「默认值」。
+
+#### 7.4.3 配置消费端 Java 代码注释
+
+使用 `@ConfigurationProperties` / `@Value` 的类或字段，在 Javadoc / 行尾说明「配置来源」：
+
+```
+读取配置：{配置文件路径或 dataId} 中 {完整 key}（默认值 ${xxx}），由 Spring 自动装配注入
+```
+
+- `@ConfigurationProperties` 类：注明 `prefix` 与对应 Nacos dataId / application.yml 文件
+- `@Value` 字段：注明 key 与来源文件
+- 读取索引/中间件配置的类（如 `EsIndexInitializer`）：额外注明索引名来自哪个 dataId
+
+#### 7.4.4 `.env*` 与 Docker 变量注释
+
+- `.env` 中每个变量：注明「注入到 compose 的哪个 `${}`、对应哪个服务/容器、被容器内哪个组件消费」
+- `docker-compose.yml` 每个服务：注明「环境变量注入到哪个容器、端口映射用途、被哪个镜像内组件消费」
+- 新增模板文件用 `.env.example`（真实凭据文件 `.env` 禁止提交 git）
+
+#### 7.4.5 禁止项
+
+- ❌ 只写「用途」一句话，不写消费方（新人无法追溯生效链路）
+- ❌ 把 `${VAR:default}` 写成「默认值」而漏掉 `VAR` 注入点
+- ❌ 写不存在的类名/组件名（注释必须指向真实代码，可 `grep` 验证）
+- ❌ 翻译式注释（`# 端口`、`// 声明变量`）
+
 ---
 
 ## 8. 全局红线（违反即拒绝）
@@ -367,34 +422,26 @@ pnpm lint
 
 ```bash
 # 启动基础设施容器
-docker compose -f docker/compose/docker-compose.infra.yml up -d
+docker compose -f script/docker/docker-compose.yml up -d
 
 # 查看容器状态
-docker compose -f docker/compose/docker-compose.infra.yml ps
+docker compose -f script/docker/docker-compose.yml ps
 
 # 停止并清理
-docker compose -f docker/compose/docker-compose.infra.yml down
+docker compose -f script/docker/docker-compose.yml down
 ```
 
 ---
 
 ## 10. 设计文档索引
 
-仓库根 `docs/` 目录下有完整的设计文档：
+> 原 `docs/` 目录已删除，设计文档迁移至以下位置：
 
-| 编号 | 文档 |
+| 位置 | 内容 |
 |------|------|
-| 01 | 项目概述 |
-| 02 | 技术栈选型 |
-| 03 | GitHub 调研 |
-| 04 | 服务架构设计 |
-| 05 | 单点登录与会话管理 |
-| 06 | 多数据库与多数据源 |
-| 07 | 部署与 DevOps |
-| 08 | 学习路径与实施步骤 |
-| 09 | 项目需求文档 |
-| 10 | IDEA 与工程结构 |
-| 11 | 数据编码与乱码巡检 |
-| 12 | 注释规范 |
+| [`openspec/specs/`](./openspec/specs/) | 各能力域的规格（Requirement）定义，架构决策的权威依据 |
+| [`openspec/changes/`](./openspec/changes/) | OpenSpec 变更（含 proposal/design/tasks），含已归档历史 |
+| [`todolist/`](./todolist/) | 任务清单与总览（技术栈调整后的不完善点修正） |
+| `技术栈调整.md` | 技术栈用途调整决策（推荐方案 A） |
 
-> AI 在做架构决策前，建议先读相关设计文档了解上下文。
+> AI 在做架构决策前，建议先读 `openspec/specs/` 相关能力规格与 `todolist/` 任务上下文。

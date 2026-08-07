@@ -1,7 +1,7 @@
 package com.xytang.article.service.impl;
 
+import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.github.benmanes.caffeine.cache.Cache;
@@ -11,6 +11,7 @@ import com.xytang.article.dto.ArticlePageQuery;
 import com.xytang.article.entity.Article;
 import com.xytang.article.entity.Favorite;
 import com.xytang.article.entity.LikeRecord;
+import com.xytang.article.es.ArticleEsSyncService;
 import com.xytang.article.mapper.ArticleMapper;
 import com.xytang.article.mapper.FavoriteMapper;
 import com.xytang.article.mapper.LikeRecordMapper;
@@ -23,12 +24,18 @@ import com.xytang.common.core.exception.PermissionException;
 import com.xytang.common.core.response.BizCode;
 import com.xytang.common.core.response.PageResult;
 import com.xytang.common.dubbo.CommentRpcService;
+import com.xytang.common.mongo.document.ArticleDraftDoc;
+import com.xytang.common.mongo.writer.MongoLogWriter;
 import lombok.RequiredArgsConstructor;
 import org.apache.dubbo.config.annotation.DubboReference;
 import org.apache.dubbo.rpc.RpcException;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
@@ -54,11 +61,23 @@ public class ArticleServiceImpl implements ArticleService {
     /** 文章状态：已发布（游客可见） */
     private static final int STATUS_PUBLISHED = 3;
 
+    /** 阅读量 Redis 计数 Key 前缀（对齐缓存规范 spring-cloud:{service}:{biz}:{id}） */
+    private static final String VIEWS_KEY_PREFIX = "spring-cloud:article:views:";
+
+    /** 阅读量 Redis 计数 TTL 秒数（24h 基础值，加 ±10% 随机防雪崩） */
+    private static final long VIEWS_TTL_SECONDS = 24L * 60L * 60L;
+
+    /** TTL 随机抖动分母：±10% 抖动（防缓存雪崩） */
+    private static final int VIEWS_TTL_JITTER_DENOMINATOR = 10;
+
     private final ArticleMapper articleMapper;
     private final LikeRecordMapper likeRecordMapper;
     private final FavoriteMapper favoriteMapper;
     private final Cache<String, PageResult<ArticleVO>> articleListCache;
     private final HotWeightProperties hotWeight;
+    private final ObjectProvider<MongoLogWriter> mongoLogWriterProvider;
+    private final StringRedisTemplate stringRedisTemplate;
+    private final ArticleEsSyncService articleEsSyncService;
 
     /**
      * 评论数统计（Dubbo 远程调用 comment 服务）。
@@ -109,10 +128,8 @@ public class ArticleServiceImpl implements ArticleService {
         if (article == null || !Objects.equals(STATUS_PUBLISHED, article.getStatus())) {
             throw new BizException(BizCode.CONTENT_NOT_FOUND);
         }
-        // 阅读量 +1（固定 SQL 片段，无外部输入）
-        articleMapper.update(null, new UpdateWrapper<Article>()
-                .setSql("views = views + 1")
-                .eq("id", id));
+        // 阅读量 +1：走 Redis 缓冲（INCR），避免高并发直写 MySQL；落库由 XXL-JOB 定时回写
+        Long redisViews = incrementViews(id);
         ArticleDetailVO vo = new ArticleDetailVO();
         // 雪花 ID 转 String 返回，避免前端 JS Number 精度丢失
         vo.setId(String.valueOf(article.getId()));
@@ -121,12 +138,30 @@ public class ArticleServiceImpl implements ArticleService {
         vo.setContentMd(article.getContentMd());
         vo.setCoverImage(article.getCoverImage());
         vo.setAuthorId(String.valueOf(article.getAuthorId()));
-        vo.setViews(article.getViews() + 1);
+        // 阅读量口径 = MySQL 已落库值 + Redis 缓冲增量
+        vo.setViews(article.getViews() + redisViews);
         vo.setLikes(article.getLikes());
         vo.setFavorites(article.getFavorites());
         vo.setComments(resolveCommentCount(id));
         vo.setPublishTime(article.getPublishTime());
         return vo;
+    }
+
+    /**
+     * 阅读量 Redis 计数 +1（INCR 原子自增），并给新 Key 设置 TTL（±10% 随机防雪崩）。
+     *
+     * @param articleId 文章 ID
+     * @return Redis 缓冲增量值（自增后的绝对值）
+     */
+    private long incrementViews(Long articleId) {
+        String key = VIEWS_KEY_PREFIX + articleId;
+        Long increment = stringRedisTemplate.opsForValue().increment(key);
+        // 首次创建（增量为 1）时设置 TTL，防止陈旧 Key 长期堆积
+        if (increment != null && increment <= 1L) {
+            long ttl = VIEWS_TTL_SECONDS + (long) (Math.random() * VIEWS_TTL_SECONDS / VIEWS_TTL_JITTER_DENOMINATOR);
+            stringRedisTemplate.expire(key, ttl, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        return increment == null ? 0L : increment;
     }
 
     // 评论数经 Dubbo 聚合 comment 服务；comment 服务不可用时降级为 0，不影响文章详情展示
@@ -139,6 +174,23 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     /**
+     * 注册事务提交后的 ES 增量同步回调。
+     *
+     * <p>ES 同步禁止放在事务内（避免 ES 慢拖长事务与占用连接），故在事务提交后执行；
+     * 同步失败由 es_sync_task 兜底表接管，不影响业务事务。</p>
+     *
+     * @param articleId 文章 ID
+     */
+    private void syncAfterCommit(Long articleId) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                articleEsSyncService.syncArticle(articleId);
+            }
+        });
+    }
+
+    /**
      * 创建文章：状态缺省视为发布，发布时记录发布时间并初始化互动计数为 0。
      *
      * @param dto      文章创建入参
@@ -146,28 +198,25 @@ public class ArticleServiceImpl implements ArticleService {
      * @return 创建后的文章 VO
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public ArticleVO create(ArticleCreateDTO dto, Long authorId) {
-        Article article = new Article();
-        article.setTitle(dto.getTitle());
-        article.setSummary(dto.getSummary());
-        article.setContentMd(dto.getContentMd());
-        article.setSlug(dto.getSlug());
-        article.setCoverImage(dto.getCoverImage());
-        article.setColumnId(dto.getColumnId());
-        article.setAuthorId(authorId);
-        // 状态缺省视为发布；发布时记发布时间，草稿留空（重新发布时再补）
+        // 状态缺省视为发布；发布走 t_article，草稿走 MongoDB article_draft（不再在 t_article 存草稿行）
         boolean published = dto.getStatus() == null || Objects.equals(STATUS_PUBLISHED, dto.getStatus());
-        article.setStatus(published ? STATUS_PUBLISHED : STATUS_DRAFT);
         if (published) {
+            Article article = buildArticle(dto, authorId, STATUS_PUBLISHED);
             article.setPublishTime(LocalDateTime.now());
+            articleMapper.insert(article);
+            // 事务提交后同步 ES（发布即入索引）
+            syncAfterCommit(article.getId());
+            return toVO(article);
         }
-        // 初始化互动计数为 0，保证列表/详情 VO 字段始终非空
-        article.setViews(0L);
-        article.setLikes(0L);
-        article.setFavorites(0L);
-        article.setComments(0L);
-        articleMapper.insert(article);
-        return toVO(article);
+        MongoLogWriter writer = mongoWriter();
+        if (writer == null) {
+            throw new BizException(BizCode.CONTENT_NOT_FOUND);
+        }
+        ArticleDraftDoc doc = toDraftDoc(dto, authorId, null);
+        writer.saveArticleDraft(doc);
+        return toDraftVO(doc);
     }
 
     /**
@@ -184,13 +233,25 @@ public class ArticleServiceImpl implements ArticleService {
     @Transactional(rollbackFor = Exception.class)
     public ArticleVO update(ArticleCreateDTO dto, Long articleId, Long userId) {
         Article article = articleMapper.selectById(articleId);
-        if (article == null) {
-            throw new BizException(BizCode.CONTENT_NOT_FOUND);
-        }
         // 越权防护：仅作者本人可编辑，防止通过 URL 篡改他人文章
-        if (!Objects.equals(article.getAuthorId(), userId)) {
-            throw new PermissionException(BizCode.DATA_SCOPE_DENIED);
+        if (article != null) {
+            if (!Objects.equals(article.getAuthorId(), userId)) {
+                throw new PermissionException(BizCode.DATA_SCOPE_DENIED);
+            }
+            return updateArticle(dto, article);
         }
+        // t_article 无此 id：尝试按草稿（article_draft）处理
+        return updateDraft(dto, articleId, userId);
+    }
+
+    /**
+     * 更新 t_article 正式文章：草稿→发布补发布时间；发布→草稿改为写入 MongoDB 草稿并删除 t_article 行。
+     *
+     * @param dto     更新入参
+     * @param article 已存在的文章实体
+     * @return 更新后的文章 VO
+     */
+    private ArticleVO updateArticle(ArticleCreateDTO dto, Article article) {
         article.setTitle(dto.getTitle());
         article.setSummary(dto.getSummary());
         article.setContentMd(dto.getContentMd());
@@ -198,16 +259,63 @@ public class ArticleServiceImpl implements ArticleService {
         article.setCoverImage(dto.getCoverImage());
         article.setColumnId(dto.getColumnId());
         boolean published = dto.getStatus() == null || Objects.equals(STATUS_PUBLISHED, dto.getStatus());
-        // 状态流转：草稿→发布需补发布时间；发布→草稿需清空发布时间（再次发布时重新补）
         if (published && !Objects.equals(STATUS_PUBLISHED, article.getStatus())) {
+            // 草稿/待审核 → 发布：补发布时间
             article.setStatus(STATUS_PUBLISHED);
             article.setPublishTime(LocalDateTime.now());
-        } else if (!published && Objects.equals(STATUS_PUBLISHED, article.getStatus())) {
-            article.setStatus(STATUS_DRAFT);
-            article.setPublishTime(null);
+            articleMapper.updateById(article);
+            syncAfterCommit(article.getId());
+            return toVO(article);
+        }
+        if (!published && Objects.equals(STATUS_PUBLISHED, article.getStatus())) {
+            // 发布 → 草稿：内容迁入 article_draft，t_article 行删除（草稿不再占用正式表）
+            ArticleDraftDoc doc = toDraftDoc(dto, article.getAuthorId(), article.getId());
+            MongoLogWriter writer = mongoWriter();
+            if (writer == null) {
+                throw new BizException(BizCode.CONTENT_NOT_FOUND);
+            }
+            writer.saveArticleDraft(doc);
+            articleMapper.deleteById(article.getId());
+            syncAfterCommit(article.getId());
+            return toDraftVO(doc);
         }
         articleMapper.updateById(article);
+        syncAfterCommit(article.getId());
         return toVO(article);
+    }
+
+    /**
+     * 更新草稿（article_draft）：发布则落 t_article 并删除草稿；仍为草稿则更新草稿文档。
+     *
+     * @param dto       更新入参
+     * @param articleId 草稿主键（雪花 ID 的 Long 形式）
+     * @param userId    当前登录用户 ID
+     * @return 更新后的文章/草稿 VO
+     */
+    private ArticleVO updateDraft(ArticleCreateDTO dto, Long articleId, Long userId) {
+        MongoLogWriter writer = mongoWriter();
+        ArticleDraftDoc draft = writer == null ? null : writer.findArticleDraftById(String.valueOf(articleId));
+        if (draft == null) {
+            throw new BizException(BizCode.CONTENT_NOT_FOUND);
+        }
+        if (!Objects.equals(draft.getAuthorId(), userId)) {
+            throw new PermissionException(BizCode.DATA_SCOPE_DENIED);
+        }
+        boolean published = dto.getStatus() == null || Objects.equals(STATUS_PUBLISHED, dto.getStatus());
+        if (published) {
+            // 草稿 → 发布：内容写入 t_article，删除草稿文档
+            Article article = buildArticle(dto, userId, STATUS_PUBLISHED);
+            article.setPublishTime(LocalDateTime.now());
+            articleMapper.insert(article);
+            writer.deleteArticleDraft(draft.getId());
+            syncAfterCommit(article.getId());
+            return toVO(article);
+        }
+        draft.setTitle(dto.getTitle());
+        draft.setContentMd(dto.getContentMd());
+        draft.setUpdateTime(LocalDateTime.now());
+        writer.saveArticleDraft(draft);
+        return toDraftVO(draft);
     }
 
     /**
@@ -239,13 +347,17 @@ public class ArticleServiceImpl implements ArticleService {
      */
     @Override
     public PageResult<ArticleVO> pageMyDrafts(Long userId, int page, int size) {
-        // 仅作者个人可见的草稿，按更新时间倒序（最近编辑的排前面）
-        Page<Article> articlePage = new Page<>(page, size);
-        IPage<Article> result = articleMapper.selectPage(articlePage, new LambdaQueryWrapper<Article>()
-                .eq(Article::getAuthorId, userId)
-                .eq(Article::getStatus, STATUS_DRAFT)
-                .orderByDesc(Article::getUpdateTime));
-        return toPageResult(result);
+        // 草稿存 MongoDB article_draft：按作者隔离 + 更新时间倒序（最近编辑的排前面）
+        MongoLogWriter writer = mongoWriter();
+        if (writer == null) {
+            return PageResult.of(List.of(), 0L, page, size);
+        }
+        List<ArticleDraftDoc> drafts = writer.findArticleDraftsByAuthor(userId);
+        int from = (page - 1) * size;
+        int to = Math.min(from + size, drafts.size());
+        List<ArticleVO> list = from >= drafts.size() ? List.of()
+                : drafts.subList(from, to).stream().map(this::toDraftVO).collect(Collectors.toList());
+        return PageResult.of(list, (long) drafts.size(), page, size);
     }
 
     /**
@@ -338,6 +450,8 @@ public class ArticleServiceImpl implements ArticleService {
             article.setPublishTime(LocalDateTime.now());
         }
         articleMapper.updateById(article);
+        // 审核后同步：通过（→3）入索引，驳回（→4）syncArticle 自会从索引移除
+        syncAfterCommit(articleId);
     }
 
     /**
@@ -367,6 +481,15 @@ public class ArticleServiceImpl implements ArticleService {
      */
     @Override
     public ArticleDetailVO getForEdit(Long articleId, Long userId) {
+        // 草稿优先从 article_draft 读取；无则回退 t_article（正式文章/待审核）
+        MongoLogWriter writer = mongoWriter();
+        ArticleDraftDoc draft = writer == null ? null : writer.findArticleDraftById(String.valueOf(articleId));
+        if (draft != null) {
+            if (!Objects.equals(draft.getAuthorId(), userId)) {
+                throw new PermissionException(BizCode.DATA_SCOPE_DENIED);
+            }
+            return toDraftDetailVO(draft);
+        }
         Article article = articleMapper.selectById(articleId);
         if (article == null) {
             throw new BizException(BizCode.CONTENT_NOT_FOUND);
@@ -409,6 +532,8 @@ public class ArticleServiceImpl implements ArticleService {
             throw new PermissionException(BizCode.DATA_SCOPE_DENIED);
         }
         articleMapper.deleteById(articleId);
+        // 删除后从索引移除（syncArticle 查不到文章即删索引文档）
+        syncAfterCommit(articleId);
     }
 
     /**
@@ -496,6 +621,75 @@ public class ArticleServiceImpl implements ArticleService {
                 .stream()
                 .map(this::toVO)
                 .collect(Collectors.toList());
+    }
+
+    // 获取 MongoDB 写入封装（未配置 mongo 时返回 null，草稿功能不可用）
+    private MongoLogWriter mongoWriter() {
+        return mongoLogWriterProvider.getIfAvailable();
+    }
+
+    // 组装 Article 实体（发布/更新共用，互动计数初始化为 0）
+    private Article buildArticle(ArticleCreateDTO dto, Long authorId, int status) {
+        Article article = new Article();
+        article.setTitle(dto.getTitle());
+        article.setSummary(dto.getSummary());
+        article.setContentMd(dto.getContentMd());
+        article.setSlug(dto.getSlug());
+        article.setCoverImage(dto.getCoverImage());
+        article.setColumnId(dto.getColumnId());
+        article.setAuthorId(authorId);
+        article.setStatus(status);
+        article.setViews(0L);
+        article.setLikes(0L);
+        article.setFavorites(0L);
+        article.setComments(0L);
+        return article;
+    }
+
+    // 组装草稿文档：新草稿生成雪花 ID；从正式文章转草稿复用原文章 ID（保持编辑链路 id 稳定）
+    private ArticleDraftDoc toDraftDoc(ArticleCreateDTO dto, Long authorId, Long existArticleId) {
+        ArticleDraftDoc doc = new ArticleDraftDoc();
+        String draftId = existArticleId == null
+                ? String.valueOf(IdUtil.getSnowflakeNextId()) : String.valueOf(existArticleId);
+        doc.setId(draftId);
+        doc.setAuthorId(authorId);
+        doc.setTitle(dto.getTitle());
+        doc.setContentMd(dto.getContentMd());
+        doc.setCategorySlug(dto.getColumnId() == null ? null : String.valueOf(dto.getColumnId()));
+        doc.setAutoSaveTime(LocalDateTime.now());
+        doc.setCreateTime(LocalDateTime.now());
+        doc.setUpdateTime(LocalDateTime.now());
+        return doc;
+    }
+
+    // 草稿 → 列表 VO（草稿无互动数据，置 0）
+    private ArticleVO toDraftVO(ArticleDraftDoc doc) {
+        ArticleVO vo = new ArticleVO();
+        vo.setId(doc.getId());
+        vo.setTitle(doc.getTitle());
+        vo.setAuthorId(String.valueOf(doc.getAuthorId()));
+        vo.setColumnId(doc.getCategorySlug());
+        vo.setStatus(STATUS_DRAFT);
+        vo.setViews(0L);
+        vo.setLikes(0L);
+        vo.setFavorites(0L);
+        vo.setComments(0L);
+        return vo;
+    }
+
+    // 草稿 → 编辑详情 VO（含 Markdown 原文）
+    private ArticleDetailVO toDraftDetailVO(ArticleDraftDoc doc) {
+        ArticleDetailVO vo = new ArticleDetailVO();
+        vo.setId(doc.getId());
+        vo.setTitle(doc.getTitle());
+        vo.setContentMd(doc.getContentMd());
+        vo.setColumnId(doc.getCategorySlug());
+        vo.setAuthorId(String.valueOf(doc.getAuthorId()));
+        vo.setViews(0L);
+        vo.setLikes(0L);
+        vo.setFavorites(0L);
+        vo.setComments(0L);
+        return vo;
     }
 
     private PageResult<ArticleVO> toPageResult(IPage<Article> result) {

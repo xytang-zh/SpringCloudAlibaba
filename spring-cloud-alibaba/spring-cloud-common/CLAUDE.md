@@ -7,9 +7,9 @@
 
 ## 1. 模块定位
 
-`spring-cloud-common` 是整个项目的 **公共能力下沉层**，由 **6 个子模块**组成，每个子模块聚焦一个垂直能力（Core、Web、MyBatis、Redis、Sa-Token、Dubbo）。
+`spring-cloud-common` 是整个项目的 **公共能力下沉层**，由 **7 个子模块**组成，每个子模块聚焦一个垂直能力（Core、Web、MyBatis、Redis、Sa-Token、Dubbo、Mongo）。
 
-> ⚠️ 原规划的 `spring-cloud-common-test` 子模块已废弃，从父 POM `<modules>` 中删除。当前实际只有 6 个子模块。
+> ⚠️ 原规划的 `spring-cloud-common-test` 子模块已废弃，从父 POM `<modules>` 中删除。当前实际有 7 个子模块。
 
 **核心设计原则**：
 1. **单一职责**：每个 common 子模块只做一件事，不交叉依赖
@@ -24,7 +24,7 @@
 | 父 POM | `com.xytang:spring-cloud-alibaba:1.0-SNAPSHOT` |
 | 当前 artifactId | `spring-cloud-common` |
 | packaging | `pom` |
-| 子模块数量 | 6 |
+| 子模块数量 | 7 |
 
 ---
 
@@ -32,16 +32,17 @@
 
 ```
 spring-cloud-common/
-├── pom.xml                              packaging=pom，声明 6 个子模块
+├── pom.xml                              packaging=pom，声明 7 个子模块
 ├── spring-cloud-common-core/             核心工具：异常/响应/常量/事件基类（完整代码）
 ├── spring-cloud-common-web/              Web 通用：全局异常/Trace-Id/密码编码器/操作日志/springdoc+Knife4j（完整代码）
 ├── spring-cloud-common-mybatis/          MyBatis-Plus：分页/数据权限/雪花 ID/dynamic-datasource（完整代码）
 ├── spring-cloud-common-redis/            Redis：序列化/RedisTemplate/Redisson 分布式锁/Caffeine 多级缓存（部分代码）
 ├── spring-cloud-common-satoken/          Sa-Token：StpInterface 实现（部分代码）
-└── spring-cloud-common-dubbo/            Dubbo RPC 契约：跨服务接口定义（完整代码）
+├── spring-cloud-common-dubbo/            Dubbo RPC 契约：跨服务接口定义（完整代码）
+└── spring-cloud-common-mongo/            MongoDB：MongoTemplate 自动装配/三集合文档/日志写入器（完整代码）
 ```
 
-> ⚠️ 当前 common 子模块下**均未声明** `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` 文件，自动装配机制尚未启用，业务方需手动 `@Import` 配置类。落地时需补充。
+> ⚠️ 自动装配状态：`spring-cloud-common-mongo` 已声明 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`（`MongoAutoConfiguration`），其余子模块尚未声明，落地时按需补充。
 
 ---
 
@@ -55,6 +56,7 @@ spring-cloud-common/
 | 4 | spring-cloud-common-redis | 🟡 部分 | RedisTemplate 配置 + 序列化方案 + `@DistributedLock` 分布式锁 + Caffeine 多级缓存 | [CLAUDE.md](./spring-cloud-common-redis/CLAUDE.md) |
 | 5 | spring-cloud-common-satoken | 🟡 部分 | Sa-Token 配置 + `StpInterfaceImpl` 权限查询 | [CLAUDE.md](./spring-cloud-common-satoken/CLAUDE.md) |
 | 6 | spring-cloud-common-dubbo | ✅ 完整 | 跨服务 Dubbo RPC 契约（`ArticleRpcService`/`CommentRpcService`） | [CLAUDE.md](./spring-cloud-common-dubbo/CLAUDE.md) |
+| 7 | spring-cloud-common-mongo | ✅ 完整 | MongoDB 自动装配（`MongoAutoConfiguration`）+ 三集合文档（`OperationLogDoc`/`BehaviorTraceDoc`/`ArticleDraftDoc`）+ `MongoLogWriter` | （无独立 CLAUDE.md，见本聚合文档） |
 
 > **代码状态说明**：
 > - ✅ 完整：核心功能已实现
@@ -105,9 +107,9 @@ spring-cloud-common/
 | 业务模块 | 依赖的 common 子模块 |
 |----------|---------------------|
 | spring-cloud-gateway | core |
-| spring-cloud-auth | core、web、mybatis、redis、satoken |
+| spring-cloud-auth | core、web、mybatis、redis、satoken、mongo |
 | spring-cloud-system | core、web、mybatis、redis、satoken |
-| spring-cloud-article | core、web、mybatis、redis、satoken、dubbo |
+| spring-cloud-article | core、web、mybatis、redis、satoken、dubbo、mongo |
 | spring-cloud-comment | core、web、mybatis、redis、satoken、dubbo |
 
 ---
@@ -128,7 +130,7 @@ com.xytang.common.redis.config.RedisAutoConfiguration
 com.xytang.common.redis.config.RedissonAutoConfiguration
 ```
 
-> ⚠️ **当前所有 common 子模块都未声明此文件**，自动装配机制尚未启用。落地时需补充。
+> ⚠️ **当前仅 `spring-cloud-common-mongo` 已声明此文件**（`MongoAutoConfiguration`），自动装配已启用；其余子模块尚未声明，落地时按需补充。
 
 ### 6.3 注解化原则
 

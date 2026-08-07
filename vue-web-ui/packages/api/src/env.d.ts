@@ -1,6 +1,7 @@
 /**
  * Vite 环境变量类型声明（供 import.meta.env 获得类型提示）。
- * @description 所有环境变量均为可选，运行时由 .env 文件注入；禁止在代码中硬编码 URL。
+ * @description 本接口与 `vue-web-ui/.env.example` 保持一致：新增环境变量时两端必须同步；
+ * 所有变量均为可选，构建时由 .env 文件注入（Vite 静态替换）；禁止在代码中硬编码 URL。
  */
 interface ImportMetaEnv {
   /** 后端网关地址（dev 走 vite 代理时可为空） */

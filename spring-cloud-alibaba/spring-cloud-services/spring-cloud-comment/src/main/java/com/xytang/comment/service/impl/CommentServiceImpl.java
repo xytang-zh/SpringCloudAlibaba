@@ -9,6 +9,7 @@ import com.xytang.comment.dto.CommentCreateDTO;
 import com.xytang.comment.dto.CommentReplyDTO;
 import com.xytang.comment.entity.Comment;
 import com.xytang.comment.entity.CommentLike;
+import com.xytang.comment.es.CommentEsSyncService;
 import com.xytang.comment.mapper.CommentLikeMapper;
 import com.xytang.comment.mapper.CommentMapper;
 import com.xytang.comment.service.CommentService;
@@ -23,6 +24,8 @@ import org.apache.dubbo.config.annotation.DubboReference;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 import java.util.Objects;
@@ -44,6 +47,7 @@ public class CommentServiceImpl implements CommentService {
 
     private final CommentMapper commentMapper;
     private final CommentLikeMapper likeMapper;
+    private final CommentEsSyncService commentEsSyncService;
 
     /**
      * 文章存在性校验（Dubbo 远程调用 article 服务）。
@@ -246,6 +250,25 @@ public class CommentServiceImpl implements CommentService {
         }
         comment.setStatus(dto.getStatus());
         commentMapper.updateById(comment);
+        // 审核后同步 ES：通过（→2）入索引，驳回（→3）syncComment 自会从索引移除
+        syncAfterCommit(commentId);
+    }
+
+    /**
+     * 注册事务提交后的 ES 增量同步回调。
+     *
+     * <p>ES 同步禁止放在事务内（避免 ES 慢拖长事务与占用连接），故在事务提交后执行；
+     * 同步失败由 es_sync_task 兜底表接管，不影响业务事务。</p>
+     *
+     * @param commentId 评论 ID
+     */
+    private void syncAfterCommit(Long commentId) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                commentEsSyncService.syncComment(commentId);
+            }
+        });
     }
 
     // 校验文章存在：Dubbo 远程调用 article 服务，防止评论挂在已删除/不存在的文章下

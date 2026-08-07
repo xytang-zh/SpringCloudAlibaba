@@ -52,4 +52,13 @@ public interface ArticleMapper extends BaseMapper<Article> {
      * @return 影响行数
      */
     int decrCount(@Param("id") Long id, @Param("column") String column);
+
+    /**
+     * 阅读量回写：views 增加 Redis 缓冲增量 delta（参数化，防 SQL 注入）。
+     *
+     * @param id    文章 ID
+     * @param delta Redis 缓冲增量
+     * @return 影响行数
+     */
+    int addViews(@Param("id") Long id, @Param("delta") long delta);
 }

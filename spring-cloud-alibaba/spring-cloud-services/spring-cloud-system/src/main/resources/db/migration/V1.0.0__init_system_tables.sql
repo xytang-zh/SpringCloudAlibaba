@@ -8,7 +8,7 @@
 CREATE TABLE IF NOT EXISTS sys_user (
     id              BIGINT          NOT NULL                          COMMENT '主键 ID（雪花 ID）',
     username        VARCHAR(64)     NOT NULL                          COMMENT '登录账号',
-    password        VARCHAR(128)    NOT NULL                          COMMENT '密码（BCrypt 加密存储，禁止明文）',
+    password        VARCHAR(128)    NOT NULL                          COMMENT '密码（Argon2id 哈希存储，禁止明文）',
     nickname        VARCHAR(64)    NOT NULL DEFAULT ''               COMMENT '昵称',
     email           VARCHAR(128)    NULL                              COMMENT '邮箱',
     phone           VARCHAR(32)     NULL                              COMMENT '手机号',
@@ -156,39 +156,9 @@ CREATE TABLE IF NOT EXISTS sys_notice (
 CREATE INDEX idx_sys_notice_status ON sys_notice (status);
 CREATE INDEX idx_sys_notice_publish_time ON sys_notice (publish_time);
 
--- ===== 8. portal_content 公开内容表 =====
-CREATE TABLE IF NOT EXISTS portal_content (
-    id              BIGINT          NOT NULL,
-    title           VARCHAR(255)    NOT NULL,
-    slug            VARCHAR(255)    NOT NULL                          COMMENT 'URL 友好标识',
-    content_type    SMALLINT        NOT NULL                          COMMENT '1=博客 2=新闻 3=产品介绍',
-    body            MEDIUMTEXT      NOT NULL                         COMMENT '正文（Markdown + HTML，XSS 清洗）',
-    summary         VARCHAR(512)    NULL,
-    cover_image     VARCHAR(255)    NULL,
-    category        VARCHAR(64)     NULL,
-    tags            VARCHAR(255)    NULL,
-    seo_title       VARCHAR(255)    NULL,
-    seo_description VARCHAR(512)    NULL,
-    seo_keywords    VARCHAR(255)    NULL,
-    og_image        VARCHAR(255)    NULL,
-    status          SMALLINT        NOT NULL DEFAULT 1                COMMENT '1=草稿 2=待审核 3=已发布 4=已下架',
-    author_id       BIGINT          NOT NULL,
-    reviewer_id     BIGINT          NULL,
-    publish_time    DATETIME        NULL,
-    creator         BIGINT          NULL,
-    create_time     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updater         BIGINT          NULL,
-    update_time     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    version         INT            NOT NULL DEFAULT 0,
-    deleted         SMALLINT        NOT NULL DEFAULT 0,
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_portal_slug (slug)
-) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE INDEX idx_portal_content_type_status ON portal_content (content_type, status);
-CREATE INDEX idx_portal_content_publish_time ON portal_content (publish_time);
-CREATE INDEX idx_portal_content_author_id ON portal_content (author_id);
+-- 注：portal_content 公开内容表已移交 spring-cloud-article 服务管理（见其迁移脚本），本脚本不再建该表
 
--- ===== 9. sys_user_role 用户-角色关联表 =====
+-- ===== 8. sys_user_role 用户-角色关联表 =====
 CREATE TABLE IF NOT EXISTS sys_user_role (
     user_id         BIGINT          NOT NULL,
     role_id         BIGINT          NOT NULL,
@@ -197,7 +167,7 @@ CREATE TABLE IF NOT EXISTS sys_user_role (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE INDEX idx_sys_user_role_role_id ON sys_user_role (role_id);
 
--- ===== 10. sys_role_menu 角色-菜单关联表 =====
+-- ===== 9. sys_role_menu 角色-菜单关联表 =====
 CREATE TABLE IF NOT EXISTS sys_role_menu (
     role_id         BIGINT          NOT NULL,
     menu_id         BIGINT          NOT NULL,
@@ -206,7 +176,7 @@ CREATE TABLE IF NOT EXISTS sys_role_menu (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE INDEX idx_sys_role_menu_menu_id ON sys_role_menu (menu_id);
 
--- ===== 11. sys_role_dept 角色-部门关联表（数据范围=5 自定义） =====
+-- ===== 10. sys_role_dept 角色-部门关联表（数据范围=5 自定义） =====
 CREATE TABLE IF NOT EXISTS sys_role_dept (
     role_id         BIGINT          NOT NULL,
     dept_id         BIGINT          NOT NULL,
@@ -215,7 +185,7 @@ CREATE TABLE IF NOT EXISTS sys_role_dept (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE INDEX idx_sys_role_dept_dept_id ON sys_role_dept (dept_id);
 
--- ===== 12. sys_oauth2_client OAuth2 客户端注册表 =====
+-- ===== 11. sys_oauth2_client OAuth2 客户端注册表 =====
 CREATE TABLE IF NOT EXISTS sys_oauth2_client (
     id              BIGINT          NOT NULL,
     client_id       VARCHAR(64)     NOT NULL,
@@ -237,10 +207,10 @@ CREATE TABLE IF NOT EXISTS sys_oauth2_client (
     UNIQUE KEY uk_oauth2_client_id (client_id)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
--- ===== 13. 初始超级管理员数据 =====
--- 密码 admin123 已用 BCrypt(cost=10) 加密，第一次登录后强制改密
+-- ===== 12. 初始超级管理员数据 =====
+-- 密码 Admin@123 已用 Argon2id(m=16384,t=3,p=2) 加密（与后端 PasswordEncoder 一致，seed.sql 同哈希）
 INSERT INTO sys_user (id, username, password, nickname, email, status, create_time, update_time, version, deleted)
-VALUES (1, 'admin', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZPg7QRgESVHQ7vVQ3IPJQ4oOaPNKa', '超级管理员', 'admin@example.com', 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0)
+VALUES (1, 'admin', '$argon2id$v=19$m=16384,t=3,p=2$DiiuHn4EwitHMUJ/h53PJg$dJTa44VvioZo/X4ySR8zcexBsakTVmv00LQU63dG+Po', '超级管理员', 'admin@example.com', 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0)
 ON DUPLICATE KEY UPDATE update_time = CURRENT_TIMESTAMP;
 
 INSERT INTO sys_role (id, role_code, role_name, data_scope, sort, status, create_time, update_time, version, deleted)
@@ -259,7 +229,7 @@ INSERT INTO sys_role (id, role_code, role_name, data_scope, sort, status, create
 VALUES (3, 'AUTHOR', '作者', 4, 0, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0)
 ON DUPLICATE KEY UPDATE update_time = CURRENT_TIMESTAMP;
 
--- ===== 14. 初始字典数据 =====
+-- ===== 13. 初始字典数据 =====
 INSERT INTO sys_dict (id, dict_type, dict_label, dict_value, sort, status, create_time, update_time)
 VALUES (1001, 'sys_user_sex', '男', '1', 0, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 ON DUPLICATE KEY UPDATE update_time = CURRENT_TIMESTAMP;

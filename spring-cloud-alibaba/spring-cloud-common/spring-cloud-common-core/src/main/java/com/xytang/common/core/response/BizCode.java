@@ -49,6 +49,7 @@ public enum BizCode implements ErrorCode {
     AUTH_TOKEN_MISSING(21009, 401, "未登录，请先登录", "未登录: path={}"),
     AUTH_REFRESH_TOKEN_INVALID(21010, 401, "Refresh Token 无效或已过期", "Refresh Token 无效: {}"),
     AUTH_SSO_CLIENT_INVALID(21011, 401, "SSO Client 凭证校验失败", "SSO Client 凭证校验失败: {}"),
+    AUTH_PERMISSION_DENIED(21012, 403, "无权限操作", "权限不足: loginId={}, need={}"),
     SYS_USER_NOT_FOUND(22001, 404, "用户不存在", "用户不存在: userId={}"),
     SYS_USER_EXISTED(22002, 409, "用户已存在", "用户已存在: username={}"),
     SYS_LAST_ADMIN(22003, 409, "禁止删除最后一个超级管理员", "禁止删除最后一个超管: {}"),

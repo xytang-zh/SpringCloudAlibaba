@@ -31,19 +31,21 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @Slf4j
 public class PasswordEncoderConfig {
 
-    @Value("${security.password.argon2.memory:16384}")
+    // 以下 5 个 @Value 均读取 Nacos 共享配置 spring-cloud-shared.yaml 的 security.password.argon2.* 节点，
+    // ${key:default} 中 key 为外部可覆盖配置项，:default 为兜底值；@RefreshScope 使变更后重建 Bean 即时生效
+    @Value("${security.password.argon2.memory:16384}")   // 内存 16384KB=16MB
     private int memory;
 
-    @Value("${security.password.argon2.iterations:3}")
+    @Value("${security.password.argon2.iterations:3}")   // 迭代次数 3
     private int iterations;
 
-    @Value("${security.password.argon2.parallelism:2}")
+    @Value("${security.password.argon2.parallelism:2}")  // 并行度 2（Bouncy Castle 要求 lanes > 1）
     private int parallelism;
 
-    @Value("${security.password.argon2.key-length:32}")
+    @Value("${security.password.argon2.key-length:32}")  // 派生密钥长度 32 字节
     private int keyLength;
 
-    @Value("${security.password.argon2.salt-length:16}")
+    @Value("${security.password.argon2.salt-length:16}") // 盐长度 16 字节
     private int saltLength;
 
     @Bean

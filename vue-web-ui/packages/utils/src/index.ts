@@ -46,3 +46,5 @@ export function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(REFRESH_TOKEN_KEY)
 }
+
+export * from './search'

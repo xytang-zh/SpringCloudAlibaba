@@ -1,9 +1,7 @@
 ## Purpose
 
 Nacos 作为本仓库唯一的注册配置中心，需建立企业级可用的配置治理能力：基础设施开启认证与持久化、客户端配置加载统一、多环境命名空间隔离、按共享/服务级/环境级分层管理配置，并将敏感凭据外置到环境变量，实现"改配置不重启、不泄露凭据"。
-
 ## Requirements
-
 ### Requirement: Nacos 服务端开启认证与 MySQL 持久化
 
 Nacos 服务端（docker-compose 编排）MUST 开启认证（`NACOS_AUTH_ENABLE=true`），且 MUST 使用独立 MySQL 库（`nacos` 库）持久化配置数据，禁止使用 Derby 内嵌存储。认证 token secret 与数据库密码 MUST 通过环境变量注入，禁止硬编码在编排文件中。
@@ -86,6 +84,8 @@ Redis、RabbitMQ、日志级别、management 监控端点等全服务通用配�
 
 数据库密码、Redis 密码、Sa-Token JWT secret、Nacos 令牌等敏感值 MUST 通过 `${VAR:default}` 占位引用，由环境变量注入，禁止明文写入 Nacos 配置或本地 yml；默认值仅用于本地开发，生产必须显式注入。
 
+**特例（学习项目）**：超级管理员的账号与密码（`security.super-admin.username` / `security.super-admin.password`，见能力 `super-admin-authentication`）允许以明文形式存储于 Nacos 服务级配置 `spring-cloud-auth.yaml`，不适用本条外置规则；除该特例外，其余敏感值一律遵守本条规则。该特例仅限 `spring-cloud-auth.yaml`，禁止扩散到共享配置或本地 `application.yml`。
+
 Nacos 2.4.3 镜像中 `nacos.core.auth.plugin.nacos.token.secret.key` 由环境变量 `NACOS_AUTH_TOKEN` 提供（JWT secret key），`NACOS_AUTH_TOKEN_SECRET_KEY` 环境变量不被镜像读取。因此 `NACOS_AUTH_TOKEN` 必须为 Base64 编码且原始密钥 ≥32 字节（≥256 bits），禁止改为 UUID 或短串格式；`docker-compose.infra.yml` 中 `NACOS_AUTH_TOKEN: ${NACOS_AUTH_TOKEN_SECRET_KEY}` 的映射是正确且必须保留的（同一 secret 的两种引用）。
 
 #### Scenario: 环境变量注入访问 Key
@@ -100,6 +100,19 @@ Nacos 2.4.3 镜像中 `nacos.core.auth.plugin.nacos.token.secret.key` 由环境�
 - **WHEN** 以 `nacos/nacos` 登录 Nacos 控制台并访问 public 与 `sca-dev` 命名空间
 - **THEN** 不出现"没有 X 命名空间的访问权限"提示，接口返回 200
 
-#### Scenario: 敏感值不落库
+#### Scenario: 敏感值不落库（超管凭据豁免）
 - **WHEN** 用 git 检索代码库中的明文密码/密钥占位
-- **THEN** 仓库仅出现 `${VAR:default}` 占位引用，不存在真实凭据明文
+- **THEN** 仓库内仅出现 `${VAR:default}` 占位引用与 `security.super-admin.*` 的配置说明，不包含 `root` / `Abcd1234` 真实明文；超管凭据明文仅存在于 Nacos server 的 `spring-cloud-auth.yaml`
+
+### Requirement: 服务级配置缺失可定位且可恢复
+
+任一依赖数据源或 Sa-Token 的服务（auth/system/article/comment）的 Nacos 服务级配置 MUST 在其启动前存在且包含数据源、MyBatis-Plus、Sa-Token 配置；配置缺失时服务启动 MUST 失败（`UnsatisfiedDependencyException`），不得静默以空配置启动。gateway 服务级配置用于承载共享配置之外的服务级项。缺失配置 MUST 可通过 `nacos-config-bootstrap` 能力补齐。
+
+#### Scenario: 服务级配置缺失时启动失败可定位
+- **WHEN** system/article/comment 任一服务的 Nacos 服务级配置缺失并尝试启动
+- **THEN** 启动日志明确报数据源/MyBatis/Sa-Token 相关 Bean 创建失败，且可通过补齐脚本恢复
+
+#### Scenario: 补齐后服务可正常启动
+- **WHEN** 执行补齐脚本后重启 system/article/comment
+- **THEN** 服务成功初始化数据源并注册到 Nacos，不再报 `UnsatisfiedDependencyException`
+

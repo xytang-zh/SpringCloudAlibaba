@@ -24,6 +24,8 @@
         <module>spring-cloud-common-redis</module>
         <module>spring-cloud-common-satoken</module>
         <module>spring-cloud-common-dubbo</module>
+        <module>spring-cloud-common-mongo</module>
+        <module>spring-cloud-common-xxljob</module>
     </modules>
     <dependencies>
         <dependency>

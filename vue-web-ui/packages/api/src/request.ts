@@ -34,6 +34,9 @@ export interface RequestConfig extends AxiosRequestConfig {
 
 /** 全局唯一 axios 实例：baseURL 走环境变量，时间戳接口会超时中断重试 */
 const instance: AxiosInstance = axios.create({
+  // import.meta.env.VITE_API_BASE_URL：构建时由 .env 文件注入（Vite 静态替换，非运行时读取）。
+  // `?? ''` 含义：未配置 VITE_API_BASE_URL 时 baseURL 为空字符串 → 请求走同源 /api，
+  //   由 vite.config.ts 的 server.proxy 转发到网关（仅开发环境）；生产构建必须由 .env.production 注入真实网关地址。
   baseURL: import.meta.env.VITE_API_BASE_URL ?? '',
   timeout: 30000,
   headers: { 'Content-Type': 'application/json' }

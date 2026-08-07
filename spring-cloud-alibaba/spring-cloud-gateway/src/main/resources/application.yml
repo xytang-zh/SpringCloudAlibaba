@@ -1,51 +1,74 @@
 # ==================== 网关基础配置 ====================
 server:
+  # 生效：Spring Boot 内嵌响应式服务器（Netty，WebFlux）｜链路：启动时绑定 8080，接收前端全部 /api 请求后按路由转发
   port: 8080                    # 网关统一入口端口
 
 spring:
   application:
+    # ← Spring 内置属性，来自上方 spring.application.name＝spring-cloud-gateway
+    # 作用①：作为服务名注册到 Nacos discovery；作用②：拼接 Nacos config dataId（见下方 spring.config.import）
     name: spring-cloud-gateway
   # 必须显式激活 profile，否则 spring.config.import 中
   # ${spring.profiles.active} 占位符无法解析，Nacos 构建 dataId 时抛 illegal URI
   profiles:
-    active: dev                 # 默认激活 dev（生产经 SPRING_PROFILES_ACTIVE 覆盖）
+    # ← 可被环境变量 SPRING_PROFILES_ACTIVE 覆盖（生产注入 dev/prod）
+    # 作用：决定 spring.config.import 加载哪个环境级 dataId（{服务名}-{profile}.yaml）
+    active: dev                 # 默认激活 dev
   main:
-    allow-bean-definition-overriding: true   # 允许同名 Bean 覆盖（网关与 SCA 适配冲突兜底）
+    # 生效：Spring Boot 启动器装配阶段｜链路：允许同名 Bean 以「后声明覆盖先声明」，网关与 SCA 自适应 Bean 冲突时兜底
+    allow-bean-definition-overriding: true   # 允许同名 Bean 覆盖
+    # 生效：Spring Boot 自动配置｜链路：强制用响应式 WebFlux 而非 Servlet MVC（网关无内嵌 Tomcat，用 Netty）
     web-application-type: reactive           # 强制响应式 WebFlux（网关非 Servlet MVC）
   config:
+    # 生效：Spring Boot ConfigData 加载器｜链路：启动时按 dataId 从 Nacos 拉取配置，前缀 optional: 表示缺失不中断启动
     import:
-      - optional:nacos:spring-cloud-shared.yaml                            # 共享配置（Redis/Sa-Token）
+      # ← 固定 dataId "spring-cloud-shared.yaml"，所有服务共享（Redis/Sa-Token/密码参数等）
+      - optional:nacos:spring-cloud-shared.yaml                            # 共享配置
+      # ← Spring 内置属性拼接：{spring.application.name}.yaml＝spring-cloud-gateway.yaml（服务级配置，含路由表）
       - optional:nacos:${spring.application.name}.yaml                     # 服务级配置
+      # ← 组合表达式：{服务名}-{profile}.yaml＝spring-cloud-gateway-dev.yaml（环境级配置，dev/prod 隔离）
       - optional:nacos:${spring.application.name}-${spring.profiles.active}.yaml  # 环境级配置
   cloud:
     nacos:
-      username: ${NACOS_USERNAME:nacos}       # Nacos 账号（开启认证后必须填）
-      password: ${NACOS_PASSWORD:nacos}       # Nacos 密码（生产务必环境变量注入）
+      # ← 环境变量 NACOS_USERNAME（未设置默认 nacos），由操作系统/容器注入，被 Nacos 客户端读取用于「配置中心/注册中心」HTTP 认证
+      username: ${NACOS_USERNAME:nacos}       # Nacos 账号
+      # ← 环境变量 NACOS_PASSWORD（未设置默认 nacos），生产务必改用环境变量注入（.env 已忽略 git）
+      password: ${NACOS_PASSWORD:nacos}       # Nacos 密码
       discovery:
-        server-addr: ${NACOS_ADDR:127.0.0.1:8848}   # 注册中心地址，默认本地
+        # ← 环境变量 NACOS_ADDR（未设置默认 127.0.0.1:8848），被 Nacos discovery 客户端读取，用于向注册中心上报服务实例
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}   # 注册中心地址
+        # ← 环境变量 NACOS_NAMESPACE（未设置默认 sca-dev），命名空间隔离环境，服务实例与配置归属同一命名空间
         namespace: ${NACOS_NAMESPACE:sca-dev}       # 命名空间（隔离环境）
+        # ← 环境变量 NACOS_GROUP（未设置默认 DEFAULT_GROUP），配置分组，同组配置才被当前服务加载
         group: ${NACOS_GROUP:DEFAULT_GROUP}         # 配置分组
       config:
-        server-addr: ${NACOS_ADDR:127.0.0.1:8848}   # 配置中心地址，默认本地
+        # ← 环境变量 NACOS_ADDR（同上），被 Nacos config 客户端读取，用于拉取 spring.config.import 中声明的 dataId
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}   # 配置中心地址
+        # ← 环境变量 NACOS_NAMESPACE（同上），与 discovery 保持一致，否则配置拉取不到
         namespace: ${NACOS_NAMESPACE:sca-dev}       # 命名空间
+        # ← 环境变量 NACOS_GROUP（同上），dataId 需在此分组下才能被加载
         group: ${NACOS_GROUP:DEFAULT_GROUP}         # 配置分组
+        # 生效：Nacos config 客户端｜链路：dataId 后缀用 yaml，nacos 按拓展名解析格式
         file-extension: yaml                        # 配置文件扩展名
+        # 生效：Nacos config 客户端 + @RefreshScope 标注的 Bean｜链路：Nacos 配置变更后推送，容器重建刷新 Bean
         refresh-enabled: true                       # 开启动态刷新
     gateway:
       server:
         webflux:
           metrics:
+            # 生效：Spring Cloud Gateway 指标端点｜链路：暴露 /actuator/gateway/metrics，Prometheus 采集路由维度 QPS/P99
             enabled: true       # 网关指标（路由维度 QPS/P99）
           routes:
             # 认证中心路由：/api/auth/** → spring-cloud-auth
+            # uri: lb://spring-cloud-auth 表示经 Nacos 服务发现按服务名负载均衡（lb=load balance）
             - id: auth-service
               uri: lb://spring-cloud-auth
               predicates:
                 - Path=/api/auth/**
               filters:
-                - name: TraceId      # 生成/透传 X-Trace-Id
+                - name: TraceId      # 生成/透传 X-Trace-Id（全链路追踪）
                 - name: Path         # 透传 X-Gateway-Path 供下游定位
-                - StripPrefix=2      # 剥离 /api/auth，转发为 /**
+                - StripPrefix=2      # 剥离前缀 /api/auth，转发为 /**（下游不感知前缀）
                 - name: Log          # 请求日志 + 慢请求标记
             # 系统管理路由：/api/system/** → spring-cloud-system
             - id: system-service

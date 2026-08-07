@@ -1,14 +1,18 @@
 package com.xytang.common.web.log.aspect;
 
 import com.xytang.common.core.constant.HeaderConstants;
+import com.xytang.common.mongo.document.OperationLogDoc;
+import com.xytang.common.mongo.writer.MongoLogWriter;
 import com.xytang.common.web.log.annotation.OperationLog;
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.slf4j.MDC;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -20,25 +24,36 @@ import java.util.Map;
 /**
  * 操作日志切面（自 spring-cloud-common-log 迁入，简化后并入 common-web）。
  *
- * <p>拦截 {@link OperationLog} 注解的方法，捕获：
- * <ul>
- *   <li>请求 URL / 方法 / 关键入参（敏感字段截断）</li>
- *   <li>响应结果摘要</li>
- *   <li>耗时（毫秒）</li>
- *   <li>操作人 ID（从 X-Login-Id Header 获取）</li>
- *   <li>客户端 IP</li>
- * </ul>
+ * <p>拦截 {@link OperationLog} 注解的方法，捕获请求 URL / 方法 / 关键入参（敏感字段脱敏）、
+ * 响应结果摘要、耗时、操作人 ID（X-Login-Id）、客户端 IP。
  *
- * <p>简化后去掉 RabbitMQ 异步发送（原 log 服务已删除），改为本地日志输出，不阻塞业务请求。
+ * <p>落库策略：依赖 common-mongo 且配置 MongoDB 时，异步写入 {@code sca_log.operation_log}（不阻塞业务）；
+ * 否则仅本地日志输出（快速诊断兜底）。
  */
 @Aspect
 @Component
-@RequiredArgsConstructor
 @Slf4j
 public class OperationLogAspect {
 
     private static final int RESPONSE_MAX_LEN = 2000;
     private static final int ARG_MAX_LEN = 500;
+
+    /** 敏感参数关键字（脱敏替换为掩码，禁止明文落库） */
+    private static final String[] SENSITIVE_KEYS = {"password", "pwd", "secret", "credential", "token",
+        "authorization"};
+
+    /** 脱敏掩码 */
+    private static final String MASK = "******";
+
+    private final ObjectProvider<MongoLogWriter> mongoLogWriterProvider;
+
+    private final ObjectProvider<ThreadPoolTaskExecutor> executorProvider;
+
+    public OperationLogAspect(ObjectProvider<MongoLogWriter> mongoLogWriterProvider,
+                              ObjectProvider<ThreadPoolTaskExecutor> executorProvider) {
+        this.mongoLogWriterProvider = mongoLogWriterProvider;
+        this.executorProvider = executorProvider;
+    }
 
     @Around("@annotation(operationLog)")
     public Object around(ProceedingJoinPoint pjp, OperationLog operationLog) throws Throwable {
@@ -50,36 +65,94 @@ public class OperationLogAspect {
         logEntry.put("createTime", LocalDateTime.now().toString());
 
         HttpServletRequest req = currentRequest();
+        Long userId = null;
+        String ip = null;
         if (req != null) {
             logEntry.put("requestUrl", req.getRequestURI());
             logEntry.put("requestMethod", req.getMethod());
-            logEntry.put("ip", resolveIp(req));
-            logEntry.put("userId", req.getHeader(HeaderConstants.X_LOGIN_ID));
+            ip = resolveIp(req);
+            userId = parseLoginId(req.getHeader(HeaderConstants.X_LOGIN_ID));
+            logEntry.put("ip", ip);
+            logEntry.put("userId", userId);
         }
 
+        String params = null;
         if (operationLog.saveRequest()) {
-            logEntry.put("requestParams", sanitizeArgs(pjp.getArgs()));
+            params = sanitizeArgs(pjp.getArgs());
+            logEntry.put("requestParams", params);
         }
 
-        Throwable error = null;
-        Object result = null;
+        String resultMsg = null;
         try {
-            result = pjp.proceed();
+            Object result = pjp.proceed();
             logEntry.put("status", 1);
             if (operationLog.saveResponse() && result != null) {
-                logEntry.put("responseResult", truncate(String.valueOf(result), RESPONSE_MAX_LEN));
+                String resp = truncate(String.valueOf(result), RESPONSE_MAX_LEN);
+                logEntry.put("response", resp);
+                resultMsg = resp;
             }
             return result;
         } catch (RuntimeException e) {
-            error = e;
             logEntry.put("status", 0);
-            logEntry.put("errorMsg", truncate(e.getMessage(), RESPONSE_MAX_LEN));
+            resultMsg = truncate(e.getMessage(), RESPONSE_MAX_LEN);
+            logEntry.put("errorMsg", resultMsg);
             throw e;
         } finally {
+            long costMs = System.currentTimeMillis() - start;
             if (operationLog.saveCost()) {
-                logEntry.put("costMs", System.currentTimeMillis() - start);
+                logEntry.put("costMs", costMs);
             }
             log.info("[OperationLog] {}", logEntry);
+            asyncPersist(operationLog, req, userId, ip, params, resultMsg, costMs);
+        }
+    }
+
+    /**
+     * 异步落库 operation_log：MongoLogWriter 与线程池都就绪时才写，否则仅本地日志。
+     *
+     * @param operationLog 操作日志注解
+     * @param req          当前请求（可为 null）
+     * @param userId       操作人 ID
+     * @param ip           来源 IP
+     * @param params       脱敏后的参数摘要
+     * @param resultMsg    结果摘要
+     * @param costMs       耗时（毫秒）
+     */
+    private void asyncPersist(OperationLog operationLog, HttpServletRequest req, Long userId, String ip,
+                              String params, String resultMsg, long costMs) {
+        MongoLogWriter writer = mongoLogWriterProvider.getIfAvailable();
+        ThreadPoolTaskExecutor executor = executorProvider.getIfAvailable();
+        if (writer == null || executor == null) {
+            return;
+        }
+        OperationLogDoc doc = new OperationLogDoc();
+        doc.setTraceId(MDC.get("traceId"));
+        doc.setUserId(userId);
+        doc.setModule(operationLog.module());
+        doc.setAction(operationLog.operation());
+        if (req != null) {
+            doc.setRequestMethod(req.getMethod());
+            doc.setRequestUri(req.getRequestURI());
+        }
+        doc.setParams(params);
+        doc.setResultMsg(resultMsg);
+        doc.setCostMs(costMs);
+        doc.setIp(ip);
+        doc.setCreateTime(LocalDateTime.now());
+        executor.execute(() -> persistSafely(writer, doc));
+    }
+
+    /**
+     * 写入失败仅告警，不影响业务（异步路径不允许抛异常到调用线程）。
+     *
+     * @param writer MongoDB 写入封装
+     * @param doc    操作日志文档
+     */
+    private void persistSafely(MongoLogWriter writer, OperationLogDoc doc) {
+        try {
+            writer.saveOperationLog(doc);
+        } catch (RuntimeException e) {
+            log.warn("操作日志写入 MongoDB 失败: {}", e.getMessage());
         }
     }
 
@@ -105,7 +178,19 @@ public class OperationLogAspect {
         return ip != null && !ip.isBlank() ? ip : req.getRemoteAddr();
     }
 
-    // 拼接方法入参为 JSON 数组字符串，单个参数超长截断，防止日志撑爆
+    // X-Login-Id 为字符串，解析为 Long（非法返回 null）
+    private Long parseLoginId(String loginId) {
+        if (loginId == null || loginId.isBlank()) {
+            return null;
+        }
+        try {
+            return Long.valueOf(loginId);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    // 拼接方法入参为 JSON 数组字符串，敏感字段脱敏 + 超长截断
     private String sanitizeArgs(Object[] args) {
         if (args == null || args.length == 0) {
             return "[]";
@@ -115,10 +200,19 @@ public class OperationLogAspect {
             if (i > 0) {
                 sb.append(",");
             }
-            String s = String.valueOf(args[i]);
+            String s = args[i] == null ? "null" : sanitize(String.valueOf(args[i]));
             sb.append(truncate(s, ARG_MAX_LEN));
         }
         return sb.append("]").toString();
+    }
+
+    // 敏感关键字值脱敏：key=value / key:value 中的 value 替换为掩码
+    private String sanitize(String raw) {
+        String result = raw;
+        for (String key : SENSITIVE_KEYS) {
+            result = result.replaceAll("(?i)(" + key + "\\s*[=:]\\s*)([^,\\]\\s}'\"]+)", "$1" + MASK);
+        }
+        return result;
     }
 
     // 超长字符串截断并追加标记，避免响应/入参刷屏

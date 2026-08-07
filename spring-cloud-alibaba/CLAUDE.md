@@ -8,7 +8,7 @@
 
 ## 1. 项目定位
 
-本项目是 `sca-fullstack-lab`（企业级一体化智能管理平台）的 **后端聚合工程**，基于 **Spring Cloud Alibaba** 微服务体系，包含 1 个网关 + 1 个认证中心 + 3 个业务服务 + 6 个公共模块。
+本项目是 `sca-fullstack-lab`（企业级一体化智能管理平台）的 **后端聚合工程**，基于 **Spring Cloud Alibaba** 微服务体系，包含 1 个网关 + 1 个认证中心 + 3 个业务服务 + 7 个公共模块。
 
 - **顶层 groupId**：`com.xytang`
 - **顶层 artifactId**：`spring-cloud-alibaba`
@@ -27,13 +27,14 @@ spring-cloud-alibaba/
 ├── src/                                 仓库级共享资源
 │   ├── checkstyle.xml                   Checkstyle 规则（阿里规范 + 项目红线）
 │   └── checkstyle-suppressions.xml      规则抑制
-├── spring-cloud-common/                 公共模块（6 个子模块，packaging=pom）
+├── spring-cloud-common/                 公共模块（7 个子模块，packaging=pom）
 │   ├── spring-cloud-common-core         核心工具：异常/响应/常量/枚举/事件基类
 │   ├── spring-cloud-common-web          Web 通用：全局异常/Trace-Id/密码编码器/操作日志/springdoc+Knife4j
 │   ├── spring-cloud-common-mybatis     MyBatis-Plus 配置/分页/数据权限/dynamic-datasource
 │   ├── spring-cloud-common-redis        Redis 工具/序列化/Redisson 分布式锁/Caffeine 多级缓存
 │   ├── spring-cloud-common-satoken     Sa-Token 配置/StpInterface 实现
-│   └── spring-cloud-common-dubbo       Dubbo RPC 契约（article↔comment）
+│   ├── spring-cloud-common-dubbo       Dubbo RPC 契约（article↔comment）
+│   └── spring-cloud-common-mongo       MongoDB 自动装配/三集合文档/日志写入器
 ├── spring-cloud-gateway/                网关服务（端口 8080）
 ├── spring-cloud-auth/                   认证中心（端口 8081）
 ├── spring-cloud-services/               业务服务聚合（3 个微服务，packaging=pom）
@@ -92,8 +93,7 @@ spring-cloud-alibaba/
 | MinIO | latest stable | 对象存储 | 基础设施部署 |
 | RabbitMQ | 3.13+ | 消息队列 | 基础设施部署 |
 | Redis | 7.4+ | 分布式缓存 | 基础设施部署 |
-| ElasticSearch | 8.15+ | 全文检索 | 基础设施部署 |
-| MongoDB | 7.0+ | 日志存储 | 基础设施部署 |
+| ElasticSearch | 8.19.19 | 全文检索 | 基础设施部署（容器已就绪，代码待 TASK-01 接入） |
 | Prometheus | 2.55+ | 指标采集 | 监控部署 |
 | Grafana | 11.x | 大盘 | 同上 |
 
@@ -270,7 +270,8 @@ com.xytang
   │   ├── mybatis     spring-cloud-common-mybatis
   │   ├── redis       spring-cloud-common-redis
   │   ├── satoken     spring-cloud-common-satoken
-  │   └── dubbo       spring-cloud-common-dubbo
+  │   ├── dubbo       spring-cloud-common-dubbo
+  │   └── mongo       spring-cloud-common-mongo
   ├── gateway         网关
   ├── auth            认证中心
   ├── system          系统管理
@@ -478,6 +479,26 @@ spring:
 - 配置变更需要实时生效的字段**必须**用 `@RefreshScope` 注解
 - 业务配置（如阈值、限流规则）**禁止**硬编码
 
+### 11.4 配置初始化来源与启动前核查
+
+> ⚠️ 服务级配置（`spring-cloud-{svc}.yaml`）承载数据源/Sa-Token/Dubbo。若缺失，服务启动报 `UnsatisfiedDependencyException`（MyBatis 无法初始化 DataSource）。
+
+**配置单一数据源**：`sca-dev` 命名空间全部配置的 SQL 快照在 `script/sql/mysql/03-nacos-config.sql`（含命名空间 `tenant_info` 与 11 个 dataId：1 shared + 5 服务级 + 5 环境级）。首次部署时由 `docker-entrypoint-initdb.d` 自动导入；已初始化环境手动重放：
+
+```bash
+docker exec -i sca-mysql mysql -uroot -proot < script/sql/mysql/03-nacos-config.sql
+```
+
+> SQL 幂等（`ON DUPLICATE KEY UPDATE`），可重复执行。**修改配置后请同步更新该 SQL 快照**，保持单一数据源一致。
+
+**启动前核查清单**（IDEA 中启动多个服务前）：
+
+1. **确认无残留进程**：`jps -l` 查看 `SpringCloudApplication` 进程，若存在未关闭的服务进程，先 `taskkill /F /PID <pid>` 结束，否则下次启动报端口占用。
+2. **确认 Nacos 配置齐全**：登录 `http://127.0.0.1:8848/nacos`（`sca-dev` 命名空间），`spring-cloud-{svc}.yaml` 与 `spring-cloud-{svc}-dev.yaml` 应全部存在。
+3. **确认基础设施就绪**：MySQL(3306)/Redis(6379)/Nacos(8848) 容器 healthy（`docker compose -f script/docker/docker-compose.yml ps`）。
+
+> Dubbo 认证注意：Nacos 已开启认证，article/comment 的 Dubbo `registry`/`config-center`/`metadata-report` 三处配置必须显式传 `username`/`password`/`namespace`（见 `03-nacos-config.sql` 内模板），否则启动报 `Failed to create nacos config service client. Reason: server status check failed.`。
+
 ---
 
 ## 12. 开发规范
@@ -603,7 +624,7 @@ mvn dependency:tree -pl spring-cloud-system
 mvn clean package -pl spring-cloud-system -am -DskipTests
 
 # 启动基础设施容器
-docker compose -f docker/compose/docker-compose.infra.yml up -d
+docker compose -f script/docker/docker-compose.yml up -d
 ```
 
 ---
@@ -614,12 +635,12 @@ docker compose -f docker/compose/docker-compose.infra.yml up -d
 
 ### 15.1 一级子模块
 
-- [`spring-cloud-common/CLAUDE.md`](./spring-cloud-common/CLAUDE.md) — 公共模块聚合（6 个子模块）
+- [`spring-cloud-common/CLAUDE.md`](./spring-cloud-common/CLAUDE.md) — 公共模块聚合（7 个子模块）
 - [`spring-cloud-gateway/CLAUDE.md`](./spring-cloud-gateway/CLAUDE.md) — 网关
 - [`spring-cloud-auth/CLAUDE.md`](./spring-cloud-auth/CLAUDE.md) — 认证中心
 - [`spring-cloud-services/CLAUDE.md`](./spring-cloud-services/CLAUDE.md) — 业务服务聚合
 
-### 15.2 common 子模块（6 个）
+### 15.2 common 子模块（7 个）
 
 - [`spring-cloud-common-core/CLAUDE.md`](./spring-cloud-common/spring-cloud-common-core/CLAUDE.md) — 核心工具
 - [`spring-cloud-common-web/CLAUDE.md`](./spring-cloud-common/spring-cloud-common-web/CLAUDE.md) — Web 通用
@@ -627,6 +648,7 @@ docker compose -f docker/compose/docker-compose.infra.yml up -d
 - [`spring-cloud-common-redis/CLAUDE.md`](./spring-cloud-common/spring-cloud-common-redis/CLAUDE.md) — Redis 工具
 - [`spring-cloud-common-satoken/CLAUDE.md`](./spring-cloud-common/spring-cloud-common-satoken/CLAUDE.md) — Sa-Token 集成
 - [`spring-cloud-common-dubbo/CLAUDE.md`](./spring-cloud-common/spring-cloud-common-dubbo/CLAUDE.md) — Dubbo RPC 契约
+- [`spring-cloud-common-mongo/CLAUDE.md`](./spring-cloud-common/spring-cloud-common-mongo/CLAUDE.md) — MongoDB 工具（暂无独立 CLAUDE.md，见聚合文档）
 
 > **AI 在任意子模块下工作时，必须先读取仓库根 `sca-fullstack-lab/CLAUDE.md`，再读取本文件，再读取对应子模块的 CLAUDE.md。**
 
@@ -661,6 +683,8 @@ docker compose -f docker/compose/docker-compose.infra.yml up -d
 | Redis / RedisTemplate / Redisson 分布式锁 / Caffeine 多级缓存 | spring-cloud-common-redis |
 | Sa-Token 登录鉴权 / StpInterface | spring-cloud-common-satoken |
 | Dubbo RPC 契约（article↔comment） | spring-cloud-common-dubbo |
+| MongoDB（操作日志/行为埋点/文章草稿箱） | spring-cloud-common-mongo |
+| Elasticsearch 全文检索 / XXL-JOB 调度 | 待 TASK-01/02 落地后补充归属 |
 | Spring Cloud Gateway / 路由 / CORS / Sentinel 限流 | spring-cloud-gateway |
 | Sa-Token 登录 / 注册 / 验证码 | spring-cloud-auth |
 | MyBatis-Plus / RBAC 用户角色菜单 | spring-cloud-system |

@@ -17,6 +17,18 @@
 | 子服务数量 | 3 |
 | 顶级包前缀 | `com.xytang.{服务名}` |
 
+### 1.1 存储布局（各数据库职责）
+
+各业务服务的数据库按"专库专用"原则分配，与 `script/docker/docker-compose.yml` 及 Nacos 配置一致：
+
+| 数据 | 存储 | 归属服务 |
+|------|------|---------|
+| 文章 / 分类 / 标签 / 点赞收藏 / 计数 | MySQL `sca_system` | spring-cloud-article |
+| 评论（含二级回复 / 审核状态） | PostgreSQL `sca_comment` | spring-cloud-comment |
+| 操作日志 / 行为埋点 / 文章草稿箱 | MongoDB `sca_log`（`spring-cloud-common-mongo`） | auth / article |
+
+> ES 全文检索（文章+评论）与 XXL-JOB 调度（ES 增量同步/阅读量回写/日志归档）**容器已就绪，代码待 TASK-01/02 接入**，落地后在此补充归属。
+
 ---
 
 ## 2. 子服务清单（3 个）
@@ -201,7 +213,8 @@ t_like_record, t_favorite
 
 #### 4.3.3 技术栈
 
-- MyBatis-Plus 3.5.9（评论表）
+- PostgreSQL 18（评论库 `sca_comment`，Flyway 迁移建表）
+- MyBatis-Plus 3.5.9 + dynamic-datasource（PG 数据源）
 - sensitive-word（计划，**父 POM 未声明**，落地时补充）
 - Jsoup 1.17.2（XSS 过滤）
 - Dubbo 3.3（暴露 `CommentService`、调用 article 校验文章存在）

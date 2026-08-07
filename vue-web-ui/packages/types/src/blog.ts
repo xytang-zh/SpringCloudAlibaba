@@ -203,3 +203,37 @@ export interface CommentMyVO {
   /** 创建时间 */
   createdAt: string
 }
+
+/** 文章搜索命中项（ES 全文检索，命中词以 `<em>` 包裹，渲染前必须经 XSS 转义） */
+export interface ArticleSearchHit {
+  /** 文章 ID（雪花 ID，为 string，禁止转 number） */
+  id: string
+  /** 标题（可能含 `<em>` 高亮标记） */
+  title: string
+  /** 摘要（可能含 `<em>` 高亮标记） */
+  summary?: string
+  /** 作者 ID（雪花 ID，为 string，禁止转 number） */
+  authorId: string
+  /** 发布时间 */
+  publishTime?: string
+  /** 阅读量 */
+  views: number
+  /** 点赞数 */
+  likes: number
+}
+
+/** 评论搜索命中项（ES 全文检索，命中词以 `<em>` 包裹，渲染前必须经 XSS 转义） */
+export interface CommentSearchHit {
+  /** 评论 ID（雪花 ID，为 string，禁止转 number） */
+  id: string
+  /** 所属文章 ID（雪花 ID，为 string，禁止转 number） */
+  articleId: string
+  /** 所属文章标题 */
+  articleTitle: string
+  /** 评论人昵称 */
+  nickname: string
+  /** 评论内容（可能含 `<em>` 高亮标记） */
+  content: string
+  /** 创建时间 */
+  createTime?: string
+}

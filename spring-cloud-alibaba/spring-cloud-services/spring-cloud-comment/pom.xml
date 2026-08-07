@@ -74,15 +74,39 @@
             <groupId>com.xytang</groupId>
             <artifactId>spring-cloud-common-mybatis</artifactId>
         </dependency>
+        <!-- XXL-JOB 执行器（自动装配，注册为 sca-comment 执行器，端口 10012） -->
+        <dependency>
+            <groupId>com.xytang</groupId>
+            <artifactId>spring-cloud-common-xxljob</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
         </dependency>
+        <!-- PostgreSQL 驱动（评论库 sca_comment；comment 数据源已切 PG，不再依赖 MySQL 驱动） -->
         <dependency>
-            <groupId>com.mysql</groupId>
-            <artifactId>mysql-connector-j</artifactId>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
+        </dependency>
+
+        <!-- Flyway 数据库迁移（版本由 Spring Boot BOM 管理；目标库为 PostgreSQL，引 PG 方言模块。
+             本阶段注释服务保持 spring.flyway.enabled=false（TASK-02 切 PG 数据源后再启用），
+             依赖里只放 PG 方言而不放 flyway-mysql，可防止 PG 脚本误跑在 MySQL 上 -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+
+        <!-- Elasticsearch 全文检索（版本由 Spring Boot BOM 管理：client 8.18.1，兼容服务器 8.19.19） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-elasticsearch</artifactId>
         </dependency>
 
         <dependency>

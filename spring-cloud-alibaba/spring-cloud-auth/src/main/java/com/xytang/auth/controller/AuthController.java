@@ -10,6 +10,7 @@ import com.xytang.auth.vo.CaptchaVO;
 import com.xytang.auth.vo.LoginVO;
 import com.xytang.auth.vo.UserInfoVO;
 import com.xytang.common.core.response.R;
+import com.xytang.common.web.log.annotation.OperationLog;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -65,6 +66,7 @@ public class AuthController {
     }
 
     @Operation(summary = "登出")
+    @OperationLog(module = "auth", operation = "LOGOUT")
     @PostMapping("/logout")
     public R<Void> logout() {
         authService.logout();

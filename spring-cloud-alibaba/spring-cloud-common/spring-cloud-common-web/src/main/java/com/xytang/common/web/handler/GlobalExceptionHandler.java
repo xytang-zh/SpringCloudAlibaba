@@ -1,6 +1,8 @@
 package com.xytang.common.web.handler;
 
 import cn.dev33.satoken.exception.NotLoginException;
+import cn.dev33.satoken.exception.NotPermissionException;
+import cn.dev33.satoken.exception.NotRoleException;
 import com.xytang.common.core.exception.BusinessException;
 import com.xytang.common.core.response.BizCode;
 import com.xytang.common.core.response.R;
@@ -122,6 +124,20 @@ public class GlobalExceptionHandler {
         log.warn("[NotLogin] {} {} -> type={}", req.getMethod(), req.getRequestURI(), e.getType());
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
             .body(R.fail(BizCode.AUTH_TOKEN_MISSING));
+    }
+
+    /**
+     * Sa-Token 角色/权限校验失败（@SaCheckRole / @SaCheckPermission）：统一返回 403 与"无权限操作"。
+     *
+     * @param e   角色/权限异常（NotRoleException / NotPermissionException）
+     * @param req 当前请求（用于日志定位）
+     * @return 403 无权限响应
+     */
+    @ExceptionHandler({NotRoleException.class, NotPermissionException.class})
+    public ResponseEntity<R<Void>> handleNoPermission(RuntimeException e, HttpServletRequest req) {
+        log.warn("[NoPermission] {} {} -> {}", req.getMethod(), req.getRequestURI(), e.getMessage());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+            .body(R.fail(BizCode.AUTH_PERMISSION_DENIED));
     }
 
     /**

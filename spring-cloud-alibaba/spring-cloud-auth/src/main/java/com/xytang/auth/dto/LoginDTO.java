@@ -20,7 +20,8 @@ public class LoginDTO implements Serializable {
 
     @Schema(description = "账号", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank
-    @Size(min = 6, max = 18)
+    // 最小 4 位：需兼容 Nacos 配置化的超管账号 root（4 字符），注册仍要求 6 位
+    @Size(min = 4, max = 18)
     private String account;
 
     @Schema(description = "密码", requiredMode = Schema.RequiredMode.REQUIRED)

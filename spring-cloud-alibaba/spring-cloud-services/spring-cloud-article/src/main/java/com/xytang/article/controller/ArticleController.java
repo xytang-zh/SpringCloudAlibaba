@@ -1,11 +1,16 @@
 package com.xytang.article.controller;
 
 import cn.dev33.satoken.annotation.SaCheckLogin;
+import cn.dev33.satoken.annotation.SaCheckRole;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.dev33.satoken.stp.StpUtil;
 import com.xytang.article.dto.ArticleCreateDTO;
 import com.xytang.article.dto.ArticlePageQuery;
+import com.xytang.article.es.ArticleEsSyncService;
+import com.xytang.article.es.ArticleSearchService;
 import com.xytang.article.service.ArticleService;
 import com.xytang.article.vo.ArticleDetailVO;
+import com.xytang.article.vo.ArticleSearchVO;
 import com.xytang.article.vo.ArticleStatsVO;
 import com.xytang.article.vo.ArticleVO;
 import com.xytang.common.core.response.PageResult;
@@ -37,6 +42,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class ArticleController {
 
     private final ArticleService articleService;
+    private final ArticleEsSyncService articleEsSyncService;
+    private final ArticleSearchService articleSearchService;
 
     /**
      * 分页查询文章列表（游客可访问，支持 sort=time|hot 排序、分类/关键字过滤）。
@@ -48,6 +55,25 @@ public class ArticleController {
     @GetMapping
     public R<PageResult<ArticleVO>> page(@Valid ArticlePageQuery query) {
         return R.ok(articleService.page(query));
+    }
+
+    /**
+     * 全文搜索文章（游客可访问，基于 ES ik 分词，返回高亮片段）。
+     *
+     * <p>仅检索已入索引的已发布文章；keyword 为空返回空结果。
+     * 前端调用路径：{@code GET /api/article/articles/search}。</p>
+     *
+     * @param keyword 搜索关键字
+     * @param page    页码（从 1 开始）
+     * @param size    每页条数
+     * @return 搜索结果分页（含高亮）
+     */
+    @Operation(summary = "全文搜索文章（游客可访问，ES 高亮）")
+    @GetMapping("/search")
+    public R<PageResult<ArticleSearchVO>> search(@RequestParam(required = false) String keyword,
+                                             @RequestParam(defaultValue = "1") @Min(1) Integer page,
+                                             @RequestParam(defaultValue = "10") @Min(1) Integer size) {
+        return R.ok(articleSearchService.search(keyword, page, size));
     }
 
     /**
@@ -144,7 +170,7 @@ public class ArticleController {
      */
     @Operation(summary = "待审核文章列表（管理员）")
     @GetMapping("/pending")
-    @SaCheckLogin
+    @SaCheckRole(value = {"ADMIN", "super_admin"}, mode = SaMode.OR)
     public R<PageResult<ArticleVO>> pending(@RequestParam(defaultValue = "1") @Min(1) Integer page,
                                         @RequestParam(defaultValue = "10") @Min(1) Integer size) {
         return R.ok(articleService.pagePending(page, size));
@@ -159,7 +185,7 @@ public class ArticleController {
      */
     @Operation(summary = "审核文章（管理员，3=通过 4=驳回）")
     @PostMapping("/{id}/audit")
-    @SaCheckLogin
+    @SaCheckRole(value = {"ADMIN", "super_admin"}, mode = SaMode.OR)
     public R<Void> audit(@PathVariable Long id, @RequestParam Integer status) {
         articleService.audit(id, status);
         return R.ok();
@@ -242,5 +268,21 @@ public class ArticleController {
     @SaCheckLogin
     public R<Boolean> favorite(@PathVariable Long id) {
         return R.ok(articleService.toggleFavorite(id, StpUtil.getLoginIdAsLong()));
+    }
+
+    /**
+     * 手动触发文章全量索引同步（需登录）。
+     *
+     * <p>运维用：es_sync_task 兜底补偿由 TASK-02 的 XXL-JOB 任务承接，本端点用于
+     * 首次部署后主动重建或数据修复时全量重灌。</p>
+     *
+     * @return 统一成功响应（无数据）
+     */
+    @Operation(summary = "手动全量同步文章索引（需登录）")
+    @PostMapping("/es-sync")
+    @SaCheckLogin
+    public R<Void> esSync() {
+        articleEsSyncService.fullSync();
+        return R.ok();
     }
 }

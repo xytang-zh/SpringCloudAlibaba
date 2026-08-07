@@ -1,12 +1,17 @@
 package com.xytang.comment.controller;
 
 import cn.dev33.satoken.annotation.SaCheckLogin;
+import cn.dev33.satoken.annotation.SaCheckRole;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.dev33.satoken.stp.StpUtil;
 import com.xytang.comment.dto.CommentAuditDTO;
 import com.xytang.comment.dto.CommentCreateDTO;
 import com.xytang.comment.dto.CommentReplyDTO;
+import com.xytang.comment.es.CommentEsSyncService;
+import com.xytang.comment.es.CommentSearchService;
 import com.xytang.comment.service.CommentService;
 import com.xytang.comment.vo.CommentMyVO;
+import com.xytang.comment.vo.CommentSearchVO;
 import com.xytang.comment.vo.CommentVO;
 import com.xytang.common.core.response.PageResult;
 import com.xytang.common.core.response.R;
@@ -34,6 +39,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class CommentController {
 
     private final CommentService commentService;
+    private final CommentEsSyncService commentEsSyncService;
+    private final CommentSearchService commentSearchService;
 
     /**
      * 分页查询文章已审核评论（游客可访问；登录则额外标注当前用户点赞态）。
@@ -137,10 +144,45 @@ public class CommentController {
      */
     @Operation(summary = "审核评论（管理员，2=通过 3=驳回）")
     @PostMapping("/{id}/audit")
-    @SaCheckLogin
+    @SaCheckRole(value = {"ADMIN", "super_admin"}, mode = SaMode.OR)
     public R<Void> audit(@PathVariable Long id, @RequestBody @Valid CommentAuditDTO dto) {
         // 安全约束：审核决定评论是否对外可见，属敏感操作；骨架阶段仅校验登录态，ADMIN 角色校验待接入
         commentService.audit(id, dto);
+        return R.ok();
+    }
+
+    /**
+     * 全文搜索评论（游客可访问，基于 ES ik 分词，返回高亮片段）。
+     *
+     * <p>仅检索已入索引的已审核评论；keyword 为空返回空结果。
+     * 前端调用路径：{@code GET /api/comments/search}。</p>
+     *
+     * @param keyword 搜索关键字
+     * @param page    页码（从 1 开始）
+     * @param size    每页条数
+     * @return 搜索结果分页（含高亮）
+     */
+    @Operation(summary = "全文搜索评论（游客可访问，ES 高亮）")
+    @GetMapping("/search")
+    public R<PageResult<CommentSearchVO>> search(@RequestParam(required = false) String keyword,
+                                             @RequestParam(defaultValue = "1") @Min(1) Integer page,
+                                             @RequestParam(defaultValue = "10") @Min(1) Integer size) {
+        return R.ok(commentSearchService.search(keyword, page, size));
+    }
+
+    /**
+     * 手动触发评论全量索引同步（需登录）。
+     *
+     * <p>运维用：es_sync_task 兜底补偿由 TASK-02 的 XXL-JOB 任务承接，本端点用于
+     * 首次部署后主动重建或数据修复时全量重灌。</p>
+     *
+     * @return 统一成功响应（无数据）
+     */
+    @Operation(summary = "手动全量同步评论索引（需登录）")
+    @PostMapping("/es-sync")
+    @SaCheckLogin
+    public R<Void> esSync() {
+        commentEsSyncService.fullSync();
         return R.ok();
     }
 

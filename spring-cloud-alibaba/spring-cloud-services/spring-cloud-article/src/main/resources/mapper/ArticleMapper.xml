@@ -65,4 +65,11 @@
         WHERE id = #{id} AND deleted = 0
     </update>
 
+    <!-- 阅读量回写：views 增加 Redis 缓冲增量 delta（XXL-JOB 定时 flush 调用，参数化防注入） -->
+    <update id="addViews">
+        UPDATE t_article
+        SET views = views + #{delta}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
 </mapper>

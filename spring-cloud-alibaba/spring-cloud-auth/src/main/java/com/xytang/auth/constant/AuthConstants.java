@@ -1,5 +1,7 @@
 package com.xytang.auth.constant;
 
+import com.xytang.common.core.constant.CommonConstants;
+
 /**
  * 认证模块 Redis Key 前缀与 MQ Exchange 常量
  *
@@ -31,8 +33,13 @@ public final class AuthConstants {
     /** Refresh Token Key 前缀：auth:oauth2:refresh:{token} */
     public static final String REFRESH_TOKEN_PREFIX = "auth:oauth2:refresh:";
 
-    /** 超级管理员全权限通配符（Sa-Token 权限码） */
-    public static final String SUPER_ADMIN_PERMS = "*:*:*";
+    /**
+     * 超级管理员全权限通配符（Sa-Token 权限码）。
+     *
+     * <p>值与 {@link CommonConstants#SUPER_ADMIN_PERMS} 一致,统一以公共层常量为准,
+     * 避免双定义漂移（common-satoken 的 StpInterfaceImpl 直接引用公共层常量）。
+     */
+    public static final String SUPER_ADMIN_PERMS = CommonConstants.SUPER_ADMIN_PERMS;
 
     /** 登录失败最大次数（超过则锁定账号） */
     public static final int LOGIN_MAX_FAIL_COUNT = 5;
