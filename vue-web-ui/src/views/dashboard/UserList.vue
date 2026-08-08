@@ -3,8 +3,11 @@
  * 用户管理页（管理员）：分页展示系统用户，支持关键字搜索（用户名/昵称）。
  */
 import { onMounted, ref } from 'vue'
+import { createDiscreteApi } from 'naive-ui'
 import { userApi } from '@sca/api'
 import type { UserVO } from '@sca/types'
+
+const { message } = createDiscreteApi(['message'])
 
 /** 用户列表 */
 const users = ref<UserVO[]>([])
@@ -39,6 +42,12 @@ async function load() {
 function search() {
   page.value = 1
   load()
+}
+
+/** 踢用户下线（接口约定先行，后端未实现时由拦截器提示失败） */
+async function kick(user: UserVO) {
+  await userApi.kickOffline(user.id)
+  message.success(`已将 ${user.nickname ?? user.username} 踢下线`)
 }
 
 onMounted(load)
@@ -77,6 +86,7 @@ onMounted(load)
           <n-tag size="small" :type="user.status === 2 ? 'success' : 'default'">
             {{ user.status === 2 ? '正常' : '禁用' }}
           </n-tag>
+          <n-button size="tiny" quaternary type="error" @click="kick(user)">踢下线</n-button>
         </div>
       </div>
       <n-empty v-else description="暂无用户" class="py-16" />

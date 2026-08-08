@@ -80,6 +80,7 @@ public class AuthController {
     }
 
     @Operation(summary = "修改密码")
+    @OperationLog(module = "auth", operation = "UPDATE_PASSWORD")
     @PatchMapping("/me/password")
     public R<Void> updatePassword(@RequestBody @Valid PasswordUpdateDTO dto) {
         authService.updatePassword(dto);

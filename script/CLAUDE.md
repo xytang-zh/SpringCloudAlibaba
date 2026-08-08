@@ -7,7 +7,7 @@
 
 ## 1. 目录定位与布局
 
-`script/` 是基础设施编排与辅助脚本的统一存放位置，项目全部中间件由此一键启动（共 7 件：MySQL/Redis/Nacos/PostgreSQL/Elasticsearch/MongoDB/XXL-JOB）。
+`script/` 是基础设施编排与辅助脚本的统一存放位置，项目全部中间件由此一键启动（共 8 件：MySQL/Redis/Nacos/PostgreSQL/Elasticsearch/MongoDB/XXL-JOB/MinIO）。
 
 布局原则：**编排在 `docker/`，镜像定制在 `elasticsearch/`，初始化脚本按数据库分组在 `sql/`**。
 
@@ -52,9 +52,9 @@ script/
 | Nacos | 8848 / 9848（gRPC） | 注册配置中心 |
 | XXL-JOB Admin | 8099 | 调度中心（ES 增量同步 / 回写阅读量 / 归档操作日志） |
 | Sentinel Dashboard | 8858 | 限流熔断（规划，未编排） |
-| MinIO | 9000（API）/ 9001（控制台） | 对象存储（规划，未编排） |
+| MinIO | 9000（API）/ 9001（控制台） | 对象存储（私信图片/文件上传，sca-chat 桶） |
 
-> Sentinel/MinIO 等已在端口表规划但**未加入 compose**，落地时补齐并同步本表。
+> Sentinel 等已在端口表规划但**未加入 compose**，落地时补齐并同步本表。
 
 ---
 
@@ -142,6 +142,8 @@ mysql -uroot -proot --default-character-set=utf8mb4 sca_system < script/sql/mysq
 | `POSTGRES_PASSWORD` | PostgreSQL 超级用户 postgres 密码 | `Postgres-2026-Dev` |
 | `ELASTIC_PASSWORD` | Elasticsearch elastic 用户密码 | `Elastic-2026-Dev` |
 | `MONGO_INITDB_ROOT_PASSWORD` | MongoDB root 用户密码 | `Mongo-2026-Dev` |
+| `MINIO_ROOT_USER` | MinIO root 账号（S3 API 9000 / 控制台 9001） | `sca-minio` |
+| `MINIO_ROOT_PASSWORD` | MinIO root 密码（后端 `${MINIO_ACCESS_KEY}/${MINIO_SECRET_KEY}` 同值注入） | `Minio-2026-Dev` |
 | `XXL_JOB_ADMIN_ADDRESSES` | XXL-JOB Admin 地址（服务端执行器注册用） | `http://127.0.0.1:8099/` |
 | `XXL_JOB_ACCESS_TOKEN` | XXL-JOB Admin 与执行器共享令牌（两端一致，默认空） | （空） |
 | `XXL_JOB_EXECUTOR_LOG_PATH` | XXL-JOB 执行器任务日志目录 | `./logs/xxl-job/jobhandler` |

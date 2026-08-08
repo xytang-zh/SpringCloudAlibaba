@@ -24,9 +24,12 @@ import com.xytang.common.core.exception.PermissionException;
 import com.xytang.common.core.response.BizCode;
 import com.xytang.common.core.response.PageResult;
 import com.xytang.common.dubbo.CommentRpcService;
+import com.xytang.common.dubbo.NotificationRpcDTO;
+import com.xytang.common.dubbo.NotificationRpcService;
 import com.xytang.common.mongo.document.ArticleDraftDoc;
 import com.xytang.common.mongo.writer.MongoLogWriter;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.dubbo.config.annotation.DubboReference;
 import org.apache.dubbo.rpc.RpcException;
 import org.springframework.beans.factory.ObjectProvider;
@@ -51,6 +54,7 @@ import java.util.stream.Collectors;
  * {@code DuplicateKeyException} 兜底；评论数经 Dubbo 聚合 comment 服务，
  * 远程不可用时降级为 0，保证文章详情不受影响。</p>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ArticleServiceImpl implements ArticleService {
@@ -85,6 +89,12 @@ public class ArticleServiceImpl implements ArticleService {
      */
     @DubboReference
     private CommentRpcService commentRpcService;
+
+    /**
+     * 站内消息通知（Dubbo 远程调用 system 服务），点赞/收藏成功后通知文章作者。
+     */
+    @DubboReference
+    private NotificationRpcService notificationRpcService;
 
     /**
      * 分页查询已发布文章（按时间/热度排序），结果经 Caffeine 本地缓存抗热点。
@@ -559,6 +569,8 @@ public class ArticleServiceImpl implements ArticleService {
             try {
                 likeRecordMapper.insert(insert);
                 articleMapper.incrCount(articleId, "likes");
+                // 点赞成功通知文章作者（尽力而为，失败仅日志不影响主流程）
+                notifyArticleAuthor(articleId, userId, NotificationRpcDTO.EVENT_LIKE);
                 return true;
             } catch (DuplicateKeyException e) {
                 return false;
@@ -590,6 +602,8 @@ public class ArticleServiceImpl implements ArticleService {
             try {
                 favoriteMapper.insert(insert);
                 articleMapper.incrCount(articleId, "favorites");
+                // 收藏成功通知文章作者（尽力而为，失败仅日志不影响主流程）
+                notifyArticleAuthor(articleId, userId, NotificationRpcDTO.EVENT_FAVORITE);
                 return true;
             } catch (DuplicateKeyException e) {
                 return false;
@@ -598,6 +612,27 @@ public class ArticleServiceImpl implements ArticleService {
         favoriteMapper.deleteById(record.getId());
         articleMapper.decrCount(articleId, "favorites");
         return false;
+    }
+
+    // 点赞/收藏成功后通知文章作者（尽力而为：Dubbo 失败仅记日志，不影响主流程）
+    private void notifyArticleAuthor(Long articleId, Long senderId, String eventType) {
+        try {
+            Article article = articleMapper.selectById(articleId);
+            // 文章不存在或自己操作自己时不通知
+            if (article == null || article.getAuthorId().equals(senderId)) {
+                return;
+            }
+            NotificationRpcDTO dto = new NotificationRpcDTO();
+            dto.setReceiverId(article.getAuthorId());
+            dto.setSenderId(senderId);
+            dto.setEventType(eventType);
+            dto.setTargetType(NotificationRpcDTO.TARGET_ARTICLE);
+            dto.setTargetId(articleId);
+            dto.setTargetTitle(article.getTitle());
+            notificationRpcService.notify(dto);
+        } catch (RpcException e) {
+            log.warn("{} 通知发送失败: {}", eventType, e.getMessage());
+        }
     }
 
     private List<Long> parseAuthorIds(String authorIds) {

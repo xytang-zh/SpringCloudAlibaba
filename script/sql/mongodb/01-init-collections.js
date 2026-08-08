@@ -17,4 +17,13 @@ logDb.behavior_trace.createIndex({ eventType: 1, createTime: -1 }, { name: 'idx_
 logDb.createCollection('article_draft');
 logDb.article_draft.createIndex({ authorId: 1, updateTime: -1 }, { name: 'idx_author_time' });
 
-print('sca_log collections initialized: operation_log / behavior_trace / article_draft');
+// ===== 4. article_browse_history 文章浏览历史集合 =====
+// 唯一索引 (userId, articleId, browseDate) 实现"同日去重"：同一天重复浏览命中索引更新 browseTime，跨天浏览生成新记录
+logDb.createCollection('article_browse_history');
+logDb.article_browse_history.createIndex(
+  { userId: 1, articleId: 1, browseDate: 1 },
+  { name: 'uk_user_article_date', unique: true }
+);
+logDb.article_browse_history.createIndex({ userId: 1, browseTime: -1 }, { name: 'idx_user_time' });
+
+print('sca_log collections initialized: operation_log / behavior_trace / article_draft / article_browse_history');

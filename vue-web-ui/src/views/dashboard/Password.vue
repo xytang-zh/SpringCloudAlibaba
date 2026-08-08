@@ -27,6 +27,14 @@ async function submit() {
     message.warning('新密码长度需为 8-32 位')
     return
   }
+  if (!/[a-zA-Z]/.test(form.newPassword) || !/\d/.test(form.newPassword)) {
+    message.warning('新密码需同时包含字母和数字')
+    return
+  }
+  if (form.newPassword === form.oldPassword) {
+    message.warning('新密码不能与原密码相同')
+    return
+  }
   if (form.newPassword !== form.confirmPassword) {
     message.warning('两次输入的新密码不一致')
     return

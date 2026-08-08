@@ -100,3 +100,46 @@ spring:
                 - name: Path
                 - StripPrefix=2
                 - name: Log
+            # 监控 WebSocket 路由：/ws/monitor/** → spring-cloud-system（服务器监控实时推送）
+            # lb:ws:// 表示 WebSocket 升级请求经 Nacos 服务发现转发，不剥离前缀（下游注册 /ws/monitor 端点）
+            - id: monitor-ws
+              uri: lb:ws://spring-cloud-system
+              predicates:
+                - Path=/ws/monitor/**
+              filters:
+                - name: TraceId
+            # 私信 WebSocket 路由：/ws/chat/** → spring-cloud-system（私信实时推送，握手时用 loginId 鉴权）
+            # 与 monitor-ws 同模式：Path 前缀与下游端点 /ws/chat 完全一致，不配 StripPrefix
+            - id: chat-ws
+              uri: lb:ws://spring-cloud-system
+              predicates:
+                - Path=/ws/chat/**
+              filters:
+                - name: TraceId
+
+# ==================== Actuator 监控端点 ====================
+management:
+  endpoints:
+    web:
+      # 生效：Spring Boot Actuator 端点｜链路：暴露 prometheus/metrics/health/gateway，供监控与运维
+      exposure:
+        include: health,info,prometheus,metrics,gateway
+  metrics:
+    tags:
+      # ← Spring 内置属性：给指标打上服务名标签，Prometheus 查询按服务分组
+      application: ${spring.application.name}
+
+# ==================== 网关鉴权白名单 ====================
+# 生效：IgnorePathsProperties（com.xytang.gateway.config）｜链路：命中以下路径跳过 SaReactorFilter Token 校验
+# （登录/公开浏览/文档/健康检查；Nacos spring-cloud-gateway.yaml 的 gateway.security.ignore-paths 可覆盖补充）
+gateway:
+  security:
+    ignore-paths:
+      - /api/auth/**          # 登录/验证码/注册/SSO/OAuth2 公开端点
+      - /api/articles/**      # 文章列表/详情（游客可读）
+      - /api/comments/**      # 评论列表（游客可读）
+      - /api/system/public/** # 系统公开接口
+      - /actuator/health      # 健康检查
+      - /doc.html             # Knife4j 接口文档
+      - /v3/api-docs/**       # OpenAPI 文档
+      - /webjars/**           # 文档静态资源

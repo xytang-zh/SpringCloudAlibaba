@@ -44,4 +44,13 @@ public interface FollowService {
      * @return 用户资料
      */
     UserVO getProfile(Long userId);
+
+    /**
+     * 判断是否存在单向关注关系（供私信关注校验使用）。
+     *
+     * @param followerId 关注者 ID
+     * @param followeeId 被关注者 ID
+     * @return true=已关注 false=未关注
+     */
+    boolean isFollowing(Long followerId, Long followeeId);
 }

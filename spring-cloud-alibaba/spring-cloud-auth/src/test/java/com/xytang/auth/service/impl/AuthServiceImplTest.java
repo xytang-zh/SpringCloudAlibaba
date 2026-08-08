@@ -2,7 +2,6 @@ package com.xytang.auth.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.stp.parameter.SaLoginParameter;
-import com.xytang.auth.config.SuperAdminProperties;
 import com.xytang.auth.dto.LoginDTO;
 import com.xytang.auth.dto.RegisterDTO;
 import com.xytang.auth.entity.AuthUser;
@@ -13,6 +12,7 @@ import com.xytang.auth.vo.LoginVO;
 import com.xytang.common.core.constant.CommonConstants;
 import com.xytang.common.core.exception.AuthException;
 import com.xytang.common.core.response.BizCode;
+import com.xytang.common.mongo.writer.MongoLogWriter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +21,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
@@ -51,9 +52,8 @@ import static org.mockito.Mockito.when;
  *   <li>用户不存在 → AuthException(AUTH_PASSWORD_ERROR) + 失败计数</li>
  *   <li>密码错误 → AuthException(AUTH_PASSWORD_ERROR) + devMessage 含 Argon2id matches 返回 false</li>
  *   <li>用户被禁用 → AuthException(AUTH_USER_DISABLED)</li>
- *   <li>超管登录成功：Nacos 明文密码匹配，返回保留 ID + 全权限，不查库</li>
+ *   <li>超管（root）落库后走统一数据库登录：查询成功返回角色 super_admin</li>
  *   <li>超管密码错误 → AuthException(AUTH_PASSWORD_ERROR) + 失败计数</li>
- *   <li>普通用户不受超管分支影响（超管配置启用也走查库）</li>
  *   <li>注册成功：插入用户 + USER 角色 + 自动登录</li>
  *   <li>注册重复账号 → AuthException(AUTH_USER_EXISTED)</li>
  *   <li>两次密码不一致 → AuthException(PARAM_ERROR)</li>
@@ -67,6 +67,8 @@ class AuthServiceImplTest {
     private static final String CAPTCHA_KEY = "captcha-key-123";
     private static final String CAPTCHA_CODE = "abcd";
     private static final Long USER_ROLE_ID = 10L;
+    /** 超管 root 在数据库中的用户 ID（与 V1.3.0 迁移脚本一致） */
+    private static final Long ROOT_USER_ID = 9001L;
 
     @Mock
     private AuthUserMapper authUserMapper;
@@ -84,7 +86,7 @@ class AuthServiceImplTest {
     private StringRedisTemplate stringRedisTemplate;
 
     @Mock
-    private SuperAdminProperties superAdminProperties;
+    private ObjectProvider<MongoLogWriter> mongoLogWriterProvider;
 
     @InjectMocks
     private AuthServiceImpl authService;
@@ -190,66 +192,48 @@ class AuthServiceImplTest {
     }
 
     @Test
-    void loginAsSuperAdminSuccessShouldReturnLoginVo() {
+    void loginRootUserFromDbSuccessShouldReturnLoginVo() {
+        // 超管已落库：root 走统一的数据库校验流程，角色 super_admin 来自 sys_user_role
         LoginDTO dto = buildLoginDto();
         dto.setAccount("root");
         dto.setPassword("Abcd1234");
+        AuthUser root = buildUser(ROOT_USER_ID, CommonConstants.STATUS_NORMAL, "hashed-root");
+        root.setUsername("root");
         when(captchaService.verify(CAPTCHA_KEY, CAPTCHA_CODE)).thenReturn(true);
-        when(superAdminProperties.isEnabled()).thenReturn(true);
-        when(superAdminProperties.getUsername()).thenReturn("root");
-        when(superAdminProperties.getPassword()).thenReturn("Abcd1234");
+        when(authUserMapper.selectOne(any())).thenReturn(root);
+        when(passwordEncoder.matches(dto.getPassword(), root.getPassword())).thenReturn(true);
+        when(authUserMapper.selectRoleCodesByUserId(ROOT_USER_ID)).thenReturn(List.of("super_admin"));
         when(stringRedisTemplate.opsForValue()).thenReturn(mock(ValueOperations.class));
 
         LoginVO vo = authService.login(dto, "127.0.0.1", "Mozilla/5.0");
 
         assertNotNull(vo);
-        assertEquals(CommonConstants.SUPER_ADMIN_ID, vo.getUserId());
+        assertEquals(ROOT_USER_ID, vo.getUserId());
         assertEquals("root", vo.getUsername());
         assertEquals(List.of(CommonConstants.SUPER_ADMIN_ROLE_CODE), vo.getRoles());
-        assertEquals(List.of(CommonConstants.SUPER_ADMIN_PERMS), vo.getPerms());
-        // 超管不查库、不更新登录信息
-        verify(authUserMapper, never()).selectOne(any());
-        verify(authUserMapper, never()).updateById(any(AuthUser.class));
+        // 超管已落库，登录成功同样更新登录信息
+        verify(authUserMapper).updateById(any(AuthUser.class));
         verify(loginRiskService).clearFailure(dto.getAccount());
     }
 
     @Test
-    void loginAsSuperAdminWrongPasswordShouldThrowAuthException() {
+    void loginRootUserWrongPasswordShouldThrowAuthException() {
+        // 超管密码错误同样走数据库校验，与普通用户一致计失败次数、不暴露密码来源
         LoginDTO dto = buildLoginDto();
         dto.setAccount("root");
         dto.setPassword("WrongPass9");
+        AuthUser root = buildUser(ROOT_USER_ID, CommonConstants.STATUS_NORMAL, "hashed-root");
+        root.setUsername("root");
         when(captchaService.verify(CAPTCHA_KEY, CAPTCHA_CODE)).thenReturn(true);
-        when(superAdminProperties.isEnabled()).thenReturn(true);
-        when(superAdminProperties.getUsername()).thenReturn("root");
-        when(superAdminProperties.getPassword()).thenReturn("Abcd1234");
+        when(authUserMapper.selectOne(any())).thenReturn(root);
+        when(passwordEncoder.matches(dto.getPassword(), root.getPassword())).thenReturn(false);
 
         AuthException ex = assertThrows(AuthException.class,
                 () -> authService.login(dto, "127.0.0.1", "Mozilla/5.0"));
 
         assertEquals(BizCode.AUTH_PASSWORD_ERROR, ex.getErrorCode());
         assertEquals("账号或密码错误", ex.getMessage());
-        // 密码错误与普通用户一致：计失败次数、不暴露密码来源
         verify(loginRiskService).recordFailure(dto.getAccount());
-        verify(authUserMapper, never()).selectOne(any());
-    }
-
-    @Test
-    void loginNormalUserIgnoredBySuperAdminBranch() {
-        // 超管配置已启用，但登录账号为普通用户 → 必须走查库逻辑，不受超管分支影响
-        LoginDTO dto = buildLoginDto();
-        AuthUser user = buildUser(1L, CommonConstants.STATUS_NORMAL,
-                "$argon2id$v=19$m=16384,t=3,p=2$+27WTLFAqxSTRl5oyRAIjw$FDm+vGxZbK72A/m7fGobGmU6Kgg6RsyuHLHJnwyfXzc");
-        when(captchaService.verify(CAPTCHA_KEY, CAPTCHA_CODE)).thenReturn(true);
-        when(superAdminProperties.isEnabled()).thenReturn(true);
-        when(superAdminProperties.getUsername()).thenReturn("root");
-        when(authUserMapper.selectOne(any())).thenReturn(user);
-        when(passwordEncoder.matches(dto.getPassword(), user.getPassword())).thenReturn(true);
-        when(stringRedisTemplate.opsForValue()).thenReturn(mock(ValueOperations.class));
-
-        LoginVO vo = authService.login(dto, "127.0.0.1", "Mozilla/5.0");
-
-        assertEquals("testuser", vo.getUsername());
-        verify(authUserMapper).selectOne(any());
     }
 
     @Test

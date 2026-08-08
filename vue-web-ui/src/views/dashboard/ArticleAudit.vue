@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * 文章审核页（管理员）：分页展示待审核文章，支持通过/驳回操作。
+ * 文章管理页（管理员·系统管理）：分页展示待审核文章，支持 通过/驳回；提供 设为精品/隐藏 操作。
+ * - 通过/驳回走现有审核接口；设精品/隐藏为接口约定先行（后端实现后生效）
  */
 import { onMounted, ref } from 'vue'
 import { createDiscreteApi } from 'naive-ui'
@@ -38,12 +39,24 @@ async function audit(article: ArticleVO, status: 3 | 4) {
   load()
 }
 
+/** 设为精品（接口约定先行，后端未实现时由拦截器提示失败） */
+async function feature(article: ArticleVO) {
+  await articleApi.featureArticle(article.id)
+  message.success('已设为精品')
+}
+
+/** 隐藏文章（接口约定先行） */
+async function hide(article: ArticleVO) {
+  await articleApi.hideArticle(article.id)
+  message.success('已隐藏')
+}
+
 onMounted(load)
 </script>
 
 <template>
   <div class="max-w-4xl mx-auto">
-    <h2 class="text-xl font-semibold text-gray-800 mb-4">文章审核</h2>
+    <h2 class="text-xl font-semibold text-gray-800 mb-4">文章管理</h2>
     <n-spin :show="loading">
       <div v-if="articles.length" class="space-y-3">
         <div
@@ -61,9 +74,11 @@ onMounted(load)
                 提交于 {{ (article.publishTime ?? '').replace('T', ' ').slice(0, 16) }}
               </n-text>
             </div>
-            <div class="flex gap-2 shrink-0">
+            <div class="flex gap-2 shrink-0 flex-wrap justify-end">
               <n-button size="tiny" type="primary" @click="audit(article, 3)">通过</n-button>
               <n-button size="tiny" type="error" quaternary @click="audit(article, 4)">驳回</n-button>
+              <n-button size="tiny" @click="feature(article)">设为精品</n-button>
+              <n-button size="tiny" quaternary @click="hide(article)">隐藏</n-button>
             </div>
           </div>
         </div>

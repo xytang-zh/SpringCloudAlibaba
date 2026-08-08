@@ -1,38 +1,69 @@
 <script setup lang="ts">
 /**
- * 知乎风格顶部导航栏：品牌 logo、内容 Tab（关注/最新/热门/专栏）、搜索框与用户区。
+ * CSDN 风格顶栏（全站统一）：汉堡折叠 + Blog 文本 + 搜索框 + Add/Alert/Chat 图标 + 头像/登录。
+ * - 汉堡图标：折叠/展开左侧菜单（useLayoutStore.sidebarCollapsed），仅两栏布局页有效
+ * - Blog 文本：点击回首页
+ * - 搜索框：回车跳转 /search?q=
+ * - Add：写文章（未登录先登录并携带 redirect 回跳）
+ * - Alert：消息通知页 /messages
+ * - Chat：私信/聊天页 /chats
+ * - 头像：已登录点击进入个人主页 /dashboard；未登录展示「登录」按钮
  */
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
+import { useLayoutStore } from '@/store/layout'
+import { messageApi, chatApi } from '@sca/api'
+import { Menu, Add, Notifications, ChatbubbleEllipses } from '@vicons/ionicons5'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const layoutStore = useLayoutStore()
 
-/** 是否已登录（token 非空即视为登录态） */
+/** 是否已登录（token 非空即视为登录态，响应式） */
 const isLoggedIn = computed(() => userStore.token !== '')
+
+/** 站内消息未读数（顶栏红点） */
+const msgUnread = ref(0)
+/** 私信未读数（顶栏红点，汇总各会话未读） */
+const chatUnread = ref(0)
+
+/** 刷新顶栏未读红点（登录后拉取；路由变化时刷新，保证已读操作后红点联动） */
+async function refreshBadges() {
+  if (!isLoggedIn.value) {
+    msgUnread.value = 0
+    chatUnread.value = 0
+    return
+  }
+  try {
+    msgUnread.value = await messageApi.getUnreadCount()
+  } catch {
+    // 忽略（未登录/网络异常保持现状）
+  }
+  try {
+    const conversations = await chatApi.listConversations()
+    chatUnread.value = conversations.reduce((sum, conv) => sum + conv.unreadCount, 0)
+  } catch {
+    // 忽略
+  }
+}
+
+onMounted(refreshBadges)
+watch(() => route.path, refreshBadges)
 
 /** 搜索关键字（回车触发搜索） */
 const keyword = ref('')
 
-/** 当前激活 Tab：从 URL query 读取，非法值回退到"最新" */
-const activeTab = computed(() => {
-  const tab = route.query.tab
-  if (tab === 'hot' || tab === 'follow' || tab === 'columns') {
-    return tab
-  }
-  return 'time'
-})
+/** 折叠/展开左侧菜单（汉堡图标） */
+function toggleSidebar() {
+  layoutStore.toggleSidebar()
+  keyword.value = ''
+}
 
 /** 跳转博客首页 */
 function goHome() {
   router.push('/')
-}
-
-/** 切换内容 Tab：以 query 参数驱动首页列表过滤 */
-function switchTab(tab: string) {
-  router.push({ path: '/', query: { tab } })
 }
 
 /** 触发搜索：关键字非空才跳转搜索页 */
@@ -44,7 +75,7 @@ function goSearch() {
   router.push({ path: '/search', query: { q } })
 }
 
-/** 跳转写文章：未登录先跳登录页并携带 redirect，登录成功回跳 */
+/** 写文章：未登录先登录并携带 redirect，登录成功后回跳 */
 function goWrite() {
   if (!isLoggedIn.value) {
     router.push({ path: '/login', query: { redirect: '/dashboard/write' } })
@@ -53,69 +84,51 @@ function goWrite() {
   router.push('/dashboard/write')
 }
 
+/** 消息通知页：未登录引导登录 */
+function goMessages() {
+  if (!isLoggedIn.value) {
+    router.push({ path: '/login', query: { redirect: '/messages' } })
+    return
+  }
+  router.push('/messages')
+}
+
+/** 私信/聊天页：未登录引导登录 */
+function goChats() {
+  if (!isLoggedIn.value) {
+    router.push({ path: '/login', query: { redirect: '/chats' } })
+    return
+  }
+  router.push('/chats')
+}
+
 /** 跳转个人主页 */
 function goProfile() {
-  router.push('/dashboard/profile')
+  router.push('/dashboard')
 }
-
-/** 跳转设置（修改密码） */
-function goSettings() {
-  router.push('/dashboard/password')
-}
-
-/** 退出登录并返回首页 */
-async function handleLogout() {
-  await userStore.logout()
-  router.push('/')
-}
-
-/** 用户下拉菜单项 */
-const dropdownOptions = [
-  { label: '我的主页', key: 'profile' },
-  { label: '设置', key: 'settings' },
-  { label: '退出', key: 'logout' }
-]
-
-/** 处理用户下拉选择：按 key 分发到主页/设置/登出 */
-function handleDropdown(key: string) {
-  if (key === 'profile') {
-    goProfile()
-  } else if (key === 'settings') {
-    goSettings()
-  } else if (key === 'logout') {
-    handleLogout()
-  }
-}
-
-/** 首页内容 Tab 配置 */
-const navItems = [
-  { key: 'follow', label: '关注' },
-  { key: 'time', label: '最新' },
-  { key: 'hot', label: '热门' },
-  { key: 'columns', label: '专栏' }
-]
 </script>
 
 <template>
   <header class="h-14 bg-white border-b border-gray-200 sticky top-0 z-20">
-    <div class="max-w-[1440px] mx-auto h-full px-4 flex items-center gap-6">
-      <!-- 文字 logo -->
-      <button class="text-xl font-bold text-indigo-600 shrink-0" @click="goHome">
-        Sca 博客
-      </button>
+    <div class="max-w-[1440px] mx-auto h-full px-4 flex items-center gap-3">
+      <!-- 汉堡图标：折叠/展开左侧菜单 -->
+      <n-button
+        quaternary
+        circle
+        size="small"
+        class="shrink-0"
+        title="折叠/展开菜单"
+        @click="toggleSidebar"
+      >
+        <template #icon>
+          <n-icon :component="Menu" :size="20" />
+        </template>
+      </n-button>
 
-      <!-- 导航 -->
-      <nav class="flex items-center gap-5">
-        <button
-          v-for="item in navItems"
-          :key="item.key"
-          class="text-sm transition-colors"
-          :class="activeTab === item.key ? 'text-indigo-600 font-semibold' : 'text-gray-600 hover:text-gray-900'"
-          @click="switchTab(item.key)"
-        >
-          {{ item.label }}
-        </button>
-      </nav>
+      <!-- Blog 文本：点击回首页 -->
+      <button class="text-xl font-bold text-gray-800 shrink-0 hover:text-indigo-600" @click="goHome">
+        Blog
+      </button>
 
       <!-- 搜索框 -->
       <div class="flex-1 max-w-md">
@@ -130,35 +143,37 @@ const navItems = [
       </div>
 
       <!-- 右侧操作区 -->
-      <div class="flex items-center gap-3 shrink-0">
+      <div class="flex items-center gap-2 shrink-0">
         <n-button quaternary circle size="small" title="写文章" @click="goWrite">
           <template #icon>
-            <span class="text-xl leading-none">＋</span>
+            <n-icon :component="Add" :size="20" />
           </template>
         </n-button>
-        <n-button quaternary circle size="small" title="消息" @click="goProfile">
-          <template #icon>
-            <span class="text-base leading-none">🔔</span>
-          </template>
-        </n-button>
-        <n-button quaternary circle size="small" title="私信" @click="goProfile">
-          <template #icon>
-            <span class="text-base leading-none">✉️</span>
-          </template>
-        </n-button>
+        <n-badge :value="msgUnread" :max="99" :show="msgUnread > 0" :offset="[6, 4]">
+          <n-button quaternary circle size="small" title="消息通知" @click="goMessages">
+            <template #icon>
+              <n-icon :component="Notifications" :size="19" />
+            </template>
+          </n-button>
+        </n-badge>
+        <n-badge :value="chatUnread" :max="99" :show="chatUnread > 0" :offset="[6, 4]">
+          <n-button quaternary circle size="small" title="私信" @click="goChats">
+            <template #icon>
+              <n-icon :component="ChatbubbleEllipses" :size="19" />
+            </template>
+          </n-button>
+        </n-badge>
 
         <template v-if="isLoggedIn">
-          <n-dropdown :options="dropdownOptions" trigger="click" @select="handleDropdown">
-            <n-button text class="hover:opacity-80">
-              <template #icon>
-                <n-avatar round size="small" :src="userStore.userInfo?.avatar">
-                  {{ (userStore.userInfo?.nickname ?? userStore.userInfo?.username ?? 'U').charAt(0) }}
-                </n-avatar>
-              </template>
-            </n-button>
-          </n-dropdown>
+          <!-- 已登录：头像点击进入个人主页 -->
+          <n-button title="个人主页" @click="goProfile">
+            <n-avatar round size="small" :src="userStore.userInfo?.avatar">
+              {{ (userStore.userInfo?.nickname ?? userStore.userInfo?.username ?? 'U').charAt(0) }}
+            </n-avatar>
+          </n-button>
         </template>
         <template v-else>
+          <!-- 未登录：登录按钮 -->
           <n-button size="small" type="primary" ghost @click="router.push('/login')">登录</n-button>
         </template>
       </div>

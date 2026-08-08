@@ -8,4 +8,18 @@ export * as authApi from './services/auth'
 export * as articleApi from './services/article'
 export * as commentApi from './services/comment'
 export * as userApi from './services/user'
+export * as menuApi from './services/menu'
 export * as searchApi from './services/search'
+export * as monitorApi from './services/monitor'
+export * as messageApi from './services/message'
+export * as chatApi from './services/chat'
+export * as browseHistoryApi from './services/browseHistory'
+export type {
+  HostMetric,
+  AppMetric,
+  MonitorSnapshot,
+  MetricPoint,
+  AlertVO,
+  AlertRuleVO,
+  AlertRuleDTO
+} from './services/monitor'

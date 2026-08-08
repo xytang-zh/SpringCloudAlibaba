@@ -7,13 +7,16 @@ import com.xytang.common.core.exception.BizException;
 import com.xytang.common.core.exception.UserNotFoundException;
 import com.xytang.common.core.response.BizCode;
 import com.xytang.common.core.response.PageResult;
+import com.xytang.common.dubbo.NotificationRpcDTO;
 import com.xytang.system.entity.Follow;
 import com.xytang.system.entity.User;
 import com.xytang.system.mapper.FollowMapper;
 import com.xytang.system.mapper.UserMapper;
 import com.xytang.system.service.FollowService;
+import com.xytang.system.service.NotificationService;
 import com.xytang.system.vo.UserVO;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,12 +31,14 @@ import java.util.stream.Collectors;
  * <p>设计要点：关注关系用唯一索引保证幂等，并发重复插入由
  * {@code DuplicateKeyException} 兜底；列表查询批量取用户信息避免 N+1。</p>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class FollowServiceImpl implements FollowService {
 
     private final FollowMapper followMapper;
     private final UserMapper userMapper;
+    private final NotificationService notificationService;
 
     /**
      * 关注/取消关注（幂等）：已关注则取关并返回 false，未关注则关注并返回 true。
@@ -65,6 +70,8 @@ public class FollowServiceImpl implements FollowService {
             insert.setFolloweeId(targetUserId);
             try {
                 followMapper.insert(insert);
+                // 关注成功通知被关注者（尽力而为，失败仅日志不影响主流程）
+                notifyFollowed(targetUserId, userId);
                 return true;
             } catch (DuplicateKeyException e) {
                 return false;
@@ -73,6 +80,22 @@ public class FollowServiceImpl implements FollowService {
         // 5. 已关注：删除既有关系，实现取关
         followMapper.deleteById(record.getId());
         return false;
+    }
+
+    // 关注成功后通知被关注者（本服务内部调用，无需 Dubbo；失败仅记日志不影响主流程）
+    private void notifyFollowed(Long targetUserId, Long followerId) {
+        try {
+            NotificationRpcDTO dto = new NotificationRpcDTO();
+            dto.setReceiverId(targetUserId);
+            dto.setSenderId(followerId);
+            dto.setEventType(NotificationRpcDTO.EVENT_FOLLOW);
+            dto.setTargetType(NotificationRpcDTO.TARGET_USER);
+            dto.setTargetId(followerId);
+            dto.setTargetTitle("");
+            notificationService.notify(dto);
+        } catch (RuntimeException e) {
+            log.warn("关注通知发送失败: {}", e.getMessage());
+        }
     }
 
     /**
@@ -136,6 +159,20 @@ public class FollowServiceImpl implements FollowService {
     public UserVO getProfile(Long userId) {
         User user = requireUser(userId);
         return toVO(user);
+    }
+
+    /**
+     * 判断是否存在单向关注关系（t_follow 存在 follower→followee 记录）。
+     *
+     * @param followerId 关注者 ID
+     * @param followeeId 被关注者 ID
+     * @return true=已关注 false=未关注
+     */
+    @Override
+    public boolean isFollowing(Long followerId, Long followeeId) {
+        return followMapper.selectCount(new LambdaQueryWrapper<Follow>()
+                .eq(Follow::getFollowerId, followerId)
+                .eq(Follow::getFolloweeId, followeeId)) > 0;
     }
 
     // 强制目标用户存在：不存在直接抛 UserNotFoundException，避免后续关联数据悬挂

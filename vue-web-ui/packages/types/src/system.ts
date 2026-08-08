@@ -100,28 +100,30 @@ export interface RoleVO {
   remark?: string
 }
 
-/** 菜单视图对象（动态路由与菜单渲染的数据源） */
+/** 菜单视图对象（动态路由与菜单渲染的数据源，对齐后端 MenuVO） */
 export interface MenuVO {
-  /** 菜单 ID */
-  id: number
-  /** 父菜单 ID（0 为顶级菜单） */
-  parentId: number
+  /** 菜单 ID（雪花 ID，为 string，禁止转 number） */
+  id: string
+  /** 父菜单 ID（0 为顶级菜单，雪花 ID 为 string） */
+  parentId: string
   /** 菜单名称 */
-  name: string
+  menuName: string
   /** 类型：1=目录 2=菜单 3=按钮 */
-  type: number
+  menuType: number
   /** 路由路径 */
-  path?: string
-  /** 组件路径（懒加载导入用） */
-  component?: string
-  /** 菜单图标 */
-  icon?: string
+  path?: string | null
+  /** 组件路径（懒加载导入用，如 dashboard/Profile） */
+  component?: string | null
   /** 权限标识（按钮级用，如 system:user:add） */
-  perms?: string
+  perms?: string | null
+  /** 菜单图标 key（映射到 iconMap） */
+  icon?: string | null
   /** 排序号（越小越靠前） */
-  sort: number
+  sort?: number
   /** 是否可见：1=显示 0=隐藏 */
-  visible: number
+  visible?: number
+  /** 状态（2=正常） */
+  status?: number
   /** 子菜单 */
   children?: MenuVO[]
 }

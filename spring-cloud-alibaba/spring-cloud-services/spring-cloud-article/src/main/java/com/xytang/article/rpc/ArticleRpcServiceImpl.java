@@ -30,4 +30,19 @@ public class ArticleRpcServiceImpl implements ArticleRpcService {
         Article article = articleMapper.selectById(articleId);
         return article != null;
     }
+
+    /**
+     * 查询文章作者 ID（供 comment 服务评论成功后定位通知接收方）。
+     *
+     * @param articleId 文章 ID
+     * @return 作者 ID；文章不存在返回 null
+     */
+    @Override
+    public Long findAuthorId(Long articleId) {
+        if (articleId == null) {
+            return null;
+        }
+        Article article = articleMapper.selectById(articleId);
+        return article == null ? null : article.getAuthorId();
+    }
 }

@@ -17,7 +17,12 @@ import com.xytang.common.core.exception.BizException;
 import com.xytang.common.core.exception.PermissionException;
 import com.xytang.common.core.response.BizCode;
 import com.xytang.common.core.response.PageResult;
+import com.xytang.common.dubbo.NotificationRpcDTO;
+import com.xytang.common.dubbo.NotificationRpcService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.dubbo.config.annotation.DubboReference;
+import org.apache.dubbo.rpc.RpcException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +37,7 @@ import java.util.stream.Collectors;
  * <p>设计要点：越权防护统一走 {@code requireOwn}（作者校验）；订阅幂等依赖唯一索引 +
  * {@code DuplicateKeyException} 兜底；删除专栏仅解除文章关联，不删除文章。</p>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ColumnServiceImpl implements ColumnService {
@@ -42,6 +48,12 @@ public class ColumnServiceImpl implements ColumnService {
     private final ColumnMapper columnMapper;
     private final ColumnSubscribeMapper subscribeMapper;
     private final ArticleMapper articleMapper;
+
+    /**
+     * 站内消息通知（Dubbo 远程调用 system 服务），订阅专栏成功后通知专栏作者。
+     */
+    @DubboReference
+    private NotificationRpcService notificationRpcService;
 
     /**
      * 分页查询正常状态专栏（游客可访问，可按作者过滤并标注当前用户订阅态）。
@@ -201,6 +213,8 @@ public class ColumnServiceImpl implements ColumnService {
             insert.setColumnId(columnId);
             try {
                 subscribeMapper.insert(insert);
+                // 订阅成功通知专栏作者（尽力而为，失败仅日志不影响主流程）
+                notifyColumnOwner(column, userId);
                 return true;
             } catch (DuplicateKeyException e) {
                 return false;
@@ -208,6 +222,26 @@ public class ColumnServiceImpl implements ColumnService {
         }
         subscribeMapper.deleteById(record.getId());
         return false;
+    }
+
+    // 订阅专栏成功后通知专栏作者（尽力而为：Dubbo 失败仅记日志，不影响主流程）
+    private void notifyColumnOwner(Column column, Long subscriberId) {
+        // 自己订阅自己的专栏时不通知
+        if (column.getUserId().equals(subscriberId)) {
+            return;
+        }
+        try {
+            NotificationRpcDTO dto = new NotificationRpcDTO();
+            dto.setReceiverId(column.getUserId());
+            dto.setSenderId(subscriberId);
+            dto.setEventType(NotificationRpcDTO.EVENT_SUBSCRIBE_COLUMN);
+            dto.setTargetType(NotificationRpcDTO.TARGET_COLUMN);
+            dto.setTargetId(column.getId());
+            dto.setTargetTitle(column.getName());
+            notificationRpcService.notify(dto);
+        } catch (RpcException e) {
+            log.warn("订阅专栏通知发送失败: {}", e.getMessage());
+        }
     }
 
     private Column requireOwn(Long id, Long userId) {

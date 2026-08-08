@@ -6,6 +6,7 @@
 export * from './auth'
 export * from './blog'
 export * from './system'
+export * from './social'
 
 /** 后端统一响应包装（前后端契约核心） */
 export interface R<T = unknown> {

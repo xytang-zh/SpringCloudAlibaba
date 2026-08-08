@@ -1,244 +1,57 @@
 <script setup lang="ts">
 /**
- * 博客首页：按 Tab 展示文章列表（关注/最新/热门）或专栏列表。
- * - Tab 由 URL query 驱动（NavBar 切换），支持直链进入对应 Tab
- * - 关注 Tab 需登录，未登录展示引导登录
+ * 博客首页（CSDN 风格）：卡片流 + 无限滚动 + 排序切换。
+ * - 文章卡片复用 ArticleCard（分区点击：作者→作者主页、标题/内容→新标签页详情、点赞/收藏→直接操作）
+ * - 无限滚动由 useInfiniteScroll 提供：滚动到底部自动加载下一批（每批 10 条）
  */
-import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { articleApi, userApi } from '@sca/api'
-import { useUserStore } from '@/store/user'
-import type { ArticleVO, ColumnVO, PageResult } from '@sca/types'
-import {
-  EyeOutline,
-  ThumbsUpOutline,
-  StarOutline,
-  ChatbubbleOutline,
-  TimeOutline
-} from '@vicons/ionicons5'
+import { ref } from 'vue'
+import { articleApi } from '@sca/api'
+import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
+import ArticleCard from '@/components/ArticleCard.vue'
+import type { ArticleVO } from '@sca/types'
 
-const route = useRoute()
-const router = useRouter()
-const userStore = useUserStore()
-
-/** 当前 Tab：从 URL query 读取，非法值回退到"最新" */
-const tab = computed(() => {
-  const t = route.query.tab
-  if (t === 'hot' || t === 'follow' || t === 'columns') {
-    return t
-  }
-  return 'time'
-})
-
-/** 文章排序方式：time=最新 hot=最热 */
+/** 排序方式：time=最新 hot=最热 */
 const sort = ref<'time' | 'hot'>('time')
-/** 文章列表（时间/热度/关注 Tab 共用） */
-const articles = ref<ArticleVO[]>([])
-/** 专栏列表（仅专栏 Tab 使用） */
-const columns = ref<ColumnVO[]>([])
-/** 数据总数（分页用） */
-const total = ref(0)
-/** 加载中标识 */
-const loading = ref(false)
-/** 当前页码 */
-const page = ref(1)
-/** 每页条数 */
-const size = 10
 
-/** 是否已登录 */
-const isLoggedIn = computed(() => userStore.token !== '')
+/** 无限滚动：按当前排序分页拉取文章列表 */
+const { list, loading, hasMore, loadMore, reset } = useInfiniteScroll<ArticleVO>(
+  (page, size) => articleApi.pageArticles({ page, size, sort: sort.value })
+)
 
-/** 加载当前 Tab 数据：专栏→专栏列表；关注→关注作者的 Feed；其余→文章列表 */
-async function load() {
-  loading.value = true
-  try {
-    if (tab.value === 'columns') {
-      const data: PageResult<ColumnVO> = await articleApi.pageColumns({
-        page: page.value,
-        size
-      })
-      columns.value = data.records
-      total.value = data.total
-      return
-    }
-    if (tab.value === 'follow') {
-      // 关注 Feed：先取我关注的用户，再按关注作者过滤文章
-      if (!isLoggedIn.value) {
-        articles.value = []
-        total.value = 0
-        return
-      }
-      const followingPage = await userApi.following(
-        userStore.userInfo?.id ?? '',
-        1,
-        100
-      )
-      const authorIds = followingPage.records.map((u) => u.id).join(',')
-      const data: PageResult<ArticleVO> = await articleApi.pageArticles({
-        page: page.value,
-        size,
-        sort: 'time',
-        authorIds
-      })
-      articles.value = data.records
-      total.value = data.total
-      return
-    }
-    const data: PageResult<ArticleVO> = await articleApi.pageArticles({
-      page: page.value,
-      size,
-      sort: sort.value
-    })
-    articles.value = data.records
-    total.value = data.total
-  } finally {
-    loading.value = false
-  }
-}
-
-/** 切换排序方式：排序变化时重置页码并重新加载（短点击同值忽略） */
+/** 切换排序：重置列表后重新加载第一页 */
 function changeSort(s: 'time' | 'hot') {
   if (sort.value === s) {
     return
   }
   sort.value = s
-  page.value = 1
-  load()
+  reset()
+  loadMore()
 }
-
-/** 跳转文章详情 */
-function goDetail(id: string) {
-  router.push(`/articles/${id}`)
-}
-
-/** 跳转专栏文章列表 */
-function goColumn(id: string) {
-  router.push(`/articles?column=${id}`)
-}
-
-/** 跳转登录页（携带 redirect 回跳） */
-function goLogin() {
-  router.push({ path: '/login', query: { redirect: route.fullPath } })
-}
-
-/** 时间格式化：ISO 时间裁剪为 "YYYY-MM-DD" */
-function formatTime(value?: string): string {
-  if (!value) {
-    return ''
-  }
-  return value.replace('T', ' ').slice(0, 10)
-}
-
-/** Tab 切换：重置页码并重新加载 */
-watch(tab, () => {
-  page.value = 1
-  load()
-})
-
-onMounted(load)
 </script>
 
 <template>
   <div class="max-w-5xl mx-auto px-4 py-6">
-    <!-- 工具条 -->
+    <!-- 工具条：标题 + 排序切换 -->
     <div class="flex items-center justify-between mb-6">
-      <h2 class="text-xl font-semibold text-gray-800">
-        {{ tab === 'follow' ? '关注' : tab === 'columns' ? '专栏' : '文章' }}
-      </h2>
-      <n-radio-group v-if="tab === 'time' || tab === 'hot'" :value="sort" @update:value="changeSort">
+      <h2 class="text-xl font-semibold text-gray-800">文章</h2>
+      <n-radio-group :value="sort" @update:value="changeSort">
         <n-radio-button value="time">最新</n-radio-button>
         <n-radio-button value="hot">最热</n-radio-button>
       </n-radio-group>
     </div>
 
-    <!-- 关注未登录引导 -->
-    <div v-if="tab === 'follow' && !isLoggedIn" class="py-16 text-center">
-      <n-empty description="登录后查看你关注的内容" class="mb-4">
-        <template #extra>
-          <n-button type="primary" @click="goLogin">立即登录</n-button>
-        </template>
-      </n-empty>
+    <!-- 文章卡片流 -->
+    <div v-if="list.length" class="space-y-4">
+      <ArticleCard v-for="article in list" :key="article.id" :article="article" />
     </div>
 
-    <!-- 加载骨架 -->
-    <div v-else-if="loading" class="space-y-4">
-      <div v-for="i in 4" :key="i" class="bg-white rounded-xl border border-gray-100 p-5">
-        <n-skeleton text :repeat="1" width="55%" class="mb-3" />
-        <n-skeleton text :repeat="2" width="90%" class="mb-4" />
-        <n-skeleton text :repeat="1" width="35%" />
-      </div>
-    </div>
+    <!-- 空态 -->
+    <n-empty v-else-if="!loading" description="暂无内容，敬请期待" class="py-16" />
 
-    <!-- 专栏列表 -->
-    <div v-else-if="tab === 'columns'" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <div
-        v-for="column in columns"
-        :key="column.id"
-        class="bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all cursor-pointer p-5"
-        @click="goColumn(column.id)"
-      >
-        <h3 class="text-lg font-semibold text-gray-800">{{ column.name }}</h3>
-        <n-text v-if="column.description" depth="2" class="text-sm line-clamp-2 mt-2 block">
-          {{ column.description }}
-        </n-text>
-        <div class="flex items-center gap-4 text-xs text-gray-400 mt-4">
-          <span>{{ column.articleCount }} 篇文章</span>
-          <span>{{ column.subscribeCount }} 订阅</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- 文章卡片 -->
-    <div v-else-if="articles.length > 0" class="space-y-4">
-      <div
-        v-for="article in articles"
-        :key="article.id"
-        class="group flex bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer overflow-hidden"
-        @click="goDetail(article.id)"
-      >
-        <div class="w-1 shrink-0 bg-indigo-500 opacity-0 group-hover:opacity-100 transition-opacity" />
-        <div class="flex-1 p-5">
-          <h3 class="text-lg font-semibold text-gray-800 group-hover:text-indigo-600 transition-colors">
-            {{ article.title }}
-          </h3>
-          <n-text v-if="article.summary" depth="2" class="text-sm line-clamp-2 mt-2 block">
-            {{ article.summary }}
-          </n-text>
-          <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-gray-400 mt-4">
-            <div class="flex items-center gap-1">
-              <n-icon :component="TimeOutline" />
-              <n-text depth="3">{{ formatTime(article.publishTime) }}</n-text>
-            </div>
-            <div class="flex items-center gap-1">
-              <n-icon :component="EyeOutline" />
-              <n-text depth="3">{{ article.views }}</n-text>
-            </div>
-            <div class="flex items-center gap-1">
-              <n-icon :component="ThumbsUpOutline" />
-              <n-text depth="3">{{ article.likes }}</n-text>
-            </div>
-            <div class="flex items-center gap-1">
-              <n-icon :component="StarOutline" />
-              <n-text depth="3">{{ article.favorites }}</n-text>
-            </div>
-            <div class="flex items-center gap-1">
-              <n-icon :component="ChatbubbleOutline" />
-              <n-text depth="3">{{ article.comments }}</n-text>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <n-empty v-else description="暂无内容，敬请期待" class="py-16" />
-
-    <div v-if="total > size" class="mt-8 flex justify-center">
-      <n-pagination
-        v-model:page="page"
-        :page-size="size"
-        :item-count="total"
-        @update:page="load"
-      />
+    <!-- 触底加载状态：加载中显示「加载中...」，无更多显示「没有更多了」 -->
+    <div v-if="list.length" class="py-6 text-center text-sm text-gray-400">
+      <template v-if="loading">加载中...</template>
+      <template v-else-if="!hasMore">— 没有更多内容了 —</template>
     </div>
   </div>
 </template>

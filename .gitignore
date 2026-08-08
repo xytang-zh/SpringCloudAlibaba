@@ -110,3 +110,9 @@ coverage/
 
 # ========== Maven Wrapper（如引入） ==========
 .flattened-pom.xml
+
+# =========== OpenSpec =============
+openspec/
+
+# =========== Playwright MCP ================
+.playwright-mcp/

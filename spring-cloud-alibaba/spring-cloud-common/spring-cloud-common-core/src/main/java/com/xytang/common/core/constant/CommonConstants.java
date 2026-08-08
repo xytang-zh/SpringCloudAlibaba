@@ -13,9 +13,10 @@ public final class CommonConstants {
     /**
      * 超级管理员保留登录 ID（0）。
      *
-     * <p>火花 ID 恒为正大数,0 不会与任何 {@code sys_user.id} 冲突,可安全作为
-     * "不落库超管"(凭据由 Nacos 配置驱动)的固定 loginId。
+     * @deprecated 超管已迁移为数据库用户（root 关联 super_admin 角色），不再使用固定 ID 识别超管；
+     * 本常量保留仅为兼容历史引用，无业务使用。超管判定请基于 {@link #SUPER_ADMIN_ROLE_CODE}。
      */
+    @Deprecated
     public static final Long SUPER_ADMIN_ID = 0L;
 
     /** 超级管理员全权限通配符(Sa-Token 权限码,使所有 @SaCheckPermission/@SaCheckRole 放行) */

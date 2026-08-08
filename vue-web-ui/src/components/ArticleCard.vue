@@ -1,0 +1,143 @@
+<script setup lang="ts">
+/**
+ * CSDN 风格文章卡片：一行一个，分区点击。
+ * - 作者区（头像/昵称）：跳转作者主页（@click.stop）
+ * - 标题/内容区：新标签页打开文章详情
+ * - 点赞/收藏按钮：直接调接口乐观更新，未登录引导登录（@click.stop）
+ * - 阅读/时间/评论数：仅展示
+ */
+import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { articleApi } from '@sca/api'
+import { useUserStore } from '@/store/user'
+import type { ArticleVO } from '@sca/types'
+import { EyeOutline, ThumbsUpOutline, StarOutline, ChatbubbleOutline, TimeOutline } from '@vicons/ionicons5'
+
+const route = useRoute()
+const router = useRouter()
+const userStore = useUserStore()
+
+const props = defineProps<{
+  /** 文章数据 */
+  article: ArticleVO
+  /** 作者昵称（后端列表接口暂未返回时缺省，用 ID 占位） */
+  authorName?: string
+  /** 作者头像 URL（缺省显示首字母） */
+  authorAvatar?: string
+}>()
+
+/** 点赞数本地显示（乐观更新） */
+const likeCount = ref(props.article.likes)
+/** 收藏数本地显示（乐观更新） */
+const favoriteCount = ref(props.article.favorites)
+
+/** article 变化（如分页复用）时同步本地计数 */
+watch(
+  () => props.article,
+  (v) => {
+    likeCount.value = v.likes
+    favoriteCount.value = v.favorites
+  }
+)
+
+/** 作者展示昵称：优先作者名，缺省用「用户 + ID 后 6 位」占位 */
+const authorLabel = props.authorName ?? `用户${props.article.authorId.slice(-6)}`
+
+/** 登录守卫：未登录携带 redirect 跳登录页 */
+function requireLogin(): boolean {
+  if (userStore.token) {
+    return true
+  }
+  router.push({ path: '/login', query: { redirect: route.fullPath } })
+  return false
+}
+
+/** 点击标题/内容区：新标签页打开详情 */
+function goDetail() {
+  window.open(`/articles/${props.article.id}`, '_blank')
+}
+
+/** 点击作者区：进入作者主页 */
+function goAuthor() {
+  router.push(`/users/${props.article.authorId}`)
+}
+
+/** 点赞/取消：成功后 ±1 更新本地计数 */
+async function onLike() {
+  if (!requireLogin()) {
+    return
+  }
+  const result = await articleApi.toggleLike(props.article.id)
+  likeCount.value += result ? 1 : -1
+}
+
+/** 收藏/取消收藏：成功后 ±1 更新本地计数 */
+async function onFavorite() {
+  if (!requireLogin()) {
+    return
+  }
+  const result = await articleApi.toggleFavorite(props.article.id)
+  favoriteCount.value += result ? 1 : -1
+}
+
+/** 时间格式化：ISO 时间裁剪为 "YYYY-MM-DD" */
+function formatTime(value?: string): string {
+  if (!value) {
+    return ''
+  }
+  return value.replace('T', ' ').slice(0, 10)
+}
+</script>
+
+<template>
+  <div class="bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all">
+    <!-- 作者区：点击进入作者主页 -->
+    <div class="flex items-center gap-2 px-5 pt-4">
+      <n-button text class="!p-0" @click.stop="goAuthor">
+        <n-avatar round size="small" :src="authorAvatar">
+          {{ authorLabel.charAt(0) }}
+        </n-avatar>
+      </n-button>
+      <n-button text size="small" class="text-gray-700 hover:text-indigo-600" @click.stop="goAuthor">
+        {{ authorLabel }}
+      </n-button>
+    </div>
+
+    <!-- 标题 + 内容区：点击新标签页打开详情 -->
+    <div class="px-5 py-3 cursor-pointer" @click="goDetail">
+      <h3
+        class="text-lg font-bold text-gray-900 hover:text-indigo-600 transition-colors line-clamp-1"
+        :title="article.title"
+      >
+        {{ article.title }}
+      </h3>
+      <n-text v-if="article.summary" depth="2" class="text-sm line-clamp-1 block mt-1">
+        {{ article.summary }}
+      </n-text>
+    </div>
+
+    <!-- 互动区：阅读/时间/评论展示，点赞/收藏可直接操作 -->
+    <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-gray-400 px-5 pb-4 pt-1">
+      <div class="flex items-center gap-1">
+        <n-icon :component="TimeOutline" />
+        <n-text depth="3">{{ formatTime(article.publishTime) }}</n-text>
+      </div>
+      <div class="flex items-center gap-1">
+        <n-icon :component="EyeOutline" />
+        <n-text depth="3">{{ article.views }}</n-text>
+      </div>
+      <n-button text size="tiny" class="!m-0" @click.stop="onLike">
+        <template #icon><n-icon :component="ThumbsUpOutline" /></template>
+        <span>{{ likeCount }}</span>
+      </n-button>
+      <n-button text size="tiny" class="!m-0" @click.stop="onFavorite">
+        <template #icon><n-icon :component="StarOutline" /></template>
+        <span>{{ favoriteCount }}</span>
+      </n-button>
+      <div class="flex items-center gap-1">
+        <n-icon :component="ChatbubbleOutline" />
+        <n-text depth="3">{{ article.comments }}</n-text>
+      </div>
+    </div>
+  </div>
+</template>

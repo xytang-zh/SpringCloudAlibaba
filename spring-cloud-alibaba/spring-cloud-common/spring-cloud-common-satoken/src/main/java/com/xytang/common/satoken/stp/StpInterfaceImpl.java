@@ -19,10 +19,10 @@ import java.util.List;
 /**
  * Sa-Token 权限/角色查询实现（对齐 spring-cloud-alibaba/CLAUDE.md §11.6 + data-model.md §6 缓存 Key）。
  *
- * <p>超管（loginId=0，Nacos 配置驱动不落库）返回通配符快捷放行；
- * 非超管通过 {@link UserRpcService}（Dubbo）调用 system 服务获取真实角色/权限，
+ * <p>所有用户通过 {@link UserRpcService}（Dubbo）调用 system 服务获取真实角色/权限，
  * 结果缓存到 Redis（Key {@code spring-cloud:auth:user:roles:{userId}} /
  * {@code spring-cloud:auth:user:perms:{userId}}，TTL 30 分钟 ±10% 随机）。
+ * 超级管理员（角色含 super_admin，如 root）权限查询返回通配符快捷放行。
  *
  * <p>system 服务未启动或 RPC 超时：降级返回空列表并记录 WARN，不阻断登录与请求。
  */
@@ -60,15 +60,16 @@ public class StpInterfaceImpl implements StpInterface {
      */
     @Override
     public List<String> getPermissionList(Object loginId, String loginType) {
-        // 超管（loginId=0，Nacos 配置驱动不落库）：返回全权限通配符，所有 @SaCheckPermission 放行
-        if (isSuperAdmin(loginId)) {
-            return List.of(CommonConstants.SUPER_ADMIN_PERMS);
-        }
         // 防御：loginId 为空时按无权限处理，避免 NumberFormatException
         if (loginId == null) {
             return Collections.emptyList();
         }
         Long userId = Long.valueOf(String.valueOf(loginId));
+        // 超级管理员（角色含 super_admin，如 root）返回全权限通配符，所有 @SaCheckPermission 放行
+        List<String> roles = getCachedOrRpc(CacheKeyConstants.USER_ROLES + userId, userId, false);
+        if (roles.contains(CommonConstants.SUPER_ADMIN_ROLE_CODE)) {
+            return List.of(CommonConstants.SUPER_ADMIN_PERMS);
+        }
         return getCachedOrRpc(CacheKeyConstants.USER_PERMS + userId, userId, true);
     }
 
@@ -81,10 +82,6 @@ public class StpInterfaceImpl implements StpInterface {
      */
     @Override
     public List<String> getRoleList(Object loginId, String loginType) {
-        // 超管（loginId=0，Nacos 配置驱动不落库）：返回 super_admin 角色，所有 @SaCheckRole 放行
-        if (isSuperAdmin(loginId)) {
-            return List.of(CommonConstants.SUPER_ADMIN_ROLE_CODE);
-        }
         // 防御：loginId 为空时按无角色处理，避免 NumberFormatException
         if (loginId == null) {
             return Collections.emptyList();
@@ -120,16 +117,5 @@ public class StpInterfaceImpl implements StpInterface {
         long ttl = CACHE_TTL_BASE + RandomUtil.randomLong(-CACHE_TTL_JITTER, CACHE_TTL_JITTER + 1);
         stringRedisTemplate.opsForValue().set(key, JSONUtil.toJsonStr(result), Duration.ofSeconds(ttl));
         return result;
-    }
-
-    /**
-     * 判断 loginId 是否为超级管理员（固定保留 ID，见 {@link CommonConstants#SUPER_ADMIN_ID}）。
-     *
-     * @param loginId Sa-Token 登录标识（用户 ID）
-     * @return true 表示口令为超级管理员
-     */
-    private boolean isSuperAdmin(Object loginId) {
-        return loginId != null
-                && CommonConstants.SUPER_ADMIN_ID.toString().equals(String.valueOf(loginId));
     }
 }

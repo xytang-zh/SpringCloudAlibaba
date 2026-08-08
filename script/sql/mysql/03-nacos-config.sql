@@ -61,10 +61,23 @@ sa-token:
   is-read-cookie: false
   is-read-header: true
   token-style: random-128
-  is-log: false', 'b5dd9efcb93706830bcf918b8fec6a2a', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '网关服务级配置', NULL, NULL, 'yaml', NULL, '')
+  is-log: false
+
+#8c638b6a872b5c1d528d7a1c78f2b6f1 消费，命中路径跳过 Token 校验）
+gateway:
+  security:
+    ignore-paths:
+      - /api/auth/**
+      - /api/articles/**
+      - /api/comments/**
+      - /api/system/public/**
+      - /actuator/health
+      - /doc.html
+      - /v3/api-docs/**
+      - /webjars/**', '3f5effafc0019e72f4f4527a122b3bb4', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '网关服务级配置', NULL, NULL, 'yaml', NULL, '')
 ON DUPLICATE KEY UPDATE `content`=VALUES(`content`), `md5`=VALUES(`md5`), `gmt_modified`=VALUES(`gmt_modified`), `type`=VALUES(`type`);
 
--- dataId=spring-cloud-auth.yaml｜消费方：spring-cloud-auth｜作用层：服务级（Sa-Token/风控参数/超管凭据 security.super-admin.*，被 SuperAdminProperties 消费）
+-- dataId=spring-cloud-auth.yaml｜消费方：spring-cloud-auth｜作用层：服务级（Sa-Token 鉴权/风控参数/Dubbo 注册；超管已迁移为数据库用户，不再配置）
 INSERT INTO `config_info` (`data_id`, `group_id`, `content`, `md5`, `gmt_create`, `gmt_modified`, `src_user`, `src_ip`, `app_name`, `tenant_id`, `c_desc`, `c_use`, `effect`, `type`, `c_schema`, `encrypted_data_key`)
 VALUES ('spring-cloud-auth.yaml', 'DEFAULT_GROUP', '# auth 认证中心服务配置（sca-dev 命名空间）
 spring:
@@ -132,11 +145,7 @@ dubbo:
     check: false
     timeout: 3000
 
-# === 超级管理员账号配置（学习项目，此凭据用于后端登录，非 Nacos 控制台账号）===
-security:
-  super-admin:
-    username: root
-    password: Abcd1234', 'eef54eb246baf5bfff70bc16b0c517ea', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '认证中心服务级配置', NULL, NULL, 'yaml', NULL, '')
+', '98da66d2ee0cabcf7cbc5a7896ca463f', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '认证中心服务级配置', NULL, NULL, 'yaml', NULL, '')
 ON DUPLICATE KEY UPDATE `content`=VALUES(`content`), `md5`=VALUES(`md5`), `gmt_modified`=VALUES(`gmt_modified`), `type`=VALUES(`type`);
 
 -- dataId=spring-cloud-system.yaml｜消费方：spring-cloud-system｜作用层：服务级（dynamic-datasource 主数据源/MyBatis-Plus/Flyway/MongoDB）
@@ -177,8 +186,7 @@ mybatis-plus:
       logic-not-delete-value: 0
 
 sa-token:
-  token-name: Authorization
-  token-prefix: Bearer
+  token-name: X-Login-Id
   timeout: 7200
   is-concurrent: false
   is-kickout: true
@@ -229,7 +237,7 @@ xxl:
       appname: sca-system
       port: 10000
       logpath: ${XXL_JOB_EXECUTOR_LOG_PATH:./logs/xxl-job/jobhandler}
-      logretentiondays: 30', '828f319cc0ef57975219f37c1ca977fd', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '系统管理服务级配置', NULL, NULL, 'yaml', NULL, '')
+      logretentiondays: 30', '940f9e89777713985305cd2e65d2636c', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '系统管理服务级配置', NULL, NULL, 'yaml', NULL, '')
 ON DUPLICATE KEY UPDATE `content`=VALUES(`content`), `md5`=VALUES(`md5`), `gmt_modified`=VALUES(`gmt_modified`), `type`=VALUES(`type`);
 
 -- dataId=spring-cloud-article.yaml｜消费方：spring-cloud-article｜作用层：服务级（数据源/ES 连接 spring.elasticsearch.*/热度权重 blog.hot.* 被 HotWeightProperties 消费/ES 同步开关 app.es.* 被 EsIndexInitializer 消费）
@@ -277,8 +285,7 @@ mybatis-plus:
       logic-not-delete-value: 0
 
 sa-token:
-  token-name: Authorization
-  token-prefix: Bearer
+  token-name: X-Login-Id
   timeout: 7200
   is-concurrent: false
   is-kickout: true
@@ -342,7 +349,7 @@ xxl:
       appname: sca-article
       port: 10011
       logpath: ${XXL_JOB_EXECUTOR_LOG_PATH:./logs/xxl-job/jobhandler}
-      logretentiondays: 30', '7ab1663ca8066d793724f4bdb4073b80', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '文章服务级配置', NULL, NULL, 'yaml', NULL, '')
+      logretentiondays: 30', 'd9b9ef9e7eb0ca92a457de0c3def2953', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '文章服务级配置', NULL, NULL, 'yaml', NULL, '')
 ON DUPLICATE KEY UPDATE `content`=VALUES(`content`), `md5`=VALUES(`md5`), `gmt_modified`=VALUES(`gmt_modified`), `type`=VALUES(`type`);
 
 -- dataId=spring-cloud-comment.yaml｜消费方：spring-cloud-comment｜作用层：服务级（PG 数据源/ES 连接/ES 同步开关 app.es.* 被 EsIndexInitializer 消费）
@@ -386,8 +393,7 @@ mybatis-plus:
       logic-not-delete-value: 0
 
 sa-token:
-  token-name: Authorization
-  token-prefix: Bearer
+  token-name: X-Login-Id
   timeout: 7200
   is-concurrent: false
   is-kickout: true
@@ -443,7 +449,7 @@ xxl:
 # ES 启动全量同步开关（true=启动时全量灌入已审核评论；false=仅建索引，靠手动端点 /es-sync）
 app:
   es:
-    full-sync-on-start: true', 'cf1badd878e2c83ceeb604a47b6dff98', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '评论服务级配置', NULL, NULL, 'yaml', NULL, '')
+    full-sync-on-start: true', '1b9efcb10e70e1f89b1ed915fea6dfb8', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '评论服务级配置', NULL, NULL, 'yaml', NULL, '')
 ON DUPLICATE KEY UPDATE `content`=VALUES(`content`), `md5`=VALUES(`md5`), `gmt_modified`=VALUES(`gmt_modified`), `type`=VALUES(`type`);
 
 -- dataId=spring-cloud-gateway-dev.yaml｜消费方：spring-cloud-gateway（dev profile）｜作用层：环境级（优先级最高，覆盖服务级/共享级，当前为预留扩展位）

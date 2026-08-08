@@ -7,7 +7,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { MenuOutline } from '@vicons/ionicons5'
-import { articleApi } from '@sca/api'
+import { articleApi, browseHistoryApi } from '@sca/api'
 import { useUserStore } from '@/store/user'
 import type { ArticleDetailVO } from '@sca/types'
 import ArticleMarkdown from '@/components/ArticleMarkdown.vue'
@@ -93,6 +93,10 @@ onMounted(() => {
   tocCollapsed.value = !isWide.value
   window.addEventListener('resize', onResize)
   load()
+  // 浏览历史上报（需登录，失败静默不影响浏览）
+  if (userStore.token) {
+    browseHistoryApi.recordBrowse(route.params.id as string).catch(() => {})
+  }
 })
 
 onBeforeUnmount(() => window.removeEventListener('resize', onResize))

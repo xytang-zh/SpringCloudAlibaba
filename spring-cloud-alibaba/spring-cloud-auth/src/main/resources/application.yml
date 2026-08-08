@@ -57,3 +57,15 @@ spring:
     async:
       # 生效：Spring MVC 异步请求｜链路：超过 30s 未完成的异步请求（如慢查询）被中断，防线程积压
       request-timeout: 30s      # 异步请求超时（防慢接口积压线程）
+
+# ==================== Actuator 监控端点 ====================
+management:
+  endpoints:
+    web:
+      # 生效：Spring Boot Actuator 端点｜链路：暴露 prometheus/metrics/health，供 system 服务器监控经 Nacos 发现后拉取
+      exposure:
+        include: health,info,prometheus,metrics
+  metrics:
+    tags:
+      # ← Spring 内置属性：给指标打上服务名标签，Prometheus 查询按服务分组
+      application: ${spring.application.name}

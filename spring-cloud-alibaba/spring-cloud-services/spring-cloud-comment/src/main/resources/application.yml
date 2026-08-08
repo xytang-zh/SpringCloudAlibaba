@@ -53,3 +53,22 @@ spring:
         file-extension: yaml                        # 配置文件扩展名
         # 生效：Nacos config 客户端 + @RefreshScope Bean｜链路：Nacos 配置变更后推送，容器重建刷新 Bean
         refresh-enabled: true                       # 开启动态刷新（配合 @RefreshScope）
+
+# ==================== Actuator 监控端点 ====================
+management:
+  endpoints:
+    web:
+      # 生效：Spring Boot Actuator 端点｜链路：暴露 prometheus/metrics/health，供 system 服务器监控经 Nacos 发现后拉取
+      exposure:
+        include: health,info,prometheus,metrics
+  metrics:
+    tags:
+      # ← Spring 内置属性：给指标打上服务名标签，Prometheus 查询按服务分组
+      application: ${spring.application.name}
+# ==================== Dubbo 注册模式（comment 自身） ====================
+# 生效：Dubbo 注册中心客户端｜链路：启动时按 register-mode 决定向 Nacos 的注册形态
+# 背景：默认实例级注册会把 Dubbo 端口(20894)混入 spring-cloud-comment 应用实例，
+#       网关 lb:// 负载均衡偶发路由到 Dubbo 端口导致 "Invoker not found"；改接口级注册隔离
+dubbo:
+  registry:
+    register-mode: interface

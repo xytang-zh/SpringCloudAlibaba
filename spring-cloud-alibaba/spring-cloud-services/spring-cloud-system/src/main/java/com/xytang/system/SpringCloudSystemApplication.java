@@ -5,6 +5,7 @@ import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * 系统管理服务启动类。
@@ -14,7 +15,8 @@ import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 @SpringBootApplication(scanBasePackages = {"com.xytang.system", "com.xytang.common"})
 @EnableDubbo
 @EnableDiscoveryClient
-@MapperScan("com.xytang.system.mapper")
+@EnableScheduling
+@MapperScan({"com.xytang.system.mapper", "com.xytang.system.monitor.mapper"})
 public class SpringCloudSystemApplication {
 
     public static void main(String[] args) {

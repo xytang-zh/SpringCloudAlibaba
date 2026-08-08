@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { authApi } from '@sca/api'
+import { authApi, menuApi } from '@sca/api'
 import { getToken, setToken, clearToken } from '@sca/utils'
-import type { LoginDTO, LoginVO, RegisterDTO, UserInfoVO } from '@sca/types'
+import type { LoginDTO, LoginVO, RegisterDTO, UserInfoVO, MenuVO } from '@sca/types'
 
 /** 刷新令牌存储键（与 @sca/utils 的 KEY 保持一致的语义） */
 const REFRESH_TOKEN_KEY = 'refresh_token'
@@ -19,6 +19,8 @@ export const useUserStore = defineStore('user', () => {
   const userInfo = ref<UserInfoVO | null>(null)
   /** 角色编码列表（用于路由守卫与菜单权限过滤） */
   const roles = ref<string[]>([])
+  /** 当前用户可见的个人主页菜单树（登录后从 /menus/my 拉取，驱动左侧菜单与动态路由） */
+  const menus = ref<MenuVO[]>([])
 
   /**
    * 保存登录态：统一处理 Bearer 前缀，并落盘到 localStorage。
@@ -68,6 +70,15 @@ export const useUserStore = defineStore('user', () => {
     return userInfo.value
   }
 
+  /**
+   * 拉取当前用户可见的个人主页菜单树（/menus/my），供左侧菜单与动态路由使用。
+   * @returns 菜单树
+   */
+  async function fetchMenus() {
+    menus.value = await menuApi.fetchMyMenus()
+    return menus.value
+  }
+
   /** 登出：通知服务端会话失效，无论是否成功都清理本地登录态 */
   async function logout() {
     try {
@@ -82,6 +93,7 @@ export const useUserStore = defineStore('user', () => {
     token.value = ''
     userInfo.value = null
     roles.value = []
+    menus.value = []
     clearToken()
     localStorage.removeItem(REFRESH_TOKEN_KEY)
   }
@@ -90,9 +102,11 @@ export const useUserStore = defineStore('user', () => {
     token,
     userInfo,
     roles,
+    menus,
     loginByAccount,
     register,
     fetchUserInfo,
+    fetchMenus,
     logout,
     reset
   }

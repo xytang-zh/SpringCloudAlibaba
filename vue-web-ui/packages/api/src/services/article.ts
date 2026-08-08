@@ -214,3 +214,21 @@ export function auditArticle(id: string, status: 3 | 4) {
     params: { status }
   })
 }
+
+/**
+ * 设为精品（管理员，幂等）。
+ * @note 接口约定先行，后端实现后生效。
+ * @param id 文章 ID
+ */
+export function featureArticle(id: string) {
+  return request.post<void>(`/api/article/articles/${id}/feature`)
+}
+
+/**
+ * 隐藏/取消隐藏文章（管理员，幂等）。
+ * @note 接口约定先行，后端实现后生效。
+ * @param id 文章 ID
+ */
+export function hideArticle(id: string) {
+  return request.post<void>(`/api/article/articles/${id}/hide`)
+}

@@ -195,6 +195,30 @@ services:
     volumes:
       - xxl-job-logs:/data/applogs
 
+  # MinIO 对象存储：私信图片/文件上传（S3 API 9000 / 控制台 9001）
+  # 凭据经 ${MINIO_ROOT_USER}/${MINIO_ROOT_PASSWORD} 注入容器 root 账号；后端经 application.yml 的
+  # ${MINIO_ACCESS_KEY}/${MINIO_SECRET_KEY} 读取同值（见 spring-cloud-system application.yml minio.*）
+  minio:
+    image: minio/minio:latest
+    container_name: sca-minio
+    restart: unless-stopped
+    command: server /data --address ":9000" --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?必须在 .env 设置}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?必须在 .env 设置}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:9000:9000"           # S3 API（上传/下载，仅本机）
+      - "127.0.0.1:9001:9001"           # 控制台（仅本机）
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "mc alias set local http://127.0.0.1:9000 ${MINIO_ROOT_USER} ${MINIO_ROOT_PASSWORD} >/dev/null 2>&1 && mc ready local"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
 volumes:
   mysql-data:
   redis-data:
@@ -203,3 +227,4 @@ volumes:
   es-data:
   mongo-data:
   xxl-job-logs:
+  minio-data:

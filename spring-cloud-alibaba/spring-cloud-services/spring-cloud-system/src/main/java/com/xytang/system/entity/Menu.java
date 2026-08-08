@@ -35,8 +35,10 @@ public class Menu implements Serializable {
     private Integer menuType;
     /** 路由地址（前端路由用） */
     private String path;
-    /** 前端组件路径（如 system/user/index） */
+    /** 前端组件路径（如 dashboard/Profile） */
     private String component;
+    /** 菜单作用域（1=首页公开 2=个人主页，见 V1.3.0 迁移脚本） */
+    private Integer menuScope;
     /** 权限标识（如 system:user:add，按钮级权限用） */
     private String perms;
     /** 菜单图标 */

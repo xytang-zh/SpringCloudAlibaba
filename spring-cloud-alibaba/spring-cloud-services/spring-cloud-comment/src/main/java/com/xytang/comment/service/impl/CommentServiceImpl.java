@@ -19,8 +19,12 @@ import com.xytang.common.core.exception.BizException;
 import com.xytang.common.core.response.BizCode;
 import com.xytang.common.core.response.PageResult;
 import com.xytang.common.dubbo.ArticleRpcService;
+import com.xytang.common.dubbo.NotificationRpcDTO;
+import com.xytang.common.dubbo.NotificationRpcService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.dubbo.config.annotation.DubboReference;
+import org.apache.dubbo.rpc.RpcException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +39,7 @@ import java.util.stream.Collectors;
 /**
  * 博客评论服务实现。
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CommentServiceImpl implements CommentService {
@@ -55,6 +60,12 @@ public class CommentServiceImpl implements CommentService {
      */
     @DubboReference
     private ArticleRpcService articleRpcService;
+
+    /**
+     * 站内消息通知（Dubbo 远程调用 system 服务），评论/回复成功后触发站内信。
+     */
+    @DubboReference
+    private NotificationRpcService notificationRpcService;
 
     /**
      * 分页查询文章已审核（APPROVED）评论，并批量标注当前用户的点赞态。
@@ -112,6 +123,8 @@ public class CommentServiceImpl implements CommentService {
         comment.setUserAgent(ua);
         comment.setLikes(0L);
         commentMapper.insert(comment);
+        // 评论落库后通知文章作者（尽力而为，失败仅日志不影响主流程）
+        notifyCommentCreated(comment, userId);
         return toVO(comment, Set.of());
     }
 
@@ -149,6 +162,8 @@ public class CommentServiceImpl implements CommentService {
         comment.setUserAgent(ua);
         comment.setLikes(0L);
         commentMapper.insert(comment);
+        // 回复落库后通知被回复评论的作者（尽力而为，失败仅日志不影响主流程）
+        notifyReplyCreated(comment, parent, userId);
         return toVO(comment, Set.of());
     }
 
@@ -275,6 +290,50 @@ public class CommentServiceImpl implements CommentService {
     private void requireArticleExists(Long articleId) {
         if (!articleRpcService.existsById(articleId)) {
             throw new BizException(BizCode.CONTENT_NOT_FOUND, "文章不存在");
+        }
+    }
+
+    // 评论落库后通知文章作者（尽力而为：Dubbo 失败仅记日志，不影响评论主流程）
+    private void notifyCommentCreated(Comment comment, Long userId) {
+        try {
+            Long authorId = articleRpcService.findAuthorId(comment.getArticleId());
+            // 作者不存在或自己评论自己时不通知
+            if (authorId == null || authorId.equals(userId)) {
+                return;
+            }
+            NotificationRpcDTO dto = new NotificationRpcDTO();
+            dto.setReceiverId(authorId);
+            dto.setSenderId(userId);
+            dto.setSenderNickname(comment.getNickname());
+            dto.setEventType(NotificationRpcDTO.EVENT_COMMENT);
+            dto.setTargetType(NotificationRpcDTO.TARGET_ARTICLE);
+            dto.setTargetId(comment.getArticleId());
+            dto.setTargetTitle(comment.getArticleTitle());
+            notificationRpcService.notify(dto);
+        } catch (RpcException e) {
+            log.warn("评论通知发送失败: {}", e.getMessage());
+        }
+    }
+
+    // 回复落库后通知被回复评论的作者（尽力而为：Dubbo 失败仅记日志，不影响回复主流程）
+    private void notifyReplyCreated(Comment reply, Comment parent, Long userId) {
+        Long receiverId = parent.getUserId();
+        // 被回复人不存在或自己回复自己时不通知
+        if (receiverId == null || receiverId.equals(userId)) {
+            return;
+        }
+        try {
+            NotificationRpcDTO dto = new NotificationRpcDTO();
+            dto.setReceiverId(receiverId);
+            dto.setSenderId(userId);
+            dto.setSenderNickname(reply.getNickname());
+            dto.setEventType(NotificationRpcDTO.EVENT_REPLY);
+            dto.setTargetType(NotificationRpcDTO.TARGET_ARTICLE);
+            dto.setTargetId(reply.getArticleId());
+            dto.setTargetTitle(reply.getArticleTitle());
+            notificationRpcService.notify(dto);
+        } catch (RpcException e) {
+            log.warn("回复通知发送失败: {}", e.getMessage());
         }
     }
 
