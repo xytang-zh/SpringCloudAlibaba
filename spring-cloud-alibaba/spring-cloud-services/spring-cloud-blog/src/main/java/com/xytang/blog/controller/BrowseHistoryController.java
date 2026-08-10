@@ -2,8 +2,8 @@ package com.xytang.blog.controller;
 
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.stp.StpUtil;
-import com.xytang.blog.entity.ArticleBrowseHistory;
 import com.xytang.blog.service.BrowseHistoryService;
+import com.xytang.blog.vo.BrowseHistoryVO;
 import com.xytang.common.core.response.PageResult;
 import com.xytang.common.core.response.R;
 import io.swagger.v3.oas.annotations.Operation;
@@ -47,17 +47,17 @@ public class BrowseHistoryController {
     }
 
     /**
-     * 浏览历史分页查询（最近 90 天，时间倒序）。
+     * 浏览历史分页查询（最近 90 天，时间倒序，含完整文章数据）。
      *
      * @param page 页码，从 1 开始
      * @param size 每页条数
-     * @return 浏览历史分页结果
+     * @return 浏览历史分页结果（含文章摘要/发布时间/互动计数）
      */
-    @Operation(summary = "浏览历史分页（90 天内，倒序）")
+    @Operation(summary = "浏览历史分页（90 天内倒序，含文章数据）")
     @GetMapping
     @SaCheckLogin
-    public R<PageResult<ArticleBrowseHistory>> page(@RequestParam(defaultValue = "1") @Min(1) Integer page,
-                                                    @RequestParam(defaultValue = "10") @Min(1) Integer size) {
+    public R<PageResult<BrowseHistoryVO>> page(@RequestParam(defaultValue = "1") @Min(1) Integer page,
+                                               @RequestParam(defaultValue = "10") @Min(1) Integer size) {
         return R.ok(browseHistoryService.page(StpUtil.getLoginIdAsLong(), page, size));
     }
 }

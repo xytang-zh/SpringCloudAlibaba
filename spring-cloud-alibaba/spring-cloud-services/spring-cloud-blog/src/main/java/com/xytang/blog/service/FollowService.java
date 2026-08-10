@@ -48,7 +48,7 @@ public interface FollowService {
     UserVO getProfile(Long userId);
 
     /**
-     * 判断是否存在单向关注关系（供私信关注校验使用）。
+     * 判断是否存在单向关注关系。
      *
      * @param followerId 关注者 ID
      * @param followeeId 被关注者 ID

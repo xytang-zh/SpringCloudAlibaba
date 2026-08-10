@@ -1,5 +1,6 @@
 package com.xytang.system.vo;
 
+import com.xytang.system.enums.MenuType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Data;
@@ -25,8 +26,8 @@ public class MenuVO implements Serializable {
     private Long parentId;
     /** 菜单名称 */
     private String menuName;
-    /** 菜单类型（1=目录 2=菜单 3=按钮） */
-    private Integer menuType;
+    /** 菜单类型（字符串枚举：DIRECTORY=目录 MENU=菜单 BUTTON=按钮） */
+    private MenuType menuType;
     /** 路由地址 */
     private String path;
     /** 前端组件路径 */

@@ -44,6 +44,9 @@ public class CommentVO implements Serializable {
     @Schema(description = "当前用户是否已点赞")
     private Boolean liked;
 
+    @Schema(description = "当前用户是否评论本人（供前端展示删除入口）")
+    private Boolean mine;
+
     @Schema(description = "创建时间")
     private LocalDateTime createdAt;
 }

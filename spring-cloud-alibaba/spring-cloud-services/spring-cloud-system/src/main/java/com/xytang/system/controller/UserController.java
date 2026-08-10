@@ -1,5 +1,6 @@
 package com.xytang.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.xytang.common.core.response.PageResult;
 import com.xytang.common.core.response.R;
 import com.xytang.system.dto.UserCreateDTO;
@@ -116,6 +117,21 @@ public class UserController {
     @PatchMapping("/{id}/status")
     public R<Void> changeStatus(@PathVariable Long id, @RequestParam Integer status) {
         userService.changeStatus(id, status);
+        return R.ok();
+    }
+
+    /**
+     * 解锁用户（清除登录风控锁定标记与锁定截止时间，恢复可登录）。
+     *
+     * @param id 用户 ID
+     * @return 统一成功响应（无数据）
+     * @throws com.xytang.common.core.exception.UserNotFoundException 用户不存在时抛出
+     */
+    @Operation(summary = "解锁用户")
+    @PatchMapping("/{id}/unlock")
+    @SaCheckPermission("system:user:manage")
+    public R<Void> unlock(@PathVariable Long id) {
+        userService.unlock(id);
         return R.ok();
     }
 

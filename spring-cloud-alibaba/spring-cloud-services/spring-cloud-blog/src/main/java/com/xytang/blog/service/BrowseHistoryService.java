@@ -1,6 +1,6 @@
 package com.xytang.blog.service;
 
-import com.xytang.blog.entity.ArticleBrowseHistory;
+import com.xytang.blog.vo.BrowseHistoryVO;
 import com.xytang.common.core.response.PageResult;
 
 /**
@@ -23,7 +23,7 @@ public interface BrowseHistoryService {
      * @param userId 用户 ID
      * @param page   页码
      * @param size   每页条数
-     * @return 浏览历史分页结果
+     * @return 浏览历史分页结果（含完整文章数据）
      */
-    PageResult<ArticleBrowseHistory> page(Long userId, int page, int size);
+    PageResult<BrowseHistoryVO> page(Long userId, int page, int size);
 }

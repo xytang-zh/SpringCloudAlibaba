@@ -22,9 +22,6 @@ public class ArticleStatsVO implements Serializable {
     @Schema(description = "已发布文章数")
     private Long publishedArticles;
 
-    @Schema(description = "待审核文章数")
-    private Long pendingArticles;
-
     @Schema(description = "草稿数")
     private Long draftArticles;
 

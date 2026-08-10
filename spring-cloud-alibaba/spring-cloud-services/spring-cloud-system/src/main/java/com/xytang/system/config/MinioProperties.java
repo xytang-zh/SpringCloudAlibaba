@@ -22,6 +22,6 @@ public class MinioProperties {
     /** 访问密钥（SecretKey） */
     private String secretKey;
 
-    /** 默认存储桶（如 sca-chat，私有信图片） */
+    /** 默认存储桶（如图片存储桶） */
     private String bucket;
 }

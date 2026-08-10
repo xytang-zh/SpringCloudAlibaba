@@ -5,7 +5,7 @@ import com.xytang.common.core.response.BizCode;
 import java.io.Serial;
 
 /**
- * 系统类异常（data-model.md §5）
+ * 系统不可恢复异常（HTTP 500 + bizCode 5xxxx）：数据库故障、中间件不可用等非业务性错误。
  */
 public class SystemException extends BusinessException {
 

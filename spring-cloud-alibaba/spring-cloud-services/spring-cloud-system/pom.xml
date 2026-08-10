@@ -17,64 +17,68 @@
     <description>系统管理服务：用户/角色/菜单/部门/字典/参数/通知 + 数据权限</description>
 
     <dependencies>
+        <!-- ===== Spring Boot 与微服务注册 ===== -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <artifactId>spring-boot-starter-web</artifactId>   <!-- Spring MVC：RBAC RESTful API -->
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-actuator</artifactId>
+            <artifactId>spring-boot-starter-actuator</artifactId>   <!-- 健康检查/指标暴露（/actuator/prometheus） -->
         </dependency>
         <dependency>
             <groupId>com.alibaba.cloud</groupId>
-            <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>   <!-- Nacos 服务注册发现 -->
         </dependency>
         <dependency>
             <groupId>com.alibaba.cloud</groupId>
-            <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>   <!-- Nacos 配置中心 -->
         </dependency>
         <dependency>
             <groupId>com.alibaba.cloud</groupId>
-            <artifactId>spring-cloud-starter-alibaba-sentinel</artifactId>
+            <artifactId>spring-cloud-starter-alibaba-sentinel</artifactId>   <!-- Sentinel 限流熔断 -->
         </dependency>
 
+        <!-- ===== 认证与权限 ===== -->
         <dependency>
             <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-spring-boot3-starter</artifactId>
+            <artifactId>sa-token-spring-boot3-starter</artifactId>   <!-- Sa-Token 登录态校验 -->
         </dependency>
         <dependency>
             <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-redis-jackson</artifactId>
+            <artifactId>sa-token-redis-jackson</artifactId>   <!-- Token 持久化到 Redis -->
         </dependency>
 
+        <!-- ===== 缓存与锁 ===== -->
         <dependency>
             <groupId>org.redisson</groupId>
-            <artifactId>redisson-spring-boot-starter</artifactId>
+            <artifactId>redisson-spring-boot-starter</artifactId>   <!-- Redisson 分布式锁/缓存 -->
         </dependency>
 
+        <!-- ===== 内部公共模块 ===== -->
         <dependency>
             <groupId>com.xytang</groupId>
-            <artifactId>spring-cloud-common-core</artifactId>
+            <artifactId>spring-cloud-common-core</artifactId>   <!-- 异常/响应/常量 -->
         </dependency>
         <dependency>
             <groupId>com.xytang</groupId>
-            <artifactId>spring-cloud-common-web</artifactId>
+            <artifactId>spring-cloud-common-web</artifactId>   <!-- 全局异常/R<T> 包装/操作日志 -->
         </dependency>
         <dependency>
             <groupId>org.bouncycastle</groupId>
-            <artifactId>bcprov-jdk18on</artifactId>
+            <artifactId>bcprov-jdk18on</artifactId>   <!-- Argon2id 密码哈希（用户密码） -->
         </dependency>
         <dependency>
             <groupId>com.xytang</groupId>
-            <artifactId>spring-cloud-common-redis</artifactId>
+            <artifactId>spring-cloud-common-redis</artifactId>   <!-- RedisTemplate/分布式锁配置 -->
         </dependency>
         <dependency>
             <groupId>com.xytang</groupId>
-            <artifactId>spring-cloud-common-mybatis</artifactId>
+            <artifactId>spring-cloud-common-mybatis</artifactId>   <!-- 分页/数据权限拦截器 -->
         </dependency>
         <dependency>
             <groupId>com.xytang</groupId>
-            <artifactId>spring-cloud-common-satoken</artifactId>
+            <artifactId>spring-cloud-common-satoken</artifactId>   <!-- StpInterface 权限数据源（本服务实现） -->
         </dependency>
         <!-- Dubbo：暴露 UserRpcService 供 StpInterface 权限查询，版本由父 POM dubbo-bom 3.3.6 管理 -->
         <dependency>
@@ -83,7 +87,7 @@
         </dependency>
         <dependency>
             <groupId>com.xytang</groupId>
-            <artifactId>spring-cloud-common-dubbo</artifactId>
+            <artifactId>spring-cloud-common-dubbo</artifactId>   <!-- RPC 接口契约（Provider 实现） -->
         </dependency>
         <!-- XXL-JOB 执行器（自动装配，注册为 sca-system 执行器，端口 10000） -->
         <dependency>
@@ -96,19 +100,21 @@
             <artifactId>spring-cloud-common-mongo</artifactId>
         </dependency>
 
+        <!-- ===== 持久化 ===== -->
         <dependency>
             <groupId>com.baomidou</groupId>
-            <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+            <artifactId>mybatis-plus-spring-boot3-starter</artifactId>   <!-- ORM：用户/角色/菜单操作 -->
         </dependency>
         <dependency>
             <groupId>com.mysql</groupId>
-            <artifactId>mysql-connector-j</artifactId>
+            <artifactId>mysql-connector-j</artifactId>   <!-- MySQL 驱动（业务主库） -->
             <scope>runtime</scope>
         </dependency>
 
+        <!-- ===== 运维监控 ===== -->
         <dependency>
             <groupId>io.micrometer</groupId>
-            <artifactId>micrometer-registry-prometheus</artifactId>
+            <artifactId>micrometer-registry-prometheus</artifactId>   <!-- Prometheus 指标暴露（服务器监控拉取） -->
         </dependency>
 
         <!-- OSHI 主机指标采集（服务器监控：CPU/内存/磁盘/网络，版本父 POM oshi-core 管理） -->
@@ -126,7 +132,7 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webflux</artifactId>
         </dependency>
-        <!-- MinIO 对象存储（私信图片上传，版本由父 POM minio 管理） -->
+        <!-- MinIO 对象存储（通用图片上传，版本由父 POM minio 管理） -->
         <dependency>
             <groupId>io.minio</groupId>
             <artifactId>minio</artifactId>

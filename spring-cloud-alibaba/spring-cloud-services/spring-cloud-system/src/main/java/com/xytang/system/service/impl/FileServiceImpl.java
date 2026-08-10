@@ -25,7 +25,7 @@ import java.util.Set;
 /**
  * 文件上传服务实现：图片校验 + MinIO 上传 + 返回可访问 URL。
  *
- * <p>单个图片 ≤5MB，仅 JPG/JPEG/PNG/WebP；对象名按 {@code chat/yyyyMM/uuid.ext} 组织，
+ * <p>单个图片 ≤5MB，仅 JPG/JPEG/PNG/WebP；对象名按 {@code image/yyyyMM/uuid.ext} 组织，
  * {@code yyyyMM} 按月分目录便于后续按时间清理。bucket 不存在时自动创建（幂等）。</p>
  */
 @Slf4j
@@ -39,8 +39,8 @@ public class FileServiceImpl implements FileService {
     /** 允许的图片扩展名 */
     private static final Set<String> ALLOWED_EXT = Set.of("jpg", "jpeg", "png", "webp");
 
-    /** 对象名前缀（私信图片目录） */
-    private static final String OBJECT_PREFIX = "chat";
+    /** 对象名前缀（通用图片目录） */
+    private static final String OBJECT_PREFIX = "image";
 
     private final MinioClient minioClient;
     private final MinioProperties minioProperties;

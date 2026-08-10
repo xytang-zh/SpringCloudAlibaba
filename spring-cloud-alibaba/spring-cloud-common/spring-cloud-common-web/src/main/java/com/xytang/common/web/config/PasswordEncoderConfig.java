@@ -31,8 +31,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @Slf4j
 public class PasswordEncoderConfig {
 
-    // 以下 5 个 @Value 均读取 Nacos 共享配置 spring-cloud-shared.yaml 的 security.password.argon2.* 节点，
-    // ${key:default} 中 key 为外部可覆盖配置项，:default 为兜底值；@RefreshScope 使变更后重建 Bean 即时生效
+    // 以下 5 个 @Value 均读取 Nacos 共享配置 spring-cloud-shared.yaml 的
+    // security.password.argon2.* 节点；${key:default} 中 key 为外部可覆盖配置项，
+    // :default 为兜底值；@RefreshScope 使变更后重建 Bean 即时生效
     @Value("${security.password.argon2.memory:16384}")   // 内存 16384KB=16MB
     private int memory;
 

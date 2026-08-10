@@ -42,7 +42,7 @@ public class Comment implements Serializable {
     private String replyToNickname;
     /** 评论内容（纯文本，规划经敏感词/XSS 过滤后存储） */
     private String content;
-    /** 状态：1=待审核 2=已审核（对外可见）3=已驳回 */
+    /** 状态：2=已审核（对外可见，创建即生效，无审核环节） */
     private Integer status;
     /** 发表 IP（反垃圾溯源，代理透传时取 X-Forwarded-For 首个） */
     private String ip;

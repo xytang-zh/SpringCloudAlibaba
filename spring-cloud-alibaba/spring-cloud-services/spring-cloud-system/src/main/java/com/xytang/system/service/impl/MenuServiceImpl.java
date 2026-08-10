@@ -32,20 +32,10 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements Me
     }
 
     /**
-     * 查询首页公开菜单树（menu_scope=1，游客无需登录可见）。
-     *
-     * @return 公开菜单树（平铺叶子）
-     */
-    @Override
-    public List<MenuVO> listPublicMenus() {
-        return buildTree(baseMapper.selectByScope(1));
-    }
-
-    /**
-     * 查询指定用户可见的个人主页菜单树（menu_scope=2，经角色过滤）。
+     * 查询指定用户可见的菜单树（经角色过滤）。
      *
      * @param userId 当前登录用户 ID
-     * @return 个人主页菜单树（目录→菜单两级）
+     * @return 菜单树（DIRECTORY 目录→MENU 叶子两级）
      */
     @Override
     public List<MenuVO> listMenusByUserId(Long userId) {
@@ -55,7 +45,7 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements Me
     /**
      * 将平铺菜单列表按 parent_id 组装为树。
      *
-     * <p>menu_type=1 的目录作为分组父节点，menu_type=2 的菜单作为叶子挂到其父下；
+     * <p>menuType=DIRECTORY 的目录作为分组父节点，menuType=MENU 的菜单作为叶子挂到其父下；
      * parent_id=0 或父节点不在列表中的菜单作为根节点。
      *
      * @param menus 平铺菜单列表（已按 parent_id+sort 排序）

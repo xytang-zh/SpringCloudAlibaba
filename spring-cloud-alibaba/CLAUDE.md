@@ -39,7 +39,7 @@ spring-cloud-alibaba/
 ├── spring-cloud-auth/                   认证中心（端口 8081）
 ├── spring-cloud-services/               业务服务聚合（2 个微服务，packaging=pom）
 │   ├── spring-cloud-system              系统管理/RBAC 核心（8082）
-│   └── spring-cloud-blog                博客业务域：文章/评论/私信（8093）
+│   └── spring-cloud-blog                博客业务域：文章/评论（8093）
 ```
 
 > ⚠️ `spring-cloud-test/` 与 `spring-cloud-common/spring-cloud-common-test/` 已废弃，从父 POM `<modules>` 中删除。
@@ -313,7 +313,7 @@ com.xytang
 | spring-cloud-gateway | 8080 | - | - | - |
 | spring-cloud-auth | 8081 | 20881 | - | 9999 |
 | spring-cloud-system | 8082 | 20882 | /ws/monitor | 10000 |
-| spring-cloud-blog | 8093 | 20893 | /ws/chat | 10011 |
+| spring-cloud-blog | 8093 | 20893 | - | 10011 |
 
 > **XXL-JOB Admin** 独立部署，端口 8099（避免与 Gateway 8080 冲突）。
 
@@ -425,7 +425,7 @@ GET /api/system/users?page=1&size=10&orderBy=createTime DESC&keyword=admin
 |------|--------|--------|------|
 | 评论/点赞/关注通知 | blog | system | `NotificationRpcService.notify` |
 | 用户角色/权限 | 各服务 | system | `UserRpcService.getRoleCodes/getPermissionCodes` |
-| 私信关注校验/用户简要信息 | blog | system | `SocialRpcService.isFollowing/getBriefByIds` |
+| 用户简要信息 | blog | system | `SocialRpcService.getBriefByIds` |
 
 > **RPC 接口定义**：跨服务 RPC 契约（接口 + 可序列化 DTO）统一放在 `spring-cloud-common-dubbo` 模块（`com.xytang.common.dubbo`），**禁止**在单个服务内私定义跨服务接口。被调方实现后用 `@DubboService` 暴露，调用方用 `@DubboReference` 注入（Dubbo 3.3.6 不支持构造器参数注入，采用字段注入——Dubbo 官方惯例，非 `@Autowired`）。
 >
@@ -688,5 +688,4 @@ docker compose -f script/docker/docker-compose.yml up -d
 | Sa-Token 登录 / 注册 / 验证码 | spring-cloud-auth |
 | MyBatis-Plus / RBAC 用户角色菜单 / 文件 / 监控 | spring-cloud-system |
 | 文章 / 分类 / 标签 / Markdown / 点赞收藏（MySQL） | spring-cloud-blog |
-| 评论 / 审核 / 敏感词（PostgreSQL） | spring-cloud-blog |
-| 私信 / WebSocket /ws/chat（MySQL） | spring-cloud-blog |
+| 评论 / 删除处置 / 敏感词（PostgreSQL） | spring-cloud-blog |

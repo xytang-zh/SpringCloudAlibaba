@@ -12,25 +12,26 @@
     <artifactId>spring-cloud-common-satoken</artifactId>
 
     <dependencies>
+        <!-- ===== Sa-Token 认证套件 ===== -->
         <dependency>
             <groupId>com.xytang</groupId>
-            <artifactId>spring-cloud-common-core</artifactId>
+            <artifactId>spring-cloud-common-core</artifactId>   <!-- 状态码/异常（权限拒绝映射） -->
         </dependency>
         <dependency>
             <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-spring-boot3-starter</artifactId>
+            <artifactId>sa-token-spring-boot3-starter</artifactId>   <!-- Sa-Token 核心：StpUtil/接口上下文 -->
         </dependency>
         <dependency>
             <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-redis-jackson</artifactId>
+            <artifactId>sa-token-redis-jackson</artifactId>   <!-- Token 持久化到 Redis（默认内存不跨实例共享） -->
         </dependency>
         <dependency>
             <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-sso</artifactId>
+            <artifactId>sa-token-sso</artifactId>   <!-- SSO 插件（预留给 auth 单点登录） -->
         </dependency>
         <dependency>
             <groupId>cn.dev33</groupId>
-            <artifactId>sa-token-oauth2</artifactId>
+            <artifactId>sa-token-oauth2</artifactId>   <!-- OAuth2 插件（预留给开放授权） -->
         </dependency>
         <!-- Dubbo consumer：StpInterfaceImpl 经 @DubboReference 调用 system 的 UserRpcService，版本由父 POM dubbo-bom 管理 -->
         <dependency>
@@ -39,11 +40,11 @@
         </dependency>
         <dependency>
             <groupId>com.xytang</groupId>
-            <artifactId>spring-cloud-common-dubbo</artifactId>
+            <artifactId>spring-cloud-common-dubbo</artifactId>   <!-- RPC 接口契约（UserRpcService） -->
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <artifactId>spring-boot-starter-web</artifactId>   <!-- 依赖 MVC 上下文还原登录态，主调方已自带时隐式引入 -->
             <optional>true</optional>
         </dependency>
         <dependency>
@@ -53,7 +54,7 @@
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
+            <artifactId>spring-boot-starter-test</artifactId>   <!-- StpInterfaceImpl 单测 -->
             <scope>test</scope>
         </dependency>
     </dependencies>

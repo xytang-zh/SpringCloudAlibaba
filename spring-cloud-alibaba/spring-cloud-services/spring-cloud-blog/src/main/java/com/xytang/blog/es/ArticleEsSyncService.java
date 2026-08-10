@@ -150,7 +150,6 @@ public class ArticleEsSyncService {
         index.setSummary(article.getSummary());
         index.setContent(article.getContentMd());
         index.setAuthorId(article.getAuthorId());
-        index.setColumnId(article.getColumnId());
         index.setStatus(article.getStatus());
         index.setViews(article.getViews());
         index.setLikes(article.getLikes());

@@ -17,35 +17,37 @@
     <description>核心工具：R&lt;T&gt;/BusinessException/PageVO/雪花 ID/Dubbo 接口定义</description>
 
     <dependencies>
-        <!-- core 保持纯 POJO，仅引入 Hutool 工具与 Jackson（由 Spring Boot 管理） -->
+        <!-- ===== 纯 POJO 工具（不引入 Spring 运行时，见 common-core/CLAUDE.md §10 红线 1）===== -->
         <dependency>
             <groupId>cn.hutool</groupId>
-            <artifactId>hutool-all</artifactId>
+            <artifactId>hutool-all</artifactId>   <!-- 通用工具：StrUtil/DateUtil/BeanUtil 等，R<T> 序列化辅助 -->
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
+            <artifactId>jackson-databind</artifactId>   <!-- JSON 序列化（traceId/PageQuery 等测试用） -->
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.datatype</groupId>
-            <artifactId>jackson-datatype-jsr310</artifactId>
+            <artifactId>jackson-datatype-jsr310</artifactId>   <!-- Java 8 时间模块（LocalDateTime 序列化） -->
         </dependency>
         <dependency>
             <groupId>jakarta.validation</groupId>
-            <artifactId>jakarta.validation-api</artifactId>
+            <artifactId>jakarta.validation-api</artifactId>   <!-- DTO 参数校验注解（@NotBlank 等） -->
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
-            <artifactId>slf4j-api</artifactId>
+            <artifactId>slf4j-api</artifactId>   <!-- 日志门面（工具类日志，无实现由业务方提供） -->
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
+            <artifactId>lombok</artifactId>   <!-- 编译期注解：@Data/@Builder 简化 POJO -->
             <scope>provided</scope>
         </dependency>
+
+        <!-- ===== 测试 ===== -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
+            <artifactId>spring-boot-starter-test</artifactId>   <!-- JUnit5/Mockito/AssertJ，R 与 BizCode 单测 -->
             <scope>test</scope>
         </dependency>
     </dependencies>

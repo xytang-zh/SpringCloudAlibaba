@@ -31,6 +31,11 @@ public class CaptchaServiceImpl implements CaptchaService {
 
     private final StringRedisTemplate stringRedisTemplate;
 
+    /**
+     * 生成文字图形验证码：随机 4 位字符画线干扰，答案以 captchaKey 为 Key 存 Redis（TTL 5 分钟）。
+     *
+     * @return 验证码 VO（captchaKey + 图片 Base64）
+     */
     @Override
     public CaptchaVO generate() {
         LineCaptcha captcha = CaptchaUtil.createLineCaptcha(
@@ -44,6 +49,13 @@ public class CaptchaServiceImpl implements CaptchaService {
                 .build();
     }
 
+    /**
+     * 校验验证码：忽略大小写比较，无论结果均立即删除（一次性消费，防暴力重试复用）。
+     *
+     * @param captchaKey 生成时返回的 Key
+     * @param code       用户输入的验证码
+     * @return true=校验通过
+     */
     @Override
     public boolean verify(String captchaKey, String code) {
         if (!StringUtils.hasText(captchaKey) || !StringUtils.hasText(code)) {

@@ -9,7 +9,7 @@ import org.apache.dubbo.config.annotation.DubboService;
 import java.util.List;
 
 /**
- * 用户简要信息 RPC 提供者：对 blog（社交/私信）暴露用户简要信息。
+ * 用户简要信息 RPC 提供者：对 blog（社交）暴露用户简要信息。
  *
  * <p>用户数据（system_user）在 system 服务，blog 经本接口跨服务读取；关注关系
  * （blog_follow）已迁入 blog 服务，isFollowing 由 blog 本地 FollowService 承担，本接口不再提供。

@@ -63,10 +63,6 @@ public enum BizCode implements ErrorCode {
     RATE_LIMIT(30001, 429, "请求过于频繁，请稍后重试", "请求过于频繁: path={}"),
     CONTENT_STATUS_INVALID(30002, 400, "内容状态变更非法", "内容状态变更非法: {}"),
     CONTENT_NOT_FOUND(30003, 404, "内容不存在", "内容不存在: id={}"),
-    CHAT_NEED_FOLLOW(30004, 403, "请先关注对方后再发送私信", "私信被拒: 未关注对方 sender={}, receiver={}"),
-    CHAT_ONE_MESSAGE_LIMIT(30005, 403, "双方尚未互相关注，仅可发送一条私信", "私信被拒: 未互关已达条数上限 sender={}, receiver={}"),
-    CHAT_CONVERSATION_NOT_FOUND(30006, 404, "会话不存在", "私信会话不存在: id={}"),
-    CHAT_MESSAGE_NOT_FOUND(30007, 404, "消息不存在", "私信消息不存在: id={}"),
 
     // ===== 系统错误 5xxxx（模块 0 通用 / 99 gateway） =====
     SYS_ERROR(50000, 500, "系统繁忙，请稍后再试", "系统异常: {}"),

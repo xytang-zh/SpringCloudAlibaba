@@ -7,22 +7,22 @@
 
 ## 1. 模块定位
 
-博客业务域服务，由原 `spring-cloud-article`（文章域）+ `spring-cloud-comment`（评论域）合并，并迁入 system 的私信模块。承载博客内容与社区互动全链路。
+博客业务域服务，由原 `spring-cloud-article`（文章域）+ `spring-cloud-comment`（评论域）合并。承载博客内容与社区互动全链路。
 
 | 维度 | 值 |
 |------|-----|
 | 父 POM | `com.xytang:spring-cloud-services:1.0-SNAPSHOT` |
 | 顶级包 | `com.xytang.blog` |
-| 端口 | HTTP 8093 / Dubbo 20893 / XXL-JOB 10011 / WebSocket `/ws/chat` |
+| 端口 | HTTP 8093 / Dubbo 20893 / XXL-JOB 10011 |
 | 启动类 | `com.xytang.blog.SpringCloudBlogApplication` |
 
 ## 2. 双数据源（dynamic-datasource）
 
-合并后一个服务连接两个库，**评论 Mapper 必须标 `@DS("comment")`，文章/私信 Mapper 不标（默认 master）**：
+合并后一个服务连接两个库，**评论 Mapper 必须标 `@DS("comment")`，文章/社交 Mapper 不标（默认 master）**：
 
 | 数据源名 | 数据库 | 承载 |
 |---------|--------|------|
-| `master`（primary） | MySQL `spring-cloud-blog` | 文章/专栏/互动/社交（关注/消息）/私信（blog_* 表） |
+| `master`（primary） | MySQL `spring-cloud-blog` | 文章/互动/社交（关注/消息）（blog_* 表） |
 | `comment` | PostgreSQL `spring-cloud-blog`（各引擎内与 MySQL 同名） | 评论/回复/评论点赞/评论 ES 兜底表（blog_comment*） |
 
 - 建表由 docker-initdb 统一管理（`script/sql/{mysql,postgres}/`），本服务不含 db/migration 目录、不使用 Flyway（`BlogFlywayConfig` 已移除）
@@ -32,37 +32,36 @@
 
 ## 3. 包结构（技术分层平铺）
 
-代码统一按技术分层平铺于 `com.xytang.blog` 顶级包下（原 article/chat/comment/social 子包已于结构调整时拍平），与 `spring-cloud-system` 服务风格一致：
+代码统一按技术分层平铺于 `com.xytang.blog` 顶级包下（原 article/comment/social 子包已于结构调整时拍平），与 `spring-cloud-system` 服务风格一致：
 
 ```
 com.xytang.blog
 ├── config/       Sa-Token 拦截 / Caffeine 本地缓存 / 热度权重配置
-├── controller/   文章/分类/评论/私信/社交 RESTful API
+├── controller/   文章/分类/评论/社交 RESTful API
 ├── service/      业务接口 + impl/ 实现
 ├── mapper/       MyBatis Mapper（评论相关标 @DS("comment")，其余默认 master）
-├── entity/       数据库实体（文章/评论/私信/社交 + ES 同步任务）
+├── entity/       数据库实体（文章/评论/社交 + ES 同步任务）
 ├── dto/          入参 DTO + 分页 Query
 ├── vo/           出参 VO
 ├── es/           ES 索引与全文检索（blog_article + blog_comment 双索引）
 ├── job/          XXL-JOB 定时任务（ES 同步/阅读量回写/评论数回写/浏览历史清理）
 ├── rpc/          Dubbo Provider（NotificationRpcServiceImpl）
-├── ws/           私信 WebSocket 处理器
 └── exception/    业务异常
 ```
 
 ## 4. 服务间通信（Dubbo consumer）
 
-- `NotificationRpcService`（system）：评论/点赞/收藏/订阅/关注站内通知
+- `NotificationRpcService`（system）：评论/点赞/收藏/关注站内通知
 - `UserRpcService`（system）：用户角色码/权限点
-- `SocialRpcService`（system）：私信关注校验 `isFollowing` + 用户简要信息 `getBriefByIds`
+- `SocialRpcService`（system）：用户简要信息 `getBriefByIds`（关注关系已迁入 blog 本地，`isFollowing` 由 `FollowService` 承担）
 
 > 原 article↔comment 双向 RPC（`ArticleRpcService`/`CommentRpcService`）已删除，评论数改 Redis 计数。
 
 ## 5. 关键实现约定
 
-1. **评论数一致性**：审核通过（PENDING→APPROVED）时 `CommentServiceImpl` 提交后 INCR Redis（Key `spring-cloud:blog:comment:count:{articleId}`）；文章详情读 Redis（miss 回填 MySQL）；`CommentCountFlushJob`（XXL-JOB `commentCountFlushHandler`）定时回写覆盖 MySQL `t_article.comments`
+1. **评论数一致性**：评论创建（即对外可见，无审核）时 `CommentServiceImpl` INCR Redis，删除（本人/管理员，含级联回复）时 DECR（Key `spring-cloud:blog:comment:count:{articleId}`）；文章详情读 Redis（miss 回填 MySQL）；`CommentCountFlushJob`（XXL-JOB `commentCountFlushHandler`）定时回写覆盖 MySQL `t_article.comments`
 2. **路径冲突规避**：评论分页用 `GET /articles/{articleId}/comments`（避免与文章详情 `GET /articles/{id}` 冲突）
-3. **Sa-Token 统一拦截**：`com.xytang.blog.config.SaTokenConfig` 合并原 article/comment 两份规则，游客放行 GET `/articles/**`、`/columns/**`、`/search`
+3. **Sa-Token 统一拦截**：`com.xytang.blog.config.SaTokenConfig` 合并原 article/comment 两份规则，游客放行 GET `/articles/**`、`/search`
 4. **ES 双索引**：`ArticleEsIndexInitializer`/`CommentEsIndexInitializer` 两个 Bean（`articleEsIndexInitializer`/`commentEsIndexInitializer`）分别建 `blog_article`/`blog_comment`
 5. **Mapper Bean 名**：ES 兜底表双 Mapper 命名 `ArticleEsSyncTaskMapper`/`CommentEsSyncTaskMapper`（避免平铺后同名冲突）
 

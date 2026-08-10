@@ -86,7 +86,7 @@ monitor:
     memory-threshold: 85
 
 # ==================== MinIO 对象存储（system 自身） ====================
-# 生效：MinioProperties（com.xytang.system.config）｜链路：启动时绑定 minio.*，被 FileServiceImpl 用于私信图片上传
+# 生效：MinioProperties（com.xytang.system.config）｜链路：启动时绑定 minio.*，被 FileServiceImpl 用于通用图片上传
 minio:
   # ← 环境变量 MINIO_ENDPOINT（未设置默认 http://127.0.0.1:9000），被 MinioClient 读取，用于拼接上传对象地址
   endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:9000}
@@ -94,8 +94,8 @@ minio:
   access-key: ${MINIO_ACCESS_KEY:sca-minio}
   # ← 环境变量 MINIO_SECRET_KEY（未设置默认 Minio-2026-Dev），被 MinioClient 读取，用于 S3 鉴权
   secret-key: ${MINIO_SECRET_KEY:Minio-2026-Dev}
-  # ← 环境变量 MINIO_BUCKET（未设置默认 sca-chat），被 FileServiceImpl 读取，私信图片存储桶
-  bucket: ${MINIO_BUCKET:sca-chat}
+  # ← 环境变量 MINIO_BUCKET（未设置默认 sca-image），被 FileServiceImpl 读取，通用图片存储桶
+  bucket: ${MINIO_BUCKET:sca-image}
 
 # ==================== Dubbo 注册模式（system 自身） ====================
 # 生效：Dubbo 注册中心客户端｜链路：启动时按 register-mode 决定向 Nacos 的注册形态

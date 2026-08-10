@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.xytang.blog.entity.Follow;
+import com.xytang.blog.mapper.ArticleMapper;
 import com.xytang.blog.mapper.FollowMapper;
 import com.xytang.blog.service.FollowService;
 import com.xytang.blog.service.NotificationService;
@@ -40,6 +41,7 @@ public class FollowServiceImpl implements FollowService {
 
     private final FollowMapper followMapper;
     private final NotificationService notificationService;
+    private final ArticleMapper articleMapper;
 
     /** 用户基础信息 RPC（system 服务提供，跨服务读取 system_user） */
     @DubboReference
@@ -154,7 +156,10 @@ public class FollowServiceImpl implements FollowService {
     }
 
     /**
-     * 查询用户完整资料（含关注数/粉丝数统计）。
+     * 查询用户完整资料（含关注数/粉丝数/获赞数统计）。
+     *
+     * <p>获赞数（该用户所有文章被点赞总数）仅在此处统计；粉丝/关注列表场景
+     * 复用 {@link #toVO} 不填充 likeCount，避免逐用户聚合文章点赞造成额外开销。</p>
      *
      * @param userId 用户 ID
      * @return 用户资料 VO
@@ -166,7 +171,9 @@ public class FollowServiceImpl implements FollowService {
         if (users.isEmpty()) {
             throw new UserNotFoundException();
         }
-        return toVO(users.get(0));
+        UserVO vo = toVO(users.get(0));
+        vo.setLikeCount(articleMapper.selectLikeCountSum(userId));
+        return vo;
     }
 
     /**

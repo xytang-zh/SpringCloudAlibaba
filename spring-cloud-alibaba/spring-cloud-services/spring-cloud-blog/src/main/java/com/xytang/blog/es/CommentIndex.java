@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 /**
  * 博客评论索引文档（ES index: blog_comment）。
  *
- * <p>仅索引已审核（status=2）评论，供全文检索。评论内容使用 ik_max_word 中文分词，
+ * <p>仅索引对外可见（status=2）评论，供全文检索。评论内容使用 ik_max_word 中文分词，
  * 所属文章标题/昵称用 keyword（精确匹配与展示），其余按类型映射。
  * 字段对齐 {@code Comment} 实体（blog_comment 表）。</p>
  */
@@ -45,7 +45,7 @@ public class CommentIndex {
     @Field(type = FieldType.Text, analyzer = "ik_max_word", searchAnalyzer = "ik_max_word")
     private String content;
 
-    /** 状态（固定 2=已审核，仅灌入此状态数据） */
+    /** 状态（固定 2=对外可见，创建即生效，仅灌入此状态数据） */
     @Field(type = FieldType.Integer)
     private Integer status;
 

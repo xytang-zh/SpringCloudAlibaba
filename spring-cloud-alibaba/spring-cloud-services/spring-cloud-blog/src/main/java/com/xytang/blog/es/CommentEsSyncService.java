@@ -25,8 +25,8 @@ import java.util.Objects;
 /**
  * 评论 ES 同步服务：全量灌入 + 增量同步。
  *
- * <p>全量：分页拉取已审核评论（status=2）批量写入 blog_comment，按 id 覆盖幂等；
- * 由启动开关或手动端点触发。增量：审核通过（status→2）入索引，驳回/删除出索引。</p>
+ * <p>全量：分页拉取对外可见评论（status=2）批量写入 blog_comment，按 id 覆盖幂等；
+ * 由启动开关或手动端点触发。增量：评论创建即入索引，删除出索引。</p>
  */
 @Slf4j
 @Service
@@ -36,7 +36,7 @@ public class CommentEsSyncService {
     /** 全量同步每批条数（控制单次 bulk 大小） */
     private static final int PAGE_SIZE = 100;
 
-    /** 评论状态：已审核（仅此状态进入索引，对外可见） */
+    /** 评论状态：对外可见（创建即生效，仅此状态进入索引） */
     private static final int STATUS_APPROVED = 2;
 
     /** 失败原因最大长度（对齐 blog_es_sync_task.last_error 列宽 500） */
@@ -47,7 +47,7 @@ public class CommentEsSyncService {
     private final CommentEsSyncTaskMapper esSyncTaskMapper;
 
     /**
-     * 全量同步：分页拉取全部已审核评论，批量写入 ES 索引。
+     * 全量同步：分页拉取全部对外可见评论，批量写入 ES 索引。
      *
      * <p>幂等：按评论 id 覆盖写，重复执行不产生重复文档；适合首次部署灌入与手动重建。</p>
      */
@@ -69,7 +69,7 @@ public class CommentEsSyncService {
     }
 
     /**
-     * 增量同步单条评论：评论仍为已审核则入索引，否则从索引移除。
+     * 增量同步单条评论：评论仍为对外可见则入索引，否则从索引移除。
      *
      * <p>应在评论写库事务提交后调用（禁止在事务内调 ES，避免拖长事务）。
      * ES 写失败不抛给业务方，改为落 blog_es_sync_task 兜底表，由 TASK-02 补偿任务重试，
@@ -81,7 +81,7 @@ public class CommentEsSyncService {
         try {
             Comment comment = commentMapper.selectById(commentId);
             if (comment == null || !Objects.equals(STATUS_APPROVED, comment.getStatus())) {
-                // 已删除或非审核通过状态：从索引移除，保证搜索结果不再出现未公开评论
+                // 已删除或非对外可见状态：从索引移除，保证搜索结果不再出现未公开评论
                 esOperations.delete(commentId.toString(),
                         esOperations.indexOps(CommentIndex.class).getIndexCoordinates());
                 return;

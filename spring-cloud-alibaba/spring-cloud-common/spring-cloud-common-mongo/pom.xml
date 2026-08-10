@@ -15,18 +15,19 @@
     <description>MongoDB 公共能力：MongoTemplate 自动装配 + 三集合（operation_log/behavior_trace/article_draft）文档 POJO 与写入封装</description>
 
     <dependencies>
-        <!-- 内部依赖 -->
+        <!-- 内部依赖：常量与异常（Mongo 写入失败折叠为业务异常） -->
         <dependency>
             <groupId>com.xytang</groupId>
             <artifactId>spring-cloud-common-core</artifactId>
         </dependency>
 
-        <!-- Spring Data MongoDB（版本由 Spring Boot BOM 管理，不写版本号） -->
+        <!-- Spring Data MongoDB（版本由 Spring Boot BOM 管理，不写版本号）：MongoTemplate 与 @Document 文档映射 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-mongodb</artifactId>
         </dependency>
 
+        <!-- AOP：MongoLogWriter 配合操作日志切面（若提供则异步落库） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-aop</artifactId>
@@ -34,7 +35,7 @@
 
         <dependency>
             <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
+            <artifactId>lombok</artifactId>   <!-- @Data/@Builder 简化文档 POJO -->
             <scope>provided</scope>
         </dependency>
     </dependencies>

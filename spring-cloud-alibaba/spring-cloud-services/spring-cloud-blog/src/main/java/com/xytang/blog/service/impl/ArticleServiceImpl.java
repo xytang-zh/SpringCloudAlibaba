@@ -72,7 +72,7 @@ public class ArticleServiceImpl implements ArticleService {
     /** TTL 随机抖动分母：±10% 抖动（防缓存雪崩） */
     private static final int VIEWS_TTL_JITTER_DENOMINATOR = 10;
 
-    /** 评论数 Redis 计数 Key 前缀（对齐缓存规范 spring-cloud:{service}:{biz}:{id}；评论审核通过时由 comment 侧 INCR） */
+    /** 评论数 Redis 计数 Key 前缀（对齐缓存规范 spring-cloud:{service}:{biz}:{id}；评论创建时由 comment 侧 INCR） */
     private static final String COMMENT_COUNT_KEY_PREFIX = "spring-cloud:blog:comment:count:";
 
     /** 评论数 Redis 计数 TTL 秒数（1h 基础值，加 ±10% 随机防雪崩） */
@@ -119,16 +119,18 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     /**
-     * 查询文章详情（仅已发布可见，阅读量 +1，评论数经 Dubbo 聚合）。
+     * 查询文章详情（仅已发布可见，阅读量 +1，评论数经 Redis 计数聚合，
+     * 登录时标注当前用户点赞/收藏态）。
      *
-     * @param id 文章 ID
+     * @param id            文章 ID
+     * @param currentUserId 当前登录用户 ID（游客为 null，不标注点赞/收藏态）
      * @return 文章详情 VO
      * @throws BizException 文章不存在或未发布时抛出
      */
     @Override
-    public ArticleDetailVO detail(Long id) {
+    public ArticleDetailVO detail(Long id, Long currentUserId) {
         Article article = articleMapper.selectById(id);
-        // 仅已发布文章对游客可见：草稿/待审核/已驳回一律视为不存在，避免泄露未公开内容
+        // 仅已发布文章对游客可见：草稿/已驳回一律视为不存在，避免泄露未公开内容
         if (article == null || !Objects.equals(STATUS_PUBLISHED, article.getStatus())) {
             throw new BizException(BizCode.CONTENT_NOT_FOUND);
         }
@@ -147,8 +149,25 @@ public class ArticleServiceImpl implements ArticleService {
         vo.setLikes(article.getLikes());
         vo.setFavorites(article.getFavorites());
         vo.setComments(resolveCommentCount(id));
+        // 登录时标注当前用户点赞/收藏态（供前端按钮高亮），游客恒为 false
+        vo.setLiked(currentUserId != null && userLikedArticle(id, currentUserId));
+        vo.setFavorited(currentUserId != null && userFavoritedArticle(id, currentUserId));
         vo.setPublishTime(article.getPublishTime());
         return vo;
+    }
+
+    // 当前用户是否已点赞文章（一次等值查询，存在即已点赞）
+    private boolean userLikedArticle(Long articleId, Long userId) {
+        return likeRecordMapper.selectCount(new LambdaQueryWrapper<LikeRecord>()
+                .eq(LikeRecord::getArticleId, articleId)
+                .eq(LikeRecord::getUserId, userId)) > 0;
+    }
+
+    // 当前用户是否已收藏文章（一次等值查询，存在即已收藏）
+    private boolean userFavoritedArticle(Long articleId, Long userId) {
+        return favoriteMapper.selectCount(new LambdaQueryWrapper<Favorite>()
+                .eq(Favorite::getArticleId, articleId)
+                .eq(Favorite::getUserId, userId)) > 0;
     }
 
     /**
@@ -169,7 +188,7 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     // 评论数读 Redis 计数：命中直接返回；未命中回填 MySQL blog_article.comments 作为基线。
-    // 评论审核通过/驳回时由 comment 侧对同一 Key 做 INCR/DECR（跨库不事务，Redis 计数解耦 MySQL 与 PG）
+    // 评论创建/删除时由 comment 侧对同一 Key 做 INCR/DECR（跨库不事务，Redis 计数解耦 MySQL 与 PG）
     private long resolveCommentCount(Long articleId) {
         String key = COMMENT_COUNT_KEY_PREFIX + articleId;
         String cached = stringRedisTemplate.opsForValue().get(key);
@@ -270,10 +289,9 @@ public class ArticleServiceImpl implements ArticleService {
         article.setContentMd(dto.getContentMd());
         article.setSlug(dto.getSlug());
         article.setCoverImage(dto.getCoverImage());
-        article.setColumnId(dto.getColumnId());
         boolean published = dto.getStatus() == null || Objects.equals(STATUS_PUBLISHED, dto.getStatus());
         if (published && !Objects.equals(STATUS_PUBLISHED, article.getStatus())) {
-            // 草稿/待审核 → 发布：补发布时间
+            // 草稿 → 发布：补发布时间
             article.setStatus(STATUS_PUBLISHED);
             article.setPublishTime(LocalDateTime.now());
             articleMapper.updateById(article);
@@ -422,7 +440,7 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     /**
-     * 统计文章整体数据（总数/已发布/待审核/草稿/点赞/收藏）。
+     * 统计文章整体数据（总数/已发布/草稿/点赞/收藏，无审核环节）。
      *
      * @return 文章统计 VO
      */
@@ -432,8 +450,6 @@ public class ArticleServiceImpl implements ArticleService {
         vo.setTotalArticles(articleMapper.selectCount(new LambdaQueryWrapper<Article>()));
         vo.setPublishedArticles(articleMapper.selectCount(new LambdaQueryWrapper<Article>()
                 .eq(Article::getStatus, STATUS_PUBLISHED)));
-        vo.setPendingArticles(articleMapper.selectCount(new LambdaQueryWrapper<Article>()
-                .eq(Article::getStatus, 2)));
         vo.setDraftArticles(articleMapper.selectCount(new LambdaQueryWrapper<Article>()
                 .eq(Article::getStatus, STATUS_DRAFT)));
         vo.setTotalLikes(likeRecordMapper.selectCount(new LambdaQueryWrapper<LikeRecord>()));
@@ -442,49 +458,7 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     /**
-     * 审核文章（仅待审核状态可操作）：通过则补发布时间，驳回则保留原状态。
-     *
-     * @param articleId 文章 ID
-     * @param status    审核结果状态（3=通过发布 4=驳回）
-     * @throws BizException 文章不存在或非待审核状态时抛出
-     */
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void audit(Long articleId, Integer status) {
-        Article article = articleMapper.selectById(articleId);
-        if (article == null) {
-            throw new BizException(BizCode.CONTENT_NOT_FOUND);
-        }
-        if (!Objects.equals(2, article.getStatus())) {
-            throw new BizException(BizCode.CONTENT_STATUS_INVALID);
-        }
-        article.setStatus(status);
-        if (Objects.equals(STATUS_PUBLISHED, status)) {
-            article.setPublishTime(LocalDateTime.now());
-        }
-        articleMapper.updateById(article);
-        // 审核后同步：通过（→3）入索引，驳回（→4）syncArticle 自会从索引移除
-        syncAfterCommit(articleId);
-    }
-
-    /**
-     * 分页查询待审核文章（管理员审核队列，按创建时间升序先来先审）。
-     *
-     * @param page 页码，从 1 开始
-     * @param size 每页条数
-     * @return 待审核文章分页结果
-     */
-    @Override
-    public PageResult<ArticleVO> pagePending(int page, int size) {
-        Page<Article> articlePage = new Page<>(page, size);
-        IPage<Article> result = articleMapper.selectPage(articlePage, new LambdaQueryWrapper<Article>()
-                .eq(Article::getStatus, 2)
-                .orderByAsc(Article::getCreateTime));
-        return toPageResult(result);
-    }
-
-    /**
-     * 获取文章用于编辑（仅作者本人，含草稿/待审核态，非法作者拒绝）。
+     * 获取文章用于编辑（仅作者本人，含草稿态，非法作者拒绝）。
      *
      * @param articleId 文章 ID
      * @param userId    当前登录用户 ID
@@ -494,7 +468,7 @@ public class ArticleServiceImpl implements ArticleService {
      */
     @Override
     public ArticleDetailVO getForEdit(Long articleId, Long userId) {
-        // 草稿优先从 article_draft 读取；无则回退 t_article（正式文章/待审核）
+        // 草稿优先从 article_draft 读取；无则回退 t_article（正式文章）
         MongoLogWriter writer = mongoWriter();
         ArticleDraftDoc draft = writer == null ? null : writer.findArticleDraftById(String.valueOf(articleId));
         if (draft != null) {
@@ -516,7 +490,6 @@ public class ArticleServiceImpl implements ArticleService {
         vo.setSummary(article.getSummary());
         vo.setContentMd(article.getContentMd());
         vo.setCoverImage(article.getCoverImage());
-        vo.setColumnId(article.getColumnId() == null ? null : String.valueOf(article.getColumnId()));
         vo.setAuthorId(String.valueOf(article.getAuthorId()));
         vo.setViews(article.getViews());
         vo.setLikes(article.getLikes());
@@ -674,7 +647,6 @@ public class ArticleServiceImpl implements ArticleService {
         article.setContentMd(dto.getContentMd());
         article.setSlug(dto.getSlug());
         article.setCoverImage(dto.getCoverImage());
-        article.setColumnId(dto.getColumnId());
         article.setAuthorId(authorId);
         article.setStatus(status);
         article.setViews(0L);
@@ -693,7 +665,6 @@ public class ArticleServiceImpl implements ArticleService {
         doc.setAuthorId(authorId);
         doc.setTitle(dto.getTitle());
         doc.setContentMd(dto.getContentMd());
-        doc.setCategorySlug(dto.getColumnId() == null ? null : String.valueOf(dto.getColumnId()));
         doc.setAutoSaveTime(LocalDateTime.now());
         doc.setCreateTime(LocalDateTime.now());
         doc.setUpdateTime(LocalDateTime.now());
@@ -706,7 +677,6 @@ public class ArticleServiceImpl implements ArticleService {
         vo.setId(doc.getId());
         vo.setTitle(doc.getTitle());
         vo.setAuthorId(String.valueOf(doc.getAuthorId()));
-        vo.setColumnId(doc.getCategorySlug());
         vo.setStatus(STATUS_DRAFT);
         vo.setViews(0L);
         vo.setLikes(0L);
@@ -721,7 +691,6 @@ public class ArticleServiceImpl implements ArticleService {
         vo.setId(doc.getId());
         vo.setTitle(doc.getTitle());
         vo.setContentMd(doc.getContentMd());
-        vo.setColumnId(doc.getCategorySlug());
         vo.setAuthorId(String.valueOf(doc.getAuthorId()));
         vo.setViews(0L);
         vo.setLikes(0L);
@@ -744,7 +713,6 @@ public class ArticleServiceImpl implements ArticleService {
         vo.setSummary(article.getSummary());
         vo.setCoverImage(article.getCoverImage());
         vo.setAuthorId(String.valueOf(article.getAuthorId()));
-        vo.setColumnId(article.getColumnId() == null ? null : String.valueOf(article.getColumnId()));
         vo.setStatus(article.getStatus());
         vo.setViews(article.getViews());
         vo.setLikes(article.getLikes());

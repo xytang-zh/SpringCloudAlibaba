@@ -70,7 +70,7 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
         return resp.writeWith(Mono.just(buf));
     }
 
-    // 解析 traceId：优先 exchange attribute，其次请求头，最后生成新 UUID
+    // 解析 traceId：优先 exchange attribute（TraceIdGatewayFilterFactory 写入），其次请求头，最后生成新 UUID
     private String resolveTraceId(ServerWebExchange exchange) {
         Object attr = exchange.getAttribute(TraceIdGatewayFilterFactory.TRACE_ID_ATTR);
         if (attr instanceof String s && StringUtils.hasText(s)) {

@@ -46,25 +46,14 @@ public class MenuController {
     }
 
     /**
-     * 首页公开菜单树（menu_scope=1，游客无需登录即可获取）。
-     *
-     * @return 公开菜单树（首页/订阅/关注/收藏/历史）
-     */
-    @Operation(summary = "首页公开菜单树")
-    @GetMapping("/public")
-    public R<List<MenuVO>> publicMenus() {
-        return R.ok(menuService.listPublicMenus());
-    }
-
-    /**
-     * 当前登录用户个人主页菜单树（menu_scope=2，经角色过滤）。
+     * 当前登录用户菜单树（经角色过滤）。
      *
      * <p>从网关透传的 {@code X-Login-Id} 头识别当前用户；缺失时视为未登录。
      *
      * @param request HTTP 请求（读取 X-Login-Id）
-     * @return 该用户可见的个人主页菜单树（目录→菜单两级）
+     * @return 该用户可见的菜单树（DIRECTORY 目录→MENU 叶子两级）
      */
-    @Operation(summary = "我的个人主页菜单树")
+    @Operation(summary = "我的菜单树")
     @GetMapping("/my")
     public R<List<MenuVO>> myMenus(HttpServletRequest request) {
         String loginId = request.getHeader(HeaderConstants.X_LOGIN_ID);

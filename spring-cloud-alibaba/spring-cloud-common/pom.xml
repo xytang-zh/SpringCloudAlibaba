@@ -17,17 +17,19 @@
     <name>spring-cloud-common</name>
     <description>SCA 公共能力下沉层</description>
 
+    <!-- 8 个子模块：按「能力分层」组织，全部被业务服务依赖，见 spring-cloud-common/CLAUDE.md §2 -->
     <modules>
-        <module>spring-cloud-common-core</module>
-        <module>spring-cloud-common-web</module>
-        <module>spring-cloud-common-mybatis</module>
-        <module>spring-cloud-common-redis</module>
-        <module>spring-cloud-common-satoken</module>
-        <module>spring-cloud-common-dubbo</module>
-        <module>spring-cloud-common-mongo</module>
-        <module>spring-cloud-common-xxljob</module>
+        <module>spring-cloud-common-core</module>        <!-- 纯 POJO 核心：异常/响应/常量，无 Spring 依赖 -->
+        <module>spring-cloud-common-web</module>         <!-- Web 通用：全局异常/TraceId/密码编码器/操作日志/springdoc -->
+        <module>spring-cloud-common-mybatis</module>     <!-- MyBatis-Plus 增强：分页/数据权限/自动填充/多数据源 -->
+        <module>spring-cloud-common-redis</module>       <!-- Redis 客户端配置 + Redisson 分布式锁 + Caffeine 多级缓存 -->
+        <module>spring-cloud-common-satoken</module>     <!-- Sa-Token 配置 + StpInterface 权限适配 -->
+        <module>spring-cloud-common-dubbo</module>       <!-- 跨服务 Dubbo RPC 契约（纯接口 + 可序列化 DTO） -->
+        <module>spring-cloud-common-mongo</module>       <!-- MongoDB 自动装配 + 集合文档 + 日志写入器 -->
+        <module>spring-cloud-common-xxljob</module>      <!-- XXL-JOB 执行器自动装配 + Job 工具 -->
     </modules>
     <dependencies>
+        <!-- 聚合层统一声明 Lombok（provided，编译期生效）：8 个子模块均通过父 POM 继承，无需各自重复声明 -->
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>

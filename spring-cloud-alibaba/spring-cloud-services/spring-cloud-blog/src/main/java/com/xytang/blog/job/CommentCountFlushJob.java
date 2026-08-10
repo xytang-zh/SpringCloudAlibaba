@@ -20,7 +20,7 @@ import java.util.List;
  * 文章评论数回写任务（XXL-JOB Handler：commentCountFlushHandler）。
  *
  * <p>合并后评论在 PG 库、文章在 MySQL 库，跨库无法本地事务，评论数改为 Redis 计数：
- * 审核通过时 INCR（基数回填 MySQL 存量），文章详情读 Redis。本任务定时将 Redis 评论数
+ * 评论创建时 INCR、删除 DECR（基数回填 MySQL 存量），文章详情读 Redis。本任务定时将 Redis 评论数
  * 绝对值批量回写覆盖 MySQL {@code blog_article.comments}（列表页/热度排序依赖该字段）。
  * 用 {@code SCAN}（非 {@code KEYS}，大数据量安全）遍历 {@code spring-cloud:blog:comment:count:*} Key，
  * 对每个 Key 用 {@code getAndDelete} 原子取走绝对值后覆盖写库；单篇加分布式锁防多实例并发。
@@ -62,7 +62,7 @@ public class CommentCountFlushJob {
 
     /**
      * 单篇回写：getAndDelete 原子取走 Redis 绝对值 → 覆盖 UPDATE blog_article.comments。
-     * 分布式锁保证同一文章不并发重复回写（Redis 值被取走后重复回写无害，但避免与审核计数竞态）。
+     * 分布式锁保证同一文章不并发重复回写（Redis 值被取走后重复回写无害，但避免与计数竞态）。
      *
      * @param key 评论数计数 Key（spring-cloud:blog:comment:count:{id}）
      * @return 是否回写了计数

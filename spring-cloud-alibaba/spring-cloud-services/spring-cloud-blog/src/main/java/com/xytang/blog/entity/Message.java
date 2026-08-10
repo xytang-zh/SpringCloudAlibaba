@@ -31,16 +31,16 @@ public class Message implements Serializable {
     /** 触发方用户 ID（谁产生的行为） */
     private Long senderId;
 
-    /** 事件类型：COMMENT/REPLY/LIKE/FAVORITE/SUBSCRIBE_COLUMN/FOLLOW */
+    /** 事件类型：COMMENT/REPLY/LIKE/FAVORITE/FOLLOW */
     private String eventType;
 
-    /** 目标类型：ARTICLE/COLUMN/USER */
+    /** 目标类型：ARTICLE/USER */
     private String targetType;
 
-    /** 目标 ID（文章/专栏/用户 雪花 ID） */
+    /** 目标 ID（文章/用户 雪花 ID） */
     private Long targetId;
 
-    /** 目标摘要（文章标题/专栏名称），用于消息列表展示 */
+    /** 目标摘要（文章标题），用于消息列表展示 */
     private String targetTitle;
 
     /** 是否已读：false=未读 true=已读 */

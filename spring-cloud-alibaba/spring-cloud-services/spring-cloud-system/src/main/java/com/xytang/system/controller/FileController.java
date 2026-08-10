@@ -15,7 +15,7 @@ import org.springframework.web.multipart.MultipartFile;
 /**
  * 文件上传控制器（/api/system/files，需登录）。
  *
- * <p>当前提供图片上传（私信图片消息），返回 MinIO 可访问 URL 供前端发送图片消息时携带。</p>
+ * <p>提供通用图片上传，返回 MinIO 可访问 URL 供前端展示图片。</p>
  */
 @Tag(name = "文件上传")
 @RestController
@@ -31,7 +31,7 @@ public class FileController {
      * @param file 图片文件
      * @return 可访问图片 URL
      */
-    @Operation(summary = "上传图片（私信图片消息）")
+    @Operation(summary = "上传图片")
     @PostMapping("/upload")
     @SaCheckLogin
     public R<String> uploadImage(@RequestParam("file") MultipartFile file) {

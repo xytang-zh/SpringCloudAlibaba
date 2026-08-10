@@ -41,4 +41,7 @@ public class UserVO implements Serializable {
 
     @Schema(description = "粉丝数")
     private Long followerCount;
+
+    @Schema(description = "获赞数（该用户所有文章被点赞总数）")
+    private Long likeCount;
 }

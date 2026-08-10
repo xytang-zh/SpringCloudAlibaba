@@ -13,8 +13,8 @@ import java.time.LocalDateTime;
 /**
  * 博客文章实体。
  *
- * <p>状态流转：1=草稿（仅作者可见）→ 2=待审核（提交后进入审核队列）
- * → 3=已发布（游客可见，触发阅读量/互动计数）或 4=已驳回（作者可见驳回原因）。
+ * <p>状态流转：1=草稿（仅作者可见）→ 3=已发布（游客可见，触发阅读量/互动计数）。
+ * 无审核环节，发布即对外可见。
  * 互动计数（点赞/收藏/评论）为冗余字段，用于列表与热度排序，避免实时聚合。</p>
  */
 @Data
@@ -37,7 +37,7 @@ public class Article implements Serializable {
     /** Markdown 正文 */
     private String contentMd;
 
-    /** 状态：1=草稿 2=待审核 3=已发布 4=已驳回 */
+    /** 状态：1=草稿 3=已发布（无审核环节） */
     private Integer status;
 
     /** 作者 ID */
@@ -48,9 +48,6 @@ public class Article implements Serializable {
 
     /** 封面图 URL */
     private String coverImage;
-
-    /** 所属专栏 ID（可空） */
-    private Long columnId;
 
     /** 阅读量 */
     private Long views;

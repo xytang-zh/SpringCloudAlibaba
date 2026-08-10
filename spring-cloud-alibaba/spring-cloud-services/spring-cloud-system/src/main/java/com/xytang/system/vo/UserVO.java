@@ -65,6 +65,12 @@ public class UserVO implements Serializable {
     @Schema(description = "最后登录 IP")
     private String lastLoginIp;
 
+    @Schema(description = "登录失败计数（登录风控累计）")
+    private Integer failCount;
+
+    @Schema(description = "锁定截止时间（null 表示未锁定）")
+    private LocalDateTime lockUntil;
+
     @Schema(description = "创建时间")
     private LocalDateTime createTime;
 }

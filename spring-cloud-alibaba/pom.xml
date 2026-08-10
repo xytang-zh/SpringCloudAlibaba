@@ -54,7 +54,8 @@
 
         <!-- == 工具集：被 hutool-bom 与各工具依赖消费 == -->
         <hutool.version>5.8.27</hutool.version>                 <!-- Hutool → hutool-bom BOM import（通用工具） -->
-        <jsoup.version>1.17.2</jsoup.version>                   <!-- Jsoup → jsoup（HTML 解析 / XSS 过滤，common-web） -->
+        <jsoup.version>1.17.2</jsoup.version>                   <!-- Jsoup → jsoup（HTML 解析 / XSS 过滤，common-web / blog 评论内容清洗） -->
+        <sensitive-word.version>0.26.0</sensitive-word.version> <!-- 敏感词 → sensitive-word（DFA 敏感词脱敏，blog 评论内容过滤） -->
         <bouncycastle.version>1.78.1</bouncycastle.version>     <!-- Bouncy Castle → bcprov-jdk18on（Argon2id 密码哈希，common-web） -->
         <oshi-core.version>6.6.3</oshi-core.version>            <!-- OSHI → oshi-core（跨平台主机指标采集，服务器监控，system 服务） -->
 
@@ -62,7 +63,7 @@
         <springdoc.version>2.6.0</springdoc.version>   <!-- springdoc-openapi → springdoc-openapi-starter-webmvc-ui（OpenAPI 3） -->
         <knife4j.version>4.5.0</knife4j.version>       <!-- Knife4j → knife4j-openapi3-jakarta-spring-boot-starter（增强文档 UI） -->
 
-        <!-- == 对象存储：被 minio 客户端依赖消费（私信图片/文件上传） == -->
+        <!-- == 对象存储：被 minio 客户端依赖消费（通用图片/文件上传） == -->
         <minio.version>8.5.7</minio.version>   <!-- MinIO → io.minio:minio（对象存储 SDK，system 文件上传） -->
 
         <!-- == 测试：被 testcontainers-bom 与各测试依赖消费 == -->
@@ -184,6 +185,13 @@
                 <groupId>org.jsoup</groupId>
                 <artifactId>jsoup</artifactId>
                 <version>${jsoup.version}</version>
+            </dependency>
+
+            <!-- sensitive-word（DFA 敏感词过滤，不在任何 BOM 中） -->
+            <dependency>
+                <groupId>com.github.houbb</groupId>
+                <artifactId>sensitive-word</artifactId>
+                <version>${sensitive-word.version}</version>
             </dependency>
 
             <!-- Bouncy Castle（Argon2id 密码哈希依赖） -->

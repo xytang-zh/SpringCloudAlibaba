@@ -19,6 +19,7 @@ import com.xytang.system.service.UserService;
 import com.xytang.system.vo.UserVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,9 +44,16 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     private static final int PHONE_HEAD_LEN = 3;
     private static final int PHONE_TAIL_LEN = 4;
 
+    /** auth 登录失败计数 Redis Key 前缀（对齐 spring-cloud-auth AuthConstants.LOGIN_FAIL_PREFIX） */
+    private static final String LOGIN_FAIL_PREFIX = "auth:login:fail:";
+    /** auth 登录锁定标记 Redis Key 前缀（对齐 spring-cloud-auth AuthConstants.LOGIN_LOCK_PREFIX） */
+    private static final String LOGIN_LOCK_PREFIX = "auth:login:lock:";
+
     private final PasswordEncoder passwordEncoder;
 
     private final RoleMapper roleMapper;
+
+    private final StringRedisTemplate stringRedisTemplate;
 
     /**
      * 分页查询用户，支持关键字（用户名/昵称模糊）、状态、角色过滤，按创建时间倒序。
@@ -57,9 +65,16 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     public PageResult<UserVO> page(UserPageQuery query) {
         Page<User> page = new Page<>(query.getPage(), query.getSize());
         LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
+        if (StringUtils.hasText(query.getUsername())) {
+            wrapper.like(User::getUsername, query.getUsername());
+        }
+        if (StringUtils.hasText(query.getNickname())) {
+            wrapper.like(User::getNickname, query.getNickname());
+        }
         if (StringUtils.hasText(query.getKeyword())) {
-            wrapper.like(User::getUsername, query.getKeyword())
-                .or().like(User::getNickname, query.getKeyword());
+            // keyword 兼容旧调用：匹配账号或昵称，用嵌套分组保证与 username/nickname/status 保持 AND
+            wrapper.and(w -> w.like(User::getUsername, query.getKeyword())
+                    .or().like(User::getNickname, query.getKeyword()));
         }
         if (query.getStatus() != null) {
             wrapper.eq(User::getStatus, query.getStatus());
@@ -221,6 +236,27 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     }
 
     /**
+     * 解锁用户：清零失败计数与锁定截止时间，并清除 auth 登录风控的 Redis 锁定标记。
+     *
+     * @param id 用户 ID
+     * @throws UserNotFoundException 用户不存在时抛出
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void unlock(Long id) {
+        User user = baseMapper.selectById(id);
+        if (user == null) {
+            throw new UserNotFoundException();
+        }
+        user.setFailCount(0);
+        user.setLockUntil(null);
+        baseMapper.updateById(user);
+        // 同步清除 auth 登录风控的 Redis 锁定标记与失败计数（key 与 spring-cloud-auth 对齐）
+        stringRedisTemplate.delete(LOGIN_LOCK_PREFIX + user.getUsername());
+        stringRedisTemplate.delete(LOGIN_FAIL_PREFIX + user.getUsername());
+    }
+
+    /**
      * 按用户名精确查询用户（登录/认证场景复用，LIMIT 1 兜底同名异常数据）。
      *
      * @param username 登录账号
@@ -264,6 +300,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             .status(user.getStatus())
             .lastLoginTime(user.getLastLoginTime())
             .lastLoginIp(user.getLastLoginIp())
+            .failCount(user.getFailCount())
+            .lockUntil(user.getLockUntil())
             .createTime(user.getCreateTime())
             .roles(roleCode == null ? Collections.emptyList() : List.of(roleCode))
             .build();

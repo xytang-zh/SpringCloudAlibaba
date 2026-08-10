@@ -16,9 +16,10 @@
     <name>spring-cloud-services</name>
     <description>业务服务聚合（2 个微服务）</description>
 
+    <!-- 2 个业务微服务：system（RBAC 平台能力）+ blog（文章/评论，后续按需增加业务域） -->
     <modules>
-        <module>spring-cloud-system</module>
-        <module>spring-cloud-blog</module>
+        <module>spring-cloud-system</module>   <!-- 系统管理/RBAC 核心（用户/角色/菜单），端口 8082，见 spring-cloud-system/CLAUDE.md -->
+        <module>spring-cloud-blog</module>     <!-- 博客业务域（文章/分类/评论/互动/ES 检索），端口 8093，见 spring-cloud-blog/CLAUDE.md -->
     </modules>
 
 </project>

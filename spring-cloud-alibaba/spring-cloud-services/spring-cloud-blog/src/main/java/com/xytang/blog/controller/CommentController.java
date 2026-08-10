@@ -4,7 +4,6 @@ import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckRole;
 import cn.dev33.satoken.annotation.SaMode;
 import cn.dev33.satoken.stp.StpUtil;
-import com.xytang.blog.dto.CommentAuditDTO;
 import com.xytang.blog.dto.CommentCreateDTO;
 import com.xytang.blog.dto.CommentReplyDTO;
 import com.xytang.blog.es.CommentEsSyncService;
@@ -22,6 +21,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,7 +30,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 博客评论控制器：列表游客可读，发表/回复/点赞需登录，审核需管理员。
+ * 博客评论控制器：列表游客可读，发表/回复/点赞/删除需登录，管理列表需管理员。
  */
 @Tag(name = "博客评论")
 @RestController
@@ -43,7 +43,7 @@ public class CommentController {
     private final CommentSearchService commentSearchService;
 
     /**
-     * 分页查询文章已审核评论（游客可访问；登录则额外标注当前用户点赞态）。
+     * 分页查询文章对外评论（游客可访问；登录则额外标注当前用户点赞态与本人标记）。
      *
      * <p>路径采用 RESTful 子资源风格 {@code /articles/{articleId}/comments}，
      * 避免与文章详情 {@code GET /articles/{id}}（ArticleController）在合并后映射冲突；
@@ -54,24 +54,24 @@ public class CommentController {
      * @param size      每页条数
      * @return 评论分页结果
      */
-    @Operation(summary = "文章评论分页（游客可访问，仅已审核）")
+    @Operation(summary = "文章评论分页（游客可访问，仅对外可见）")
     @GetMapping("/articles/{articleId}/comments")
     public R<PageResult<CommentVO>> page(@PathVariable Long articleId,
                                      @RequestParam(defaultValue = "1") @Min(1) Integer page,
                                      @RequestParam(defaultValue = "10") @Min(1) Integer size) {
-        // 游客可访问，未登录时 currentUserId 传 null，服务层据此跳过点赞态标注
+        // 游客可访问，未登录时 currentUserId 传 null，服务层据此跳过点赞态/本人标注
         Long currentUserId = StpUtil.isLogin() ? StpUtil.getLoginIdAsLong() : null;
         return R.ok(commentService.pageByArticle(articleId, page, size, currentUserId));
     }
 
     /**
-     * 发表一级评论（需登录，默认进待审核；记录 IP/UA 用于反垃圾溯源）。
+     * 发表一级评论（需登录，创建即对外可见；记录 IP/UA 用于反垃圾溯源）。
      *
      * @param dto     评论入参（文章 ID/内容/昵称/头像）
      * @param request 请求对象（解析客户端真实 IP 与 UA）
      * @return 评论 VO
      */
-    @Operation(summary = "发表评论（需登录）")
+    @Operation(summary = "发表评论（需登录，创建即生效）")
     @PostMapping
     @SaCheckLogin
     public R<CommentVO> create(@RequestBody @Valid CommentCreateDTO dto, HttpServletRequest request) {
@@ -80,7 +80,7 @@ public class CommentController {
     }
 
     /**
-     * 回复评论（需登录，二级嵌套，默认进待审核）。
+     * 回复评论（需登录，二级嵌套，创建即对外可见）。
      *
      * @param id      被回复的评论 ID（指向一级评论）
      * @param dto     回复入参（文章 ID/父评论/被回复者昵称/内容）
@@ -110,6 +110,20 @@ public class CommentController {
     }
 
     /**
+     * 删除评论（本人或管理员，软删并级联子回复）。
+     *
+     * @param id 评论 ID
+     * @return 统一成功响应（无数据）
+     */
+    @Operation(summary = "删除评论（本人或管理员，软删并级联子回复）")
+    @DeleteMapping("/{id}")
+    @SaCheckLogin
+    public R<Void> delete(@PathVariable Long id) {
+        commentService.deleteComment(id, StpUtil.getLoginIdAsLong());
+        return R.ok();
+    }
+
+    /**
      * 分页查询当前用户的评论（按用户隔离，含所属文章标题）。
      *
      * @param page 页码，从 1 开始
@@ -125,40 +139,24 @@ public class CommentController {
     }
 
     /**
-     * 分页查询待审核评论（管理员审核队列）。
+     * 全量评论分页（管理员运营处置，含一级/二级，按时间倒序）。
      *
      * @param page 页码，从 1 开始
      * @param size 每页条数
-     * @return 待审核评论分页结果
+     * @return 评论分页结果
      */
-    @Operation(summary = "待审核评论列表（管理员）")
-    @GetMapping("/pending")
-    @SaCheckLogin
-    public R<PageResult<CommentVO>> pending(@RequestParam(defaultValue = "1") @Min(1) Integer page,
-                                        @RequestParam(defaultValue = "10") @Min(1) Integer size) {
-        return R.ok(commentService.pagePending(page, size));
-    }
-
-    /**
-     * 审核评论（管理员操作，2=通过 3=驳回）。
-     *
-     * @param id  评论 ID
-     * @param dto 审核入参（目标状态）
-     * @return 统一成功响应（无数据）
-     */
-    @Operation(summary = "审核评论（管理员，2=通过 3=驳回）")
-    @PostMapping("/{id}/audit")
+    @Operation(summary = "全量评论列表（管理员）")
+    @GetMapping("/manage")
     @SaCheckRole(value = {"ADMIN", "super_admin"}, mode = SaMode.OR)
-    public R<Void> audit(@PathVariable Long id, @RequestBody @Valid CommentAuditDTO dto) {
-        // 安全约束：审核决定评论是否对外可见，属敏感操作；骨架阶段仅校验登录态，ADMIN 角色校验待接入
-        commentService.audit(id, dto);
-        return R.ok();
+    public R<PageResult<CommentVO>> manage(@RequestParam(defaultValue = "1") @Min(1) Integer page,
+                                        @RequestParam(defaultValue = "10") @Min(1) Integer size) {
+        return R.ok(commentService.pageAll(page, size));
     }
 
     /**
      * 全文搜索评论（游客可访问，基于 ES ik 分词，返回高亮片段）。
      *
-     * <p>仅检索已入索引的已审核评论；keyword 为空返回空结果。
+     * <p>仅检索已入索引的对外评论；keyword 为空返回空结果。
      * 前端调用路径：{@code GET /api/comments/search}。</p>
      *
      * @param keyword 搜索关键字

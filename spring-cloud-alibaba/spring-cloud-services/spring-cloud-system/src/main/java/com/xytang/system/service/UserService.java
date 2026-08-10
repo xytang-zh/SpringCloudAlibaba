@@ -78,4 +78,12 @@ public interface UserService extends IService<User> {
      * @return 用户实体；不存在返回 null
      */
     User loadUserByUsername(String username);
+
+    /**
+     * 解锁用户（清除登录风控锁定标记与锁定截止时间）。
+     *
+     * @param id 用户 ID
+     * @throws com.xytang.common.core.exception.UserNotFoundException 用户不存在
+     */
+    void unlock(Long id);
 }

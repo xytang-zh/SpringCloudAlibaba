@@ -35,9 +35,6 @@ public class ArticleDetailVO implements Serializable {
     @Schema(description = "作者 ID")
     private String authorId;
 
-    @Schema(description = "所属专栏 ID")
-    private String columnId;
-
     @Schema(description = "阅读量")
     private Long views;
 
@@ -49,6 +46,12 @@ public class ArticleDetailVO implements Serializable {
 
     @Schema(description = "评论数")
     private Long comments;
+
+    @Schema(description = "当前用户是否已点赞（登录时标注）")
+    private Boolean liked;
+
+    @Schema(description = "当前用户是否已收藏（登录时标注）")
+    private Boolean favorited;
 
     @Schema(description = "发布时间")
     private LocalDateTime publishTime;

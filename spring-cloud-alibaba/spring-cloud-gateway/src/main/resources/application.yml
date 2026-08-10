@@ -100,7 +100,7 @@ spring:
                 - name: Path
                 - StripPrefix=2
                 - name: Log
-            # 博客服务路由：/api/blog/** → spring-cloud-blog（私信 /chats 等迁移后的接口走此前缀）
+            # 博客服务路由：/api/blog/** → spring-cloud-blog
             - id: blog-service
               uri: lb://spring-cloud-blog
               predicates:
@@ -116,15 +116,6 @@ spring:
               uri: lb:ws://spring-cloud-system
               predicates:
                 - Path=/ws/monitor/**
-              filters:
-                - name: TraceId
-            # 私信 WebSocket 路由：/ws/chat/** → spring-cloud-blog（私信实时推送，握手时用 loginId 鉴权；
-            # 私信模块迁入 blog，转发目标由 system 改为 blog）
-            # 与 monitor-ws 同模式：Path 前缀与下游端点 /ws/chat 完全一致，不配 StripPrefix
-            - id: chat-ws
-              uri: lb:ws://spring-cloud-blog
-              predicates:
-                - Path=/ws/chat/**
               filters:
                 - name: TraceId
 

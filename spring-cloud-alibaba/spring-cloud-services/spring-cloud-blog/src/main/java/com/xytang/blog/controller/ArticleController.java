@@ -1,8 +1,6 @@
 package com.xytang.blog.controller;
 
 import cn.dev33.satoken.annotation.SaCheckLogin;
-import cn.dev33.satoken.annotation.SaCheckRole;
-import cn.dev33.satoken.annotation.SaMode;
 import cn.dev33.satoken.stp.StpUtil;
 import com.xytang.blog.dto.ArticleCreateDTO;
 import com.xytang.blog.dto.ArticlePageQuery;
@@ -137,12 +135,12 @@ public class ArticleController {
     }
 
     /**
-     * 获取文章数据用于编辑（仅作者本人，含草稿/待审核态）。
+     * 获取文章数据用于编辑（仅作者本人，含草稿态）。
      *
      * @param id 文章 ID
      * @return 文章详情 VO（含 Markdown 原文）
      */
-    @Operation(summary = "获取文章用于编辑（仅作者，含草稿/待审核）")
+    @Operation(summary = "获取文章用于编辑（仅作者，含草稿）")
     @GetMapping("/my/{id}")
     @SaCheckLogin
     public R<ArticleDetailVO> getForEdit(@PathVariable Long id) {
@@ -150,7 +148,7 @@ public class ArticleController {
     }
 
     /**
-     * 查询文章整体统计（管理员：总数/发布数/待审核数等）。
+     * 查询文章整体统计（管理员：总数/发布数/草稿数等）。
      *
      * @return 文章统计 VO
      */
@@ -162,37 +160,8 @@ public class ArticleController {
     }
 
     /**
-     * 分页查询待审核文章（管理员）。
-     *
-     * @param page 页码，从 1 开始
-     * @param size 每页条数
-     * @return 待审核文章分页结果
-     */
-    @Operation(summary = "待审核文章列表（管理员）")
-    @GetMapping("/pending")
-    @SaCheckRole(value = {"ADMIN", "super_admin"}, mode = SaMode.OR)
-    public R<PageResult<ArticleVO>> pending(@RequestParam(defaultValue = "1") @Min(1) Integer page,
-                                        @RequestParam(defaultValue = "10") @Min(1) Integer size) {
-        return R.ok(articleService.pagePending(page, size));
-    }
-
-    /**
-     * 审核文章（管理员操作，3=通过发布 4=驳回）。
-     *
-     * @param id     文章 ID
-     * @param status 审核结果状态
-     * @return 统一成功响应（无数据）
-     */
-    @Operation(summary = "审核文章（管理员，3=通过 4=驳回）")
-    @PostMapping("/{id}/audit")
-    @SaCheckRole(value = {"ADMIN", "super_admin"}, mode = SaMode.OR)
-    public R<Void> audit(@PathVariable Long id, @RequestParam Integer status) {
-        articleService.audit(id, status);
-        return R.ok();
-    }
-
-    /**
-     * 查询文章详情（游客可访问，阅读量 +1，Markdown 原文 + 渲染 HTML）。
+     * 查询文章详情（游客可访问，阅读量 +1，Markdown 原文 + 渲染 HTML，
+     * 登录时标注当前用户点赞/收藏态）。
      *
      * @param id 文章 ID
      * @return 文章详情 VO
@@ -200,11 +169,13 @@ public class ArticleController {
     @Operation(summary = "文章详情（游客可访问，阅读量 +1）")
     @GetMapping("/{id}")
     public R<ArticleDetailVO> detail(@PathVariable Long id) {
-        return R.ok(articleService.detail(id));
+        // 游客可访问，未登录时 currentUserId 传 null，服务层跳过点赞/收藏态标注
+        Long currentUserId = StpUtil.isLogin() ? StpUtil.getLoginIdAsLong() : null;
+        return R.ok(articleService.detail(id, currentUserId));
     }
 
     /**
-     * 发布文章（需登录，status=1 草稿或 3 直接发布，按用户角色决定是否进审核）。
+     * 发布文章（需登录，status=1 草稿或 3 直接发布，无审核环节）。
      *
      * @param dto 文章创建入参
      * @return 创建后的文章 VO

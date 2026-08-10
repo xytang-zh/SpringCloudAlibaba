@@ -5,7 +5,7 @@ import com.xytang.common.dubbo.NotificationRpcDTO;
 import com.xytang.blog.vo.MessageVO;
 
 /**
- * 站内消息通知服务：六类社交事件落库 + 未读计数（Redis）+ 消息列表/已读操作。
+ * 站内消息通知服务：五类社交事件落库 + 未读计数（Redis）+ 消息列表/已读操作。
  *
  * <p>事件类型与目标类型常量统一引用 {@link NotificationRpcDTO}（跨服务单一来源），
  * 评论/点赞等事件产生方用 DTO 传入，本服务不感知事件来源，统一按 DTO 落库；
@@ -21,15 +21,11 @@ public interface NotificationService {
     String EVENT_LIKE = NotificationRpcDTO.EVENT_LIKE;
     /** 事件类型：收藏我的文章 */
     String EVENT_FAVORITE = NotificationRpcDTO.EVENT_FAVORITE;
-    /** 事件类型：订阅我的专栏 */
-    String EVENT_SUBSCRIBE_COLUMN = NotificationRpcDTO.EVENT_SUBSCRIBE_COLUMN;
     /** 事件类型：有人关注我 */
     String EVENT_FOLLOW = NotificationRpcDTO.EVENT_FOLLOW;
 
     /** 目标类型：文章 */
     String TARGET_ARTICLE = NotificationRpcDTO.TARGET_ARTICLE;
-    /** 目标类型：专栏 */
-    String TARGET_COLUMN = NotificationRpcDTO.TARGET_COLUMN;
     /** 目标类型：用户 */
     String TARGET_USER = NotificationRpcDTO.TARGET_USER;
 

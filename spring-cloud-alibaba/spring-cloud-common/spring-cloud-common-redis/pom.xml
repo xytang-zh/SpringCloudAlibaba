@@ -12,17 +12,18 @@
     <artifactId>spring-cloud-common-redis</artifactId>
 
     <dependencies>
+        <!-- ===== 内部与客户端 ===== -->
         <dependency>
             <groupId>com.xytang</groupId>
-            <artifactId>spring-cloud-common-core</artifactId>
+            <artifactId>spring-cloud-common-core</artifactId>   <!-- 常量（CacheKey 前缀）/异常 -->
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-redis</artifactId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>   <!-- RedisTemplate/StringRedisTemplate Bean 来源 -->
         </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>
-            <artifactId>commons-pool2</artifactId>
+            <artifactId>commons-pool2</artifactId>   <!-- Lettuce 连接池（需显式引入才启用 max-active 配置） -->
         </dependency>
         <!-- Redisson 分布式锁（自 spring-cloud-common-redisson 并入） -->
         <dependency>

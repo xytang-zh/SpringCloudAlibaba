@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
  * ES 索引初始化与启动全量同步（comment 服务侧）。
  *
  * <p>启动时幂等创建 {@code blog_comment} 索引（已存在则跳过，不丢已有文档），
- * 随后按配置开关 {@code app.es.full-sync-on-start}（默认 true）决定是否全量灌入存量已审核评论。
+ * 随后按配置开关 {@code app.es.full-sync-on-start}（默认 true）决定是否全量灌入存量对外可见评论。
  * 全量同步放在索引创建之后，保证写入前索引与 ik 映射就绪。</p>
  */
 @Slf4j

@@ -254,5 +254,5 @@ com.xytang.common.redis.config.RedissonAutoConfiguration
 | Spring Cloud Gateway / 路由 / CORS / Sentinel 限流 | spring-cloud-gateway |
 | Sa-Token 登录 / 注册 / 验证码 | spring-cloud-auth |
 | MyBatis-Plus / RBAC 用户角色菜单 / 文件 / 监控 | spring-cloud-system |
-| 文章 / 分类 / 标签 / Markdown / 点赞收藏 / 私信（MySQL） | spring-cloud-blog |
+| 文章 / 分类 / 标签 / Markdown / 点赞收藏（MySQL） | spring-cloud-blog |
 | 评论 / 审核 / 敏感词（PostgreSQL） | spring-cloud-blog |

@@ -35,11 +35,11 @@ public class MessageVO implements Serializable {
     @Schema(description = "触发方头像")
     private String senderAvatar;
 
-    /** 事件类型：COMMENT/REPLY/LIKE/FAVORITE/SUBSCRIBE_COLUMN/FOLLOW */
+    /** 事件类型：COMMENT/REPLY/LIKE/FAVORITE/FOLLOW */
     @Schema(description = "事件类型")
     private String eventType;
 
-    /** 目标类型：ARTICLE/COLUMN/USER */
+    /** 目标类型：ARTICLE/USER */
     @Schema(description = "目标类型")
     private String targetType;
 
