@@ -9,6 +9,7 @@ import com.xytang.blog.entity.Article;
 import com.xytang.blog.entity.ArticleEsSyncTask;
 import com.xytang.blog.mapper.ArticleMapper;
 import com.xytang.blog.mapper.ArticleEsSyncTaskMapper;
+import com.xytang.blog.util.MarkdownTextUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.elasticsearch.UncategorizedElasticsearchException;
@@ -142,13 +143,12 @@ public class ArticleEsSyncService {
                 .build();
     }
 
-    // Article 实体 → 索引文档（字段对齐 blog_article，正文取 Markdown 原文本分词）
+    // Article 实体 → 索引文档（字段对齐 blog_article，正文取 Markdown 纯文本分词）
     private ArticleIndex toArticleIndex(Article article) {
         ArticleIndex index = new ArticleIndex();
         index.setId(article.getId());
         index.setTitle(article.getTitle());
-        index.setSummary(article.getSummary());
-        index.setContent(article.getContentMd());
+        index.setContent(MarkdownTextUtil.plainText(article.getContentMd()));
         index.setAuthorId(article.getAuthorId());
         index.setStatus(article.getStatus());
         index.setViews(article.getViews());

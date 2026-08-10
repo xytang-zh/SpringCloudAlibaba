@@ -26,10 +26,11 @@
     "echarts": "^5.5.0",
     "highlight.js": "^11.11.1",
     "markdown-it": "^15.0.0",
+    "md-editor-v3": "^6.5.6",
     "naive-ui": "^2.39.0",
-    "vue-echarts": "^7.0.0",
     "pinia": "^2.2.0",
     "vue": "^3.5.0",
+    "vue-echarts": "^7.0.0",
     "vue-router": "^4.4.0"
   },
   "//devDependencies": "开发/构建期依赖：TS 类型、ESLint、UnoCSS、Vite 生态与测试（vitest）",

@@ -23,8 +23,8 @@ public class ArticleVO implements Serializable {
     @Schema(description = "标题")
     private String title;
 
-    @Schema(description = "摘要")
-    private String summary;
+    @Schema(description = "内容预览（由正文自动生成，不入库）")
+    private String excerpt;
 
     @Schema(description = "封面图 URL")
     private String coverImage;

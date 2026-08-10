@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 /**
  * 浏览历史记录（ID 为 String，避免 JS 精度丢失）。
  *
- * <p>在 Mongo 浏览历史文档字段基础上，补充文章摘要/发布时间/互动计数，
+ * <p>在 Mongo 浏览历史文档字段基础上，补充文章内容预览/发布时间/互动计数，
  * 供前端以与首页文章卡片一致的样式渲染；文章已删除时互动字段按 0 兜底。</p>
  */
 @Data
@@ -36,9 +36,9 @@ public class BrowseHistoryVO implements Serializable {
     @Schema(description = "最近浏览时间")
     private LocalDateTime browseTime;
 
-    /** 文章摘要 */
-    @Schema(description = "文章摘要")
-    private String summary;
+    /** 文章内容预览（由正文自动生成，不入库） */
+    @Schema(description = "文章内容预览")
+    private String excerpt;
 
     /** 文章发布时间 */
     @Schema(description = "发布时间")

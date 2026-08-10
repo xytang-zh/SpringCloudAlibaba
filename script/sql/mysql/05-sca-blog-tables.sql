@@ -29,7 +29,6 @@ USE `spring-cloud-blog`;
 CREATE TABLE IF NOT EXISTS blog_article (
     id           BIGINT          NOT NULL                          COMMENT '主键 ID（雪花 ID）',
     title        VARCHAR(128)    NOT NULL                          COMMENT '标题',
-    summary      VARCHAR(512)    NULL                              COMMENT '摘要',
     content_md   MEDIUMTEXT      NOT NULL                          COMMENT 'Markdown 正文',
     status       SMALLINT        NOT NULL DEFAULT 1                COMMENT '状态：1=草稿 2=待审核 3=已发布 4=已驳回',
     author_id    BIGINT          NOT NULL                          COMMENT '作者 ID（system_user.id，逻辑引用）',

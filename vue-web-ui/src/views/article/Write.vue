@@ -1,12 +1,15 @@
 <script setup lang="ts">
 /**
- * 撰写/编辑文章页（用户中心）：Markdown 编辑器，支持保存草稿或直接发布。
- * - 通过 ?id= 参数进入编辑态，加载已有文章内容
+ * 撰写/编辑文章页（用户中心）：基于 md-editor-v3 的 Markdown 编辑器。
+ * - 分屏预览（preview 工具栏切换）、内置目录/大纲（catalog 按钮）、图片上传（复用 /api/system/files/upload）
+ * - 通过 ?id= 参数进入编辑态，加载已有文章内容；meta.noCard 宽幅布局
  */
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createDiscreteApi } from 'naive-ui'
-import { articleApi } from '@sca/api'
+import { MdEditor, type UploadImgEvent } from 'md-editor-v3'
+import 'md-editor-v3/lib/style.css'
+import { articleApi, fileApi } from '@sca/api'
 
 const { message } = createDiscreteApi(['message'])
 const route = useRoute()
@@ -16,10 +19,9 @@ const router = useRouter()
 const editId = route.query.id as string | undefined
 /** 提交中标识（防重复提交） */
 const submitting = ref(false)
-/** 文章表单 */
+/** 文章表单（摘要字段已移除，内容预览由正文自动生成） */
 const form = reactive({
   title: '',
-  summary: '',
   contentMd: ''
 })
 
@@ -28,10 +30,28 @@ onMounted(async () => {
   if (editId) {
     const article = await articleApi.getArticleForEdit(editId)
     form.title = article.title
-    form.summary = article.summary ?? ''
     form.contentMd = article.contentMd
   }
 })
+
+/**
+ * 编辑器图片上传回调：逐个上传到 /api/system/files/upload，成功后以 Markdown 图片语法回填。
+ * 单个失败仅提示，不中断其余图片与正文编辑。
+ */
+const handleUploadImg: UploadImgEvent = async (files, callback) => {
+  const uploaded: { url: string; alt: string; title: string }[] = []
+  for (const file of files) {
+    try {
+      const url = await fileApi.uploadImage(file)
+      uploaded.push({ url, alt: file.name, title: file.name })
+    } catch {
+      message.error(`图片「${file.name}」上传失败`)
+    }
+  }
+  if (uploaded.length) {
+    callback(uploaded)
+  }
+}
 
 /** 保存（1=草稿 3=发布）：校验标题/正文非空后提交，成功后跳转对应列表页 */
 async function save(status: 1 | 3) {
@@ -47,7 +67,6 @@ async function save(status: 1 | 3) {
   try {
     const dto = {
       title: form.title.trim(),
-      summary: form.summary.trim(),
       contentMd: form.contentMd,
       status
     }
@@ -65,22 +84,19 @@ async function save(status: 1 | 3) {
 </script>
 
 <template>
-  <div class="max-w-3xl mx-auto space-y-4">
-    <n-card class="rounded-lg">
-      <div class="space-y-4">
-        <n-input v-model:value="form.title" size="large" placeholder="请输入标题" maxlength="128" />
-        <n-input v-model:value="form.summary" placeholder="请输入摘要（可选）" maxlength="512" />
-        <n-input
-          v-model:value="form.contentMd"
-          type="textarea"
-          :autosize="{ minRows: 12, maxRows: 30 }"
-          placeholder="支持 Markdown 语法，开始写作…"
-        />
-        <div class="flex justify-end gap-3">
-          <n-button :loading="submitting" @click="save(1)">保存草稿</n-button>
-          <n-button type="primary" :loading="submitting" @click="save(3)">发布</n-button>
-        </div>
-      </div>
-    </n-card>
+  <div class="w-full flex flex-col gap-3">
+    <n-input v-model:value="form.title" size="large" placeholder="请输入标题" maxlength="128" />
+    <!-- md-editor-v3：分屏预览 + 内置目录大纲 + 图片上传；高度填满剩余可视区 -->
+    <MdEditor
+      v-model="form.contentMd"
+      :style="{ height: 'calc(100vh - 260px)' }"
+      preview-theme="github"
+      placeholder="支持 Markdown 语法，开始写作…"
+      :on-upload-img="handleUploadImg"
+    />
+    <div class="flex justify-end gap-3">
+      <n-button :loading="submitting" @click="save(1)">保存草稿</n-button>
+      <n-button type="primary" :loading="submitting" @click="save(3)">发布</n-button>
+    </div>
   </div>
 </template>

@@ -23,10 +23,6 @@ public class ArticleCreateDTO implements Serializable {
     @Size(max = 128, message = "标题最长 128 字符")
     private String title;
 
-    @Schema(description = "摘要")
-    @Size(max = 512, message = "摘要最长 512 字符")
-    private String summary;
-
     @Schema(description = "Markdown 正文", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "正文不能为空")
     private String contentMd;

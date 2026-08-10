@@ -16,6 +16,7 @@ import com.xytang.blog.mapper.ArticleMapper;
 import com.xytang.blog.mapper.FavoriteMapper;
 import com.xytang.blog.mapper.LikeRecordMapper;
 import com.xytang.blog.service.ArticleService;
+import com.xytang.blog.util.MarkdownTextUtil;
 import com.xytang.blog.vo.ArticleDetailVO;
 import com.xytang.blog.vo.ArticleStatsVO;
 import com.xytang.blog.vo.ArticleVO;
@@ -140,7 +141,6 @@ public class ArticleServiceImpl implements ArticleService {
         // 雪花 ID 转 String 返回，避免前端 JS Number 精度丢失
         vo.setId(String.valueOf(article.getId()));
         vo.setTitle(article.getTitle());
-        vo.setSummary(article.getSummary());
         vo.setContentMd(article.getContentMd());
         vo.setCoverImage(article.getCoverImage());
         vo.setAuthorId(String.valueOf(article.getAuthorId()));
@@ -285,7 +285,6 @@ public class ArticleServiceImpl implements ArticleService {
      */
     private ArticleVO updateArticle(ArticleCreateDTO dto, Article article) {
         article.setTitle(dto.getTitle());
-        article.setSummary(dto.getSummary());
         article.setContentMd(dto.getContentMd());
         article.setSlug(dto.getSlug());
         article.setCoverImage(dto.getCoverImage());
@@ -487,7 +486,6 @@ public class ArticleServiceImpl implements ArticleService {
         ArticleDetailVO vo = new ArticleDetailVO();
         vo.setId(String.valueOf(article.getId()));
         vo.setTitle(article.getTitle());
-        vo.setSummary(article.getSummary());
         vo.setContentMd(article.getContentMd());
         vo.setCoverImage(article.getCoverImage());
         vo.setAuthorId(String.valueOf(article.getAuthorId()));
@@ -643,7 +641,6 @@ public class ArticleServiceImpl implements ArticleService {
     private Article buildArticle(ArticleCreateDTO dto, Long authorId, int status) {
         Article article = new Article();
         article.setTitle(dto.getTitle());
-        article.setSummary(dto.getSummary());
         article.setContentMd(dto.getContentMd());
         article.setSlug(dto.getSlug());
         article.setCoverImage(dto.getCoverImage());
@@ -710,7 +707,7 @@ public class ArticleServiceImpl implements ArticleService {
         ArticleVO vo = new ArticleVO();
         vo.setId(String.valueOf(article.getId()));
         vo.setTitle(article.getTitle());
-        vo.setSummary(article.getSummary());
+        vo.setExcerpt(MarkdownTextUtil.excerpt(article.getContentMd()));
         vo.setCoverImage(article.getCoverImage());
         vo.setAuthorId(String.valueOf(article.getAuthorId()));
         vo.setStatus(article.getStatus());

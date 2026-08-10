@@ -31,9 +31,6 @@ public class Article implements Serializable {
     /** 标题 */
     private String title;
 
-    /** 摘要（列表页展示，最长 512 字） */
-    private String summary;
-
     /** Markdown 正文 */
     private String contentMd;
 

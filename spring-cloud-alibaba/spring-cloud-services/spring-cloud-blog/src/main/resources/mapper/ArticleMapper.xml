@@ -8,7 +8,7 @@
         SELECT
             CAST(id AS CHAR) AS id,
             title,
-            summary,
+            content_md AS contentMd,
             cover_image AS coverImage,
             CAST(author_id AS CHAR) AS authorId,
             views,

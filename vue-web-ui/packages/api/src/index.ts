@@ -14,6 +14,7 @@ export * as searchApi from './services/search'
 export * as monitorApi from './services/monitor'
 export * as messageApi from './services/message'
 export * as browseHistoryApi from './services/browseHistory'
+export * as fileApi from './services/file'
 export type {
   HostMetric,
   AppMetric,

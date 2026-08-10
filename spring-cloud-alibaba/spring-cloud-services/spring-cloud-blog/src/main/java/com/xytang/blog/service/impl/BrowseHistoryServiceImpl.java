@@ -4,6 +4,7 @@ import com.xytang.blog.entity.Article;
 import com.xytang.blog.entity.ArticleBrowseHistory;
 import com.xytang.blog.mapper.ArticleMapper;
 import com.xytang.blog.service.BrowseHistoryService;
+import com.xytang.blog.util.MarkdownTextUtil;
 import com.xytang.blog.vo.BrowseHistoryVO;
 import com.xytang.common.core.response.PageResult;
 import lombok.RequiredArgsConstructor;
@@ -114,7 +115,7 @@ public class BrowseHistoryServiceImpl implements BrowseHistoryService {
                 vo.setComments(0L);
                 return vo;
             }
-            vo.setSummary(article.getSummary());
+            vo.setExcerpt(MarkdownTextUtil.excerpt(article.getContentMd()));
             vo.setPublishTime(article.getPublishTime());
             vo.setViews(article.getViews());
             vo.setLikes(article.getLikes());

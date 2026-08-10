@@ -16,8 +16,8 @@ export interface ArticleVO {
   id: string
   /** 文章标题 */
   title: string
-  /** 摘要（列表页展示，截断两行） */
-  summary?: string
+  /** 内容预览（后端由正文自动生成，列表页展示） */
+  excerpt?: string
   /** 封面图 URL */
   coverImage?: string
   /** 作者 ID（雪花 ID，为 string，禁止转 number） */
@@ -42,8 +42,6 @@ export interface ArticleDetailVO {
   id: string
   /** 文章标题 */
   title: string
-  /** 摘要 */
-  summary?: string
   /** Markdown 源文本（前端渲染为 HTML） */
   contentMd: string
   /** 封面图 URL */
@@ -70,8 +68,6 @@ export interface ArticleDetailVO {
 export interface ArticleCreateDTO {
   /** 文章标题 */
   title: string
-  /** 摘要 */
-  summary?: string
   /** Markdown 正文 */
   contentMd: string
   /** URL 别名（用于 SEO 语义化路径，可选） */
@@ -172,8 +168,8 @@ export interface ArticleSearchHit {
   id: string
   /** 标题（可能含 `<em>` 高亮标记） */
   title: string
-  /** 摘要（可能含 `<em>` 高亮标记） */
-  summary?: string
+  /** 正文命中片段（可能含 `<em>` 高亮标记） */
+  contentSnippet?: string
   /** 作者 ID（雪花 ID，为 string，禁止转 number） */
   authorId: string
   /** 发布时间 */

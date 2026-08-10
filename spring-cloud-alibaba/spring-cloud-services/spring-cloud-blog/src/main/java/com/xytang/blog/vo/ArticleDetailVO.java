@@ -23,9 +23,6 @@ public class ArticleDetailVO implements Serializable {
     @Schema(description = "标题")
     private String title;
 
-    @Schema(description = "摘要")
-    private String summary;
-
     @Schema(description = "Markdown 正文")
     private String contentMd;
 

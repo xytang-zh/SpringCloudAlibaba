@@ -37,8 +37,8 @@ export interface BrowseHistoryVO {
   authorId: string
   /** 最近浏览时间 */
   browseTime: string
-  /** 文章摘要 */
-  summary?: string
+  /** 文章内容预览（由正文自动生成） */
+  excerpt?: string
   /** 文章发布时间 */
   publishTime?: string
   /** 阅读量 */

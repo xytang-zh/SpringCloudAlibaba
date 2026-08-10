@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 /**
  * 文章搜索结果出参（含高亮片段）。
  *
- * <p>title/summary 为 ES 高亮后的片段（命中词以 {@code <em>} 包裹），
+ * <p>title/contentSnippet 为 ES 高亮后的片段（命中词以 {@code <em>} 包裹），
  * 无命中高亮时回退索引原文；雪花 ID 序列化为 String 供前端安全接收。</p>
  */
 @Data
@@ -21,8 +21,8 @@ public class ArticleSearchVO {
     @Schema(description = "标题（命中词高亮）")
     private String title;
 
-    @Schema(description = "摘要（命中词高亮）")
-    private String summary;
+    @Schema(description = "正文命中片段（命中词高亮）")
+    private String contentSnippet;
 
     @Schema(description = "作者 ID（雪花 ID，String）")
     private String authorId;

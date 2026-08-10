@@ -29,10 +29,6 @@ public class ArticleIndex {
     @Field(type = FieldType.Text, analyzer = "ik_max_word", searchAnalyzer = "ik_max_word")
     private String title;
 
-    /** 摘要（列表页展示，ik 分词） */
-    @Field(type = FieldType.Text, analyzer = "ik_max_word", searchAnalyzer = "ik_max_word")
-    private String summary;
-
     /** 正文（Markdown 原文的纯文本，ik 分词） */
     @Field(type = FieldType.Text, analyzer = "ik_max_word", searchAnalyzer = "ik_max_word")
     private String content;
