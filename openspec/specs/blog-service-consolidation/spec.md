@@ -39,17 +39,17 @@
 
 ### Requirement: 跨库评论数一致性
 
-系统 SHALL 保证文章评论数与评论实际状态一致：评论审核通过（APPROVED）SHALL 使该文章评论数 +1，驳回（REJECTED）或删除（DELETED）SHALL 使评论数 -1；评论数 SHALL 通过 Redis 计数 + 定时回写 MySQL 的方式维护（文章详情优先读 Redis，miss 时读 MySQL 并回填），不使用跨库声明式事务。
+系统 SHALL 保证文章评论数与评论实际状态一致：评论创建（即对外可见）SHALL 使该文章评论数 +1，删除（本人或管理员，含级联回复）SHALL 使评论数扣减被删已对外可见评论数；评论数 SHALL 通过 Redis 计数 + 定时回写 MySQL 的方式维护（文章详情优先读 Redis，miss 时读 MySQL 并回填），不使用跨库声明式事务。
 
-#### Scenario: 评论审核通过计数
+#### Scenario: 评论创建计数
 
-- **WHEN** 管理员将某文章的一条 PENDING 评论审核为 APPROVED
+- **WHEN** 用户对某篇文章发表一条一级评论或回复
 - **THEN** 该文章评论数 +1，文章详情与列表展示的评论数同步更新
 
-#### Scenario: 评论驳回或删除减数
+#### Scenario: 评论删除减数
 
-- **WHEN** 一条已 APPROVED 的评论被驳回或删除
-- **THEN** 该文章评论数 -1，且 PENDING 状态的评论不参与计数
+- **WHEN** 评论本人或管理员删除一条（或多条级联）已对外可见评论
+- **THEN** 该文章评论数按被删已对外可见评论数扣减
 
 #### Scenario: 评论数最终回写
 
@@ -72,12 +72,12 @@
 
 #### Scenario: 用户信息 RPC 保留
 
-- **WHEN** blog 服务展示文章作者或私信对方信息
+- **WHEN** blog 服务展示文章作者信息
 - **THEN** 经 `UserRpcService` 从 system 获取用户名/头像，调用正常
 
 ### Requirement: 网关路由与端口
 
-网关 SHALL 将 `/api/articles/**`、`/api/comments/**` 转发至 `spring-cloud-blog`，并承载 `/api/blog/**` 前缀路由；`/ws/chat` WebSocket 转发目标 SHALL 由 system 改为 `spring-cloud-blog`；blog 服务端口分配为 HTTP 8093 / Dubbo 20893 / XXL-JOB 执行器 10011。
+网关 SHALL 将 `/api/articles/**`、`/api/comments/**` 转发至 `spring-cloud-blog`，并承载 `/api/blog/**` 前缀路由；blog 服务端口分配为 HTTP 8093 / Dubbo 20893 / XXL-JOB 执行器 10011。
 
 #### Scenario: 文章评论接口经网关可用
 

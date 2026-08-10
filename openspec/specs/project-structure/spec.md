@@ -6,7 +6,7 @@
 
 ### Requirement: 后端服务拆分结构
 
-后端聚合工程 SHALL 为 2 个业务服务（`spring-cloud-system`、`spring-cloud-blog`）+ 1 个网关（`spring-cloud-gateway`）+ 1 个认证中心（`spring-cloud-auth`）；`spring-cloud-blog` 由原 `spring-cloud-article`（HTTP 8093）与 `spring-cloud-comment`（HTTP 8094）合并而来，并承载迁移自 system 的私信模块。SHALL 删除全部 7 个空壳服务（`spring-cloud-monitor`、`spring-cloud-message`、`spring-cloud-search`、`spring-cloud-file`、`spring-cloud-log`、`spring-cloud-portal`、`spring-cloud-job`），SHALL 删除整个 `spring-cloud-starters` 聚合；公共层 SHALL 精简为 6 个子模块（`core`/`web`/`mybatis`/`redis`/`satoken`/`dubbo`），其余 10 个子模块（`cache`/`datasource`/`es`/`log`/`mongo`/`mq`/`netty`/`redisson`/`security`/`swagger`）SHALL 删除或并入保留模块；被删除服务的端口 SHALL 从端口分配总表中移除。
+后端聚合工程 SHALL 为 2 个业务服务（`spring-cloud-system`、`spring-cloud-blog`）+ 1 个网关（`spring-cloud-gateway`）+ 1 个认证中心（`spring-cloud-auth`）；`spring-cloud-blog` 由原 `spring-cloud-article`（HTTP 8093）与 `spring-cloud-comment`（HTTP 8094）合并而来。SHALL 删除全部 7 个空壳服务（`spring-cloud-monitor`、`spring-cloud-message`、`spring-cloud-search`、`spring-cloud-file`、`spring-cloud-log`、`spring-cloud-portal`、`spring-cloud-job`），SHALL 删除整个 `spring-cloud-starters` 聚合；公共层 SHALL 精简为 6 个子模块（`core`/`web`/`mybatis`/`redis`/`satoken`/`dubbo`），其余 10 个子模块（`cache`/`datasource`/`es`/`log`/`mongo`/`mq`/`netty`/`redisson`/`security`/`swagger`）SHALL 删除或并入保留模块；被删除服务的端口 SHALL 从端口分配总表中移除。
 
 #### Scenario: 服务清单与端口
 
@@ -27,15 +27,15 @@
 
 每个服务 SHALL 拥有唯一的职责边界，博客域能力按以下分配，不得跨域实现，且数据库归属与模块一一对应：
 
-- `spring-cloud-blog`：博客业务域（文章 CRUD、标签、Markdown 渲染、点赞/收藏/阅读量、评论/嵌套回复/审核、私信/WebSocket、关注/站内消息），MySQL `spring-cloud-blog` 库存文章/互动/关注/消息/私信，PostgreSQL `spring-cloud-blog` 库存评论，MongoDB `spring-cloud-blog` 库存文章草稿与浏览历史
+- `spring-cloud-blog`：博客业务域（文章 CRUD、标签、Markdown 渲染、点赞/收藏/阅读量、评论/嵌套回复/审核、关注/站内消息），MySQL `spring-cloud-blog` 库存文章/互动/关注/消息，PostgreSQL `spring-cloud-blog` 库存评论，MongoDB `spring-cloud-blog` 库存文章草稿与浏览历史
 - `spring-cloud-system`：平台能力（RBAC 用户/角色/菜单/权限、服务器监控、操作日志归档），MySQL `spring-cloud-system` 库存 system_user/system_role/system_menu/system_role_menu/system_monitor_*/system_operation_log_*，MongoDB `spring-cloud-common` 库承载操作日志（system 归档消费）
 - `spring-cloud-auth`：注册/登录/登出/Token 刷新/验证码（复用 `spring-cloud-system` 库的 system_user/system_role），MongoDB `spring-cloud-common` 库承载行为埋点（就近写入）
 - `spring-cloud-gateway`：路由、鉴权、CORS、TraceId 透传，无数据库
 
 #### Scenario: 博客域能力归属
 
-- **WHEN** 检查文章发布、评论、私信、登录、权限功能所在的实现服务
-- **THEN** 文章/评论/私信/关注/消息均归属 blog、登录认证归属 auth（复用 system 库用户表）、RBAC/监控/日志归档归属 system、请求入口归属 gateway，无跨域重复实现
+- **WHEN** 检查文章发布、评论、登录、权限功能所在的实现服务
+- **THEN** 文章/评论/关注/消息均归属 blog、登录认证归属 auth（复用 system 库用户表）、RBAC/监控/日志归档归属 system、请求入口归属 gateway，无跨域重复实现
 
 #### Scenario: 数据库与本模块对齐
 

@@ -1,3 +1,5 @@
+> **废弃说明（2026-08-10）**：本变更的 design 前提「后端已升级为 tianai-captcha 滑块验证码」在代码中不成立——后端 `spring-cloud-auth` 实际仍为 Hutool 文字图形验证码（`GET /captcha` 返回 `captchaKey`+`imageBase64`，`POST /login` 接收 `captchaKey`/`captchaCode`），未引入 tianai 依赖、无 `/captcha/check` 与 `checkToken`。同时前端已于 08-06 重构合并为根级 `src/` 单应用，tasks 标记的改动全部丢失。**当前前后端均使用文字验证码且互相匹配，登录功能可用**，故按用户决定废弃归档，不做任何代码改动。若未来要在后端接入滑块验证码，需先引入 tianai 并实现 `checkToken` 流程，本变更的 design 可作参考。
+
 ## Why
 
 后端已升级为 tianai-captcha 滑块验证码（`checkToken` 一次凭据），但前端 Login.vue 仍使用旧的自绘字符验证码（`captcha`/`captchaKey` 字段），导致前后端字段不匹配，登录功能不可用。需要将前端登录交互对齐后端滑块验证码流程。

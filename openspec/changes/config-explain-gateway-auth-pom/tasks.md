@@ -20,11 +20,11 @@
 
 ## 4. 消费端类注释核对
 
-- [x] 4.1 核对 `spring-cloud-alibaba/spring-cloud-auth/src/main/java/com/xytang/auth/config/SuperAdminProperties.java`：Javadoc 注明 prefix（security.super-admin）、来源 dataId（Nacos spring-cloud-auth.yaml）、key 完整路径、默认值、`@RefreshScope` 生效链路
-- [x] 4.2 核对 `spring-cloud-alibaba/spring-cloud-common/spring-cloud-common-web/src/main/java/com/xytang/common/web/config/PasswordEncoderConfig.java`：逐 `@Value` 字段补 `${key:default}` 来源注释，指向 Nacos spring-cloud-shared.yaml
+- [x] 4.1 ~~核对 `SuperAdminProperties.java`~~ —— **对象已删除，跳过**：该类已在 `e4a0b26 fix`（后端简化整合）按 super-admin-and-db-driven-menu Migration Plan 删除，super-admin 判定改为数据库驱动（角色含 super_admin），无 Nacos 配置消费类可核对
+- [x] 4.2 核对 `spring-cloud-alibaba/spring-cloud-common/spring-cloud-common-web/src/main/java/com/xytang/common/web/config/PasswordEncoderConfig.java`：逐 `@Value` 字段补 `${key:default}` 来源注释，指向 Nacos spring-cloud-shared.yaml（apply 时修复第 34/35 行注释超 120 字符违规，已拆分）
 
 ## 5. 验收
 
 - [x] 5.1 `mvn checkstyle:check -pl spring-cloud-gateway,spring-cloud-auth` 通过（Java 注释不引入违规）
-- [x] 5.2 `git diff --stat` 确认本变更仅注释新增/深化，无行为变更（注：父 POM 另含范围外依赖管理变更，已单列说明）
-- [ ] 5.3 提交：`docs(注释): 为网关与认证中心配置及父POM补充原理讲解注释`（**用户决定不提交，仅核对**；提交由用户手动执行，注意父 POM 混有 XXL-JOB/Mongo 依赖管理变更需拆分处理）
+- [x] 5.2 `git diff --stat` 确认本变更仅注释新增/深化，无行为变更（注：gateway/application.yml 工作区含 chat-ws 路由删除——私信模块整体移除的既有变更，非本 change 引入；父 POM 范围外依赖管理变更已提交于 HEAD，无拆分需求）
+- [ ] 5.3 提交：`docs(注释): 为网关与认证中心配置及父POM补充原理讲解注释`（**用户决定不提交，仅核对**，由用户手动执行；父 POM 范围外变更已提交完毕）

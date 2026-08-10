@@ -175,7 +175,7 @@ sca-fullstack-lab/
 | spring-cloud-gateway | 8080 | - | - | - |
 | spring-cloud-auth | 8081 | 20881 | - | 9999 |
 | spring-cloud-system | 8082 | 20882 | - | 10000 |
-| spring-cloud-blog | 8093 | 20893 | /ws/chat | 10011 |
+| spring-cloud-blog | 8093 | 20893 | - | 10011 |
 
 ### 5.2 前端 dev server
 

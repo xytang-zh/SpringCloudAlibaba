@@ -34,7 +34,7 @@
 
 ### Requirement: 权限点来自角色→常量映射
 
-系统 SHALL 在 system 服务中按「角色→权限常量映射 + 等级继承」返回用户权限点：`user` 角色含 `blog:article:read`、`blog:comment:create`、`blog:article:create`、`blog:article:update:own`、`blog:article:delete:own`（原 AUTHOR 能力并入 user）；`admin` 在 user 基础上增加 `blog:article:audit`、`blog:comment:audit`、`system:user:manage`；`super_admin` 拥有全部权限点。
+系统 SHALL 在 system 服务中按「角色→权限常量映射 + 等级继承」返回用户权限点：`user` 角色含 `blog:article:read`、`blog:comment:create`、`blog:article:create`、`blog:article:update:own`、`blog:article:delete:own`（原 AUTHOR 能力并入 user）；`admin` 在 user 基础上增加 `system:user:manage`（文章/评论无审核能力，审核权限点已随审核功能移除）；`super_admin` 拥有全部权限点。
 
 #### Scenario: user 角色权限点
 
@@ -44,7 +44,7 @@
 #### Scenario: admin 角色权限点
 
 - **WHEN** 查询 admin 角色用户的权限码列表
-- **THEN** 返回 user + admin 全部权限点（含 `blog:article:audit`、`blog:comment:audit`、`system:user:manage`）
+- **THEN** 返回 user + admin 全部权限点（含 `system:user:manage`）
 
 #### Scenario: super_admin 全量权限点
 
@@ -53,14 +53,14 @@
 
 ### Requirement: 核心管理端点执行角色校验
 
-系统 SHALL 对文章审核、待审核文章列表、评论审核三个管理端点标注 `@SaCheckRole("admin")`：角色等级低于 admin（即 `user` 角色）的用户访问返回 HTTP 403（业务码 2xxx）；`admin` 与 `super_admin` 角色用户放行（super_admin 经等级继承拥有 admin 全部权限）。
+系统 SHALL 对评论管理列表与删除等管理端点标注 `@SaCheckRole`（`ADMIN` / `super_admin`）：角色等级低于 admin（即 `user` 角色）的用户访问返回 HTTP 403（业务码 2xxx）；`admin` 与 `super_admin` 角色用户放行（super_admin 经等级继承拥有 admin 全部权限）。
 
-#### Scenario: 普通用户访问审核接口被拒
+#### Scenario: 普通用户访问评论管理接口被拒
 
-- **WHEN** user 角色用户调用文章审核、待审核文章列表、评论审核接口
+- **WHEN** user 角色用户调用评论管理列表接口
 - **THEN** 返回 HTTP 403，业务码 2xxx
 
-#### Scenario: admin 角色访问审核接口放行
+#### Scenario: admin 角色访问评论管理接口放行
 
 - **WHEN** admin 角色用户或 super_admin 调用同一接口
 - **THEN** 正常返回业务结果，不报权限错误

@@ -30,14 +30,14 @@
 #### Scenario: blog 前缀合规
 
 - **WHEN** 检查 `spring-cloud-blog` 库
-- **THEN** 文章/互动/社交/私信表均以 `blog_` 开头（blog_article、blog_like、blog_favorite、blog_column、blog_column_subscribe、blog_follow、blog_message、blog_chat_conversation、blog_chat_message、blog_es_sync_task）
+- **THEN** 文章/互动/社交表均以 `blog_` 开头（blog_article、blog_like、blog_favorite、blog_follow、blog_message、blog_es_sync_task）
 
 ### Requirement: 表清单与重命名映射
 
 重构 SHALL 按下列映射对既有表重命名，其余表删除或保留：
 
 - **spring-cloud-system 库**：`sys_user→system_user`、`sys_role→system_role`、`sys_menu→system_menu`、`sys_role_menu→system_role_menu`、`monitor_metric→system_monitor_metric`、`monitor_alert_rule→system_monitor_alert_rule`、`monitor_alert→system_monitor_alert`、`biz_operation_log_202608→system_operation_log_202608`；`t_follow→blog_follow`、`t_message→blog_message` 迁移至 spring-cloud-blog 库。
-- **spring-cloud-blog 库**：`t_article→blog_article`、`t_like_record→blog_like`、`t_favorite→blog_favorite`、`t_column→blog_column`、`t_column_subscribe→blog_column_subscribe`、`t_chat_conversation→blog_chat_conversation`、`t_chat_message→blog_chat_message`、`es_sync_task→blog_es_sync_task`。
+- **spring-cloud-blog 库**：`t_article→blog_article`、`t_like_record→blog_like`、`t_favorite→blog_favorite`、`es_sync_task→blog_es_sync_task`。
 - **spring-cloud-comment 库**：`t_comment→blog_comment`、`t_comment_like→blog_comment_like`、`es_sync_task→blog_es_sync_task`。
 
 #### Scenario: 重命名完整
@@ -107,5 +107,5 @@
 
 #### Scenario: 枚举注释完整
 
-- **WHEN** 检查任一含枚举字段的表（如 system_user.status、blog_message.event_type、blog_chat_message.msg_type）
+- **WHEN** 检查任一含枚举字段的表（如 system_user.status、blog_message.event_type）
 - **THEN** 字段注释包含取值枚举（如 status「1=正常 2=禁用」），无需查询代码即可理解取值含义
