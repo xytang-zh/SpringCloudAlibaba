@@ -15,7 +15,7 @@
  */
 
 -- 挂载位置：script/sql/mysql/（compose 逐文件挂载） → MySQL 容器 docker-entrypoint-initdb.d（02 号）
--- Nacos 表须建在 nacos 库（容器默认库为 sca_system，必须显式指定）
+-- Nacos 表须建在 nacos 库（容器默认库为 spring-cloud-system，必须显式指定）
 -- 连接字符集：必须 utf8mb4，否则含中文的 DDL 注释/默认值会被转码乱码
 SET NAMES utf8mb4;
 USE `nacos`;

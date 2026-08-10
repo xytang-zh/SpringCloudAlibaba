@@ -106,16 +106,6 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- Flyway 数据库迁移（版本由 Spring Boot BOM 管理；MySQL 需额外引 flyway-mysql 方言模块） -->
-        <dependency>
-            <groupId>org.flywaydb</groupId>
-            <artifactId>flyway-core</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.flywaydb</groupId>
-            <artifactId>flyway-mysql</artifactId>
-        </dependency>
-
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-prometheus</artifactId>

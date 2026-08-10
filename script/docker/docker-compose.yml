@@ -1,11 +1,11 @@
-name: sca-infra
+name: blog-basis
 
 # 基础设施 7 件套编排：MySQL 8.4 + Redis 7.4 + Nacos 2.4 + PostgreSQL 18 + Elasticsearch 8.19 + MongoDB 8 + XXL-JOB 3.4
 # 端口/账号与后端 application.yml 默认值对齐（spring-cloud-alibaba/CLAUDE.md §10 + §3）
 # 技术栈用途落位（《技术栈调整.md》推荐方案 A）：
-#   MySQL     → 业务主库（认证/系统/文章）
-#   PostgreSQL→ 评论库（sca_comment）
-#   MongoDB   → 日志/行为埋点/文章草稿箱（sca_log）
+#   MySQL     → 业务主库（spring-cloud-system + spring-cloud-blog 两库，01-nacos-db.sh 建库）
+#   PostgreSQL→ 评论库（spring-cloud-blog，与 MySQL 同名）
+#   MongoDB   → 操作日志（spring-cloud-common）+ 草稿/浏览历史（spring-cloud-blog）
 #   ES        → 文章+评论全文检索（ik 分词，仅检索索引）
 #   XXL-JOB   → ES 增量同步 / 回写阅读量 / 归档操作日志
 
@@ -13,12 +13,12 @@ services:
   # MySQL 8.4：业务主库（认证/系统/文章库），仅宿主回环地址暴露，防止外部直连
   mysql:
     image: mysql:8.4.3
-    container_name: sca-mysql
+    container_name: blog-mysql
     restart: unless-stopped
     environment:
       # 以下变量被 MySQL 官方镜像 docker-entrypoint.sh 消费：初始化 root 密码与默认库
       MYSQL_ROOT_PASSWORD: root          # root 密码（仅开发环境，生产必须改）
-      MYSQL_DATABASE: sca_system         # 初始化时创建的默认库
+      MYSQL_DATABASE: spring-cloud-system  # 默认库（另一业务库 spring-cloud-blog 由 01-nacos-db.sh 一并创建）
       # 供 01-nacos-db.sh 创建 nacos 账号；同一值同步给 nacos 容器 MYSQL_SERVICE_PASSWORD（见下方 nacos 服务）
       NACOS_DB_PASSWORD: ${NACOS_DB_PASSWORD:?必须在 .env 设置}
       TZ: Asia/Shanghai                  # 时区：与后端 LocalDateTime 保持一致
@@ -29,15 +29,18 @@ services:
     ports:
       - "127.0.0.1:3306:3306"           # 仅本机可访问，端口 3306
     volumes:
-      - mysql-data:/var/lib/mysql
-      # 首次启动自动执行 script/sql/mysql/ 下带数字前缀的基础设施脚本（01/02/03/06 按序执行；
-      # 业务建表脚本 04/05 已删除，业务表改由各服务启动时 Flyway 自动迁移创建）
+      - ../data/mysql:/var/lib/mysql
+      # 首次启动自动执行 script/sql/mysql/ 下带数字前缀的初始化脚本（01-07 按序执行：
+      # 01 建库 → 02 Nacos 表 → 03 Nacos 配置 → 04 system 业务表 → 05 blog 业务表 → 06 xxl-job → 07 种子数据）
       # 注意：官方镜像 docker-entrypoint.sh 只遍历 initdb.d 下的直接子文件（不递归子目录），
-      # 且 seed.sql / fix-mojibake.sql 为手动脚本不可自动执行，故逐文件挂载 01-06
+      # 故逐文件挂载 01-07；业务建表/种子由 docker 统一管理，服务不再用 Flyway 建表
       - ../sql/mysql/01-nacos-db.sh:/docker-entrypoint-initdb.d/01-nacos-db.sh:ro
       - ../sql/mysql/02-nacos-schema.sql:/docker-entrypoint-initdb.d/02-nacos-schema.sql:ro
       - ../sql/mysql/03-nacos-config.sql:/docker-entrypoint-initdb.d/03-nacos-config.sql:ro
+      - ../sql/mysql/04-sca-system-tables.sql:/docker-entrypoint-initdb.d/04-sca-system-tables.sql:ro
+      - ../sql/mysql/05-sca-blog-tables.sql:/docker-entrypoint-initdb.d/05-sca-blog-tables.sql:ro
       - ../sql/mysql/06-xxl-job.sql:/docker-entrypoint-initdb.d/06-xxl-job.sql:ro
+      - ../sql/mysql/07-sca-seed.sql:/docker-entrypoint-initdb.d/07-sca-seed.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
       interval: 5s
@@ -48,13 +51,13 @@ services:
   # Redis 7.4：分布式缓存 + Sa-Token 会话存储，AOF 持久化
   redis:
     image: redis:7.4.2
-    container_name: sca-redis
+    container_name: blog-redis
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes", "--requirepass", "rootpass"]
     ports:
       - "127.0.0.1:6379:6379"           # 仅本机可访问，端口 6379
     volumes:
-      - redis-data:/data
+      - ../data/redis:/data
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "rootpass", "ping"]
       interval: 5s
@@ -64,7 +67,7 @@ services:
   # Nacos 2.4：注册配置中心，standalone 单机 + MySQL 持久化（替代默认 Derby）
   nacos:
     image: nacos/nacos-server:v2.4.3
-    container_name: sca-nacos
+    container_name: blog-nacos
     restart: unless-stopped
     depends_on:
       mysql:
@@ -100,7 +103,7 @@ services:
       - "127.0.0.1:9848:9848"
       - "127.0.0.1:9849:9849"
     volumes:
-      - nacos-logs:/home/nacos/logs
+      - ../data/nacos:/home/nacos/logs
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8848/nacos/v1/console/health/readiness"]
       interval: 10s
@@ -108,21 +111,21 @@ services:
       retries: 20
       start_period: 30s
 
-  # PostgreSQL 18：评论库（sca_comment），首次启动自动执行 script/sql/postgres 建库建表
+  # PostgreSQL 18：评论库（spring-cloud-blog），首次启动自动执行 script/sql/postgres 建库建表（docker 统一管理）
   postgres:
     image: postgres:18
-    container_name: sca-postgres
+    container_name: blog-postgres
     restart: unless-stopped
     environment:
-      # 被 PG 官方镜像 docker-entrypoint.sh 消费：初始化 postgres 超级用户密码（后端 comment 服务经 Nacos 读取同值）
+      # 被 PG 官方镜像 docker-entrypoint.sh 消费：初始化 postgres 超级用户密码（后端 blog 服务经 Nacos 读取同值）
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?必须在 .env 设置}
       TZ: Asia/Shanghai
     ports:
       - "127.0.0.1:5432:5432"           # 仅本机可访问，端口 5432
     volumes:
       # PG 18+ 官方镜像要求挂载 /var/lib/postgresql（数据落在其子目录，支持 pg_upgrade）
-      - pg-data:/var/lib/postgresql
-      - ../sql/postgres:/docker-entrypoint-initdb.d:ro   # 首次启动自动建 sca_comment 库与评论表
+      - ../data/postgres:/var/lib/postgresql
+      - ../sql/postgres:/docker-entrypoint-initdb.d:ro   # 首次启动自动建 spring-cloud-blog 库与评论三表
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -h 127.0.0.1"]
       interval: 5s
@@ -134,7 +137,7 @@ services:
   elasticsearch:
     build:
       context: ../elasticsearch
-    container_name: sca-elasticsearch
+    container_name: blog-elasticsearch
     restart: unless-stopped
     environment:
       discovery.type: single-node
@@ -148,7 +151,7 @@ services:
       - "127.0.0.1:9200:9200"
       - "127.0.0.1:9300:9300"
     volumes:
-      - es-data:/usr/share/elasticsearch/data
+      - ../data/elasticsearch:/usr/share/elasticsearch/data
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS -u elastic:$$ELASTIC_PASSWORD http://127.0.0.1:9200/_cluster/health || exit 1"]
       interval: 10s
@@ -156,10 +159,10 @@ services:
       retries: 20
       start_period: 40s
 
-  # MongoDB 8：操作日志/行为埋点/文章草稿箱（sca_log），首次启动自动执行 script/sql/mongodb 建集合
+  # MongoDB 8：操作日志（spring-cloud-common）+ 草稿/浏览历史（spring-cloud-blog），首次启动自动执行 script/sql/mongodb 建集合
   mongodb:
     image: mongo:8
-    container_name: sca-mongodb
+    container_name: blog-mongodb
     restart: unless-stopped
     environment:
       # 被 Mongo 官方镜像 docker-entrypoint.sh 消费：初始化 root 用户；后端 common-mongo 经 Nacos 的 ${MONGO_INITDB_ROOT_PASSWORD} 读取同值
@@ -169,8 +172,8 @@ services:
     ports:
       - "127.0.0.1:27017:27017"         # 仅本机可访问，端口 27017
     volumes:
-      - mongo-data:/data/db
-      - ../sql/mongodb:/docker-entrypoint-initdb.d:ro   # 首次启动自动建 sca_log 三集合
+      - ../data/mongodb:/data/db
+      - ../sql/mongodb:/docker-entrypoint-initdb.d:ro   # 首次启动自动建 spring-cloud-common / spring-cloud-blog 两库四集合
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok", "-u", "root", "-p", "${MONGO_INITDB_ROOT_PASSWORD}"]
       interval: 10s
@@ -181,7 +184,7 @@ services:
   # XXL-JOB 3.4 Admin：调度中心，调度数据持久化于 MySQL xxl_job 库（script/sql/mysql/06-xxl-job.sql）
   xxl-job:
     image: xuxueli/xxl-job-admin:3.4.2
-    container_name: sca-xxl-job
+    container_name: blog-xxl-job
     restart: unless-stopped
     depends_on:
       mysql:
@@ -193,14 +196,14 @@ services:
     ports:
       - "127.0.0.1:8099:8099"           # 仅本机可访问，端口 8099
     volumes:
-      - xxl-job-logs:/data/applogs
+      - ../data/xxl-job:/data/applogs
 
   # MinIO 对象存储：私信图片/文件上传（S3 API 9000 / 控制台 9001）
   # 凭据经 ${MINIO_ROOT_USER}/${MINIO_ROOT_PASSWORD} 注入容器 root 账号；后端经 application.yml 的
   # ${MINIO_ACCESS_KEY}/${MINIO_SECRET_KEY} 读取同值（见 spring-cloud-system application.yml minio.*）
   minio:
     image: minio/minio:latest
-    container_name: sca-minio
+    container_name: blog-minio
     restart: unless-stopped
     command: server /data --address ":9000" --console-address ":9001"
     environment:
@@ -211,20 +214,10 @@ services:
       - "127.0.0.1:9000:9000"           # S3 API（上传/下载，仅本机）
       - "127.0.0.1:9001:9001"           # 控制台（仅本机）
     volumes:
-      - minio-data:/data
+      - ../data/minio:/data
     healthcheck:
       test: ["CMD-SHELL", "mc alias set local http://127.0.0.1:9000 ${MINIO_ROOT_USER} ${MINIO_ROOT_PASSWORD} >/dev/null 2>&1 && mc ready local"]
       interval: 10s
       timeout: 5s
       retries: 20
       start_period: 10s
-
-volumes:
-  mysql-data:
-  redis-data:
-  nacos-logs:
-  pg-data:
-  es-data:
-  mongo-data:
-  xxl-job-logs:
-  minio-data:

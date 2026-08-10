@@ -3,6 +3,11 @@
 -- 变更：fix-chinese-garbled-text（openspec/changes/fix-chinese-garbled-text）
 -- 日期：2026-08-03
 --
+-- ⚠️ 废弃说明（adjust-db-schema 变更后）：数据库已按「库名=模块名」重建
+--   （spring-cloud-system / spring-cloud-blog / spring-cloud-comment），本脚本针对
+--   旧库旧表（sca_system / t_article / sys_dict / sys_role）编写，仅适用于清库重建前的存量数据。
+--   重建后从 seed.sql 全新初始化，不再存在双重编码数据，本脚本仅存档参考。
+--
 -- 必须使用 utf8mb4 连接执行，否则修复语句本身会被再次转码：
 --   mysql -uroot -p --default-character-set=utf8mb4 sca_system < fix-mojibake.sql
 --

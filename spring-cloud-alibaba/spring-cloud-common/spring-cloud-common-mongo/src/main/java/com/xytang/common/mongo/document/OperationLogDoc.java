@@ -11,7 +11,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 操作日志文档（sca_log.operation_log）。
+ * 操作日志文档（spring-cloud-common.common_operation_log）。
  *
  * <p>字段对齐 {@code script/sql/mongodb/01-init-collections.js} 与
  * {@code openspec/specs/mongodb-collections/spec.md} 的 operation_log 契约：
@@ -20,7 +20,7 @@ import java.time.LocalDateTime;
  * <p>{@code id} 为 MongoDB 自动生成的 {@code _id}，归档任务读取它作为冷表 {@code mongo_id} 幂等键。</p>
  */
 @Data
-@Document(collection = "operation_log")
+@Document(collection = "common_operation_log")
 public class OperationLogDoc implements Serializable {
 
     private static final long serialVersionUID = 1L;

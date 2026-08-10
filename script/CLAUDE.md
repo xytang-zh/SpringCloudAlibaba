@@ -14,29 +14,32 @@
 ```
 script/
 ├── CLAUDE.md                 本文件（目录契约 + 运维说明）
-├── docker/                   基础设施编排 + 数据卷说明
-│   ├── docker-compose.yml    基础设施编排（7 件套）
+├── docker/                   基础设施编排 + 运行时数据
+│   ├── docker-compose.yml    基础设施编排（8 件套，stack=blog-basis，容器 blog-* 前缀）
 │   ├── .env                  基础设施凭据（Nacos/PG/ES/Mongo 密码，git 忽略）
-│   └── data/                 数据卷说明（README，命名卷托管数据，不实际存此）
+│   └── data/                 容器运行时数据（bind mount，git 忽略，README 见 data/README.md）
 ├── elasticsearch/            ES ik 中文分词专用镜像
 │   └── Dockerfile
-└── sql/                      初始化脚本，按数据库分组
-    ├── mysql/                MySQL 容器初始化脚本
-    │   ├── 01-nacos-db.sh    创建 nacos 库与账号（shell，需读取环境变量）
+└── sql/                      初始化脚本，按数据库分组（建库/建表/种子全由 docker-initdb 执行）
+    ├── mysql/                MySQL 容器初始化脚本（逐文件挂载 01-07）
+    │   ├── 01-nacos-db.sh    创建 nacos/spring-cloud-system/spring-cloud-blog 库与 nacos 账号
     │   ├── 02-nacos-schema.sql   Nacos 核心表（USE nacos）
     │   ├── 03-nacos-config.sql   sca-dev 命名空间配置快照（USE nacos）
+    │   ├── 04-sca-system-tables.sql  spring-cloud-system 库业务表 + 三角色/菜单种子
+    │   ├── 05-sca-blog-tables.sql   spring-cloud-blog 库业务表（blog_* 十表）
     │   ├── 06-xxl-job.sql     XXL-JOB 调度库（xxl_job 库，官方 8 表）
-    │   ├── seed.sql           种子数据（手动执行，无前缀）
-    │   └── fix-mojibake.sql   历史乱码修复（手动执行，无前缀）
+    │   ├── 07-sca-seed.sql    种子数据（用户/文章/专栏/互动，跨两库 USE 切换）
+    │   └── fix-mojibake.sql   历史乱码修复（手动执行，无前缀，仅存档参考）
     ├── postgres/              PostgreSQL 容器初始化脚本
-    │   └── 01-spring-cloud-comment.sql  comment 服务建库（sca_comment 库，建表由 Flyway）
+    │   └── 01-spring-cloud-blog.sql  建 spring-cloud-blog 评论库 + 评论三表（\connect 切换）
     └── mongodb/               MongoDB 容器初始化脚本
-        └── 01-init-collections.js  sca_log 库集合（operation_log/behavior_trace/article_draft）
+        └── 01-init-collections.js  spring-cloud-common（common_operation_log）
+                                     + spring-cloud-blog（blog_article_draft/blog_article_browse_history）
 ```
 
-> **命名约定**：带 `NN-` 数字前缀的脚本由容器首次启动**自动执行**（按文件名升序，前缀固化顺序）；无前缀的（`seed.sql`、`fix-mojibake.sql`）为**手动执行**脚本，不参与容器自动初始化。
+> **命名约定**：带 `NN-` 数字前缀的脚本由容器首次启动**自动执行**（按文件名升序，前缀固化顺序）；无前缀的（`fix-mojibake.sql`）为**手动执行**脚本，不参与容器自动初始化。
 
-> **业务表归属现状**：业务表已由各微服务在启动时通过 Flyway 自动迁移创建（system/article 的迁移脚本位于各服务 `src/main/resources/db/migration/`），本目录不再包含业务建表脚本。comment 服务 PG 方言迁移脚本已备好，待数据源切换后启用（TASK-02）。
+> **建表归属现状**：建库、建表、索引、种子数据全部由 docker-initdb 脚本统一管理（1.1 变更 `infra-docker-managed`）；各服务已停用 Flyway（`db/migration` 目录移除），启动时直接使用 docker 已建好的表。
 
 ---
 
@@ -44,15 +47,15 @@ script/
 
 | 组件 | 端口 | 用途 |
 |------|------|------|
-| MySQL | 3306 | 业务主库（sca_system 库：auth/system/article） |
-| PostgreSQL | 5432 | 评论库（sca_comment） |
+| MySQL | 3306 | 业务主库（spring-cloud-system / spring-cloud-blog / nacos / xxl_job） |
+| PostgreSQL | 5432 | 评论库（spring-cloud-blog，与 MySQL 侧 blog 库各引擎内同名） |
 | Redis | 6379 | 分布式缓存 / Sa-Token 存储 |
-| MongoDB | 27017 | 操作日志 / 行为埋点 / 文章草稿箱（sca_log） |
+| MongoDB | 27017 | 操作日志（spring-cloud-common）+ 草稿/浏览历史（spring-cloud-blog） |
 | ElasticSearch | 9200 / 9300 | 文章+评论全文检索（含 ik 中文分词，仅检索索引） |
 | Nacos | 8848 / 9848（gRPC） | 注册配置中心 |
 | XXL-JOB Admin | 8099 | 调度中心（ES 增量同步 / 回写阅读量 / 归档操作日志） |
 | Sentinel Dashboard | 8858 | 限流熔断（规划，未编排） |
-| MinIO | 9000（API）/ 9001（控制台） | 对象存储（私信图片/文件上传，sca-chat 桶） |
+| MinIO | 9000（API）/ 9001（控制台） | 对象存储（私信图片/文件上传） |
 
 > Sentinel 等已在端口表规划但**未加入 compose**，落地时补齐并同步本表。
 
@@ -91,42 +94,32 @@ docker compose -f script/docker/docker-compose.yml up -d
 
 | 目录 | 挂载到 | 执行顺序 |
 |------|--------|---------|
-| `sql/mysql/`（compose 逐文件挂载 `01`~`06`，业务建表 04/05 已删除） | MySQL 容器 | 01-nacos-db → 02-nacos-schema → 03-nacos-config → 06-xxl-job |
-| `sql/postgres/` | PG 容器 | 01-spring-cloud-comment（建 sca_comment 库，建表由 comment 服务 Flyway） |
-| `sql/mongodb/` | MongoDB 容器 | 01-init-collections（建 sca_log 三集合） |
+| `sql/mysql/`（compose 逐文件挂载 `01`~`07`，业务建表/种子并入 04/05/07） | MySQL 容器 | 01-nacos-db → 02-nacos-schema → 03-nacos-config → 04-system 表 → 05-blog 表 → 06-xxl-job → 07-seed |
+| `sql/postgres/` | PG 容器 | 01-spring-cloud-blog（建 spring-cloud-blog 库 + 评论三表） |
+| `sql/mongodb/` | MongoDB 容器 | 01-init-collections（建两库四集合） |
 
-> MySQL 挂载采用**逐文件**方式：官方镜像 `docker-entrypoint.sh` 只遍历 initdb.d 直接子文件（不递归子目录），且 `seed.sql`/`fix-mojibake.sql` 为手动脚本**不可**自动执行。新增 MySQL 自动脚本后**必须**同步更新 compose 的 mysql 挂载列表。
+> MySQL 挂载采用**逐文件**方式：官方镜像 `docker-entrypoint.sh` 只遍历 initdb.d 直接子文件（不递归子目录），且 `fix-mojibake.sql` 为手动脚本**不可**自动执行。新增 MySQL 自动脚本后**必须**同步更新 compose 的 mysql 挂载列表。
 
 已初始化环境如需重放：
 
 ```bash
 # Nacos 配置快照（幂等，ON DUPLICATE KEY UPDATE）
-docker exec -i sca-mysql mysql -uroot -proot < script/sql/mysql/03-nacos-config.sql
+docker exec -i blog-mysql mysql -uroot -proot < script/sql/mysql/03-nacos-config.sql
 ```
 
-### 4.2 手动执行（sql/mysql/ 下无前缀脚本）
+### 4.2 种子数据（docker-init 自动执行）
 
-| 脚本 | 用途 |
-|------|------|
-| `seed.sql` | 用户中心 dashboard 测试种子数据（用户/文章/专栏/互动/关注；评论数据已随评论表迁至 PostgreSQL，见 comment 服务） |
-| `fix-mojibake.sql` | 修复历史中文乱码（UTF-8 → Latin-1 双重编码） |
-
-种子数据账号密码统一为 `Admin@123`（Argon2id 哈希，与后端 `PasswordEncoder` 参数一致）。
+种子数据已并入 `07-sca-seed.sql`，由 MySQL 容器首次启动自动执行（幂等，`ON DUPLICATE KEY UPDATE`）。账号密码统一为 `Admin@123`（Argon2id 哈希，与后端 `PasswordEncoder` 参数一致）：
 
 | 账号 | 角色 | 说明 |
 |------|------|------|
-| `admin`（或 `superadmin`） | ADMIN | 管理员，可看到用户中心 + 管理菜单（统计/审核/用户管理） |
-| `alice01` | AUTHOR | 作者，发布了多篇文章与专栏 |
-| `bobuser` | USER | 普通用户，有评论/点赞/收藏/关注 |
-| `caroluser` | USER | 普通用户，有评论/点赞/收藏/关注 |
+| `admin` | admin | 管理员（角色码 admin，权限等级 99） |
+| `root` | super_admin | 超级管理员（角色码 super_admin，权限等级 999） |
+| `alice01` | user | 普通用户（含作者能力，由权限点授予） |
+| `bobuser` | user | 普通用户 |
+| `caroluser` | user | 普通用户 |
 
-执行（需先启动后端服务完成 Flyway 建表；**必须**用 utf8mb4 连接，否则中文字符双重编码乱码）：
-
-```bash
-mysql -uroot -proot --default-character-set=utf8mb4 sca_system < script/sql/mysql/seed.sql
-```
-
-> 脚本使用 `ON DUPLICATE KEY UPDATE`，可重复执行；`admin` 用户的密码会用 Argon2id 哈希覆盖 `V1.0.0` 初始化时写入的 BCrypt 哈希（BCrypt 无法被 Argon2id 校验）。
+> `fix-mojibake.sql` 为历史乱码修复脚本（旧库旧表），数据库已由 docker 重建，仅存档参考。
 
 ---
 
@@ -142,7 +135,7 @@ mysql -uroot -proot --default-character-set=utf8mb4 sca_system < script/sql/mysq
 | `POSTGRES_PASSWORD` | PostgreSQL 超级用户 postgres 密码 | `Postgres-2026-Dev` |
 | `ELASTIC_PASSWORD` | Elasticsearch elastic 用户密码 | `Elastic-2026-Dev` |
 | `MONGO_INITDB_ROOT_PASSWORD` | MongoDB root 用户密码 | `Mongo-2026-Dev` |
-| `MINIO_ROOT_USER` | MinIO root 账号（S3 API 9000 / 控制台 9001） | `sca-minio` |
+| `MINIO_ROOT_USER` | MinIO root 账号（S3 API 9000 / 控制台 9001） | `blog-minio` |
 | `MINIO_ROOT_PASSWORD` | MinIO root 密码（后端 `${MINIO_ACCESS_KEY}/${MINIO_SECRET_KEY}` 同值注入） | `Minio-2026-Dev` |
 | `XXL_JOB_ADMIN_ADDRESSES` | XXL-JOB Admin 地址（服务端执行器注册用） | `http://127.0.0.1:8099/` |
 | `XXL_JOB_ACCESS_TOKEN` | XXL-JOB Admin 与执行器共享令牌（两端一致，默认空） | （空） |
@@ -157,12 +150,12 @@ mysql -uroot -proot --default-character-set=utf8mb4 sca_system < script/sql/mysq
 
 ## 6. 规范
 
-1. **禁止**把业务数据库迁移脚本写进本目录（业务表由各服务 `src/main/resources/db/migration/` 的 Flyway 脚本管理，本目录只放基础设施脚本）
+1. 业务建库/建表/种子脚本**必须**写进本目录（`sql/{mysql,postgres,mongodb}/`），由 docker-initdb 统一管理；各服务**禁止**再引入 Flyway 迁移
 2. 端口**必须**与仓库根 `CLAUDE.md` §5.3 端口表一致
 3. 新建初始化脚本**必须**放入对应数据库目录（`sql/mysql/`、`sql/postgres/`、`sql/mongodb/`），自动执行脚本用 `NN-` 数字前缀固化顺序；Nacos 相关脚本**必须**以 `USE nacos;` 开头
 4. 新增 MySQL 自动执行脚本后，**必须**同步更新 `docker/docker-compose.yml` 中 mysql 服务逐文件挂载列表
-5. 无前缀脚本（`seed.sql`、`fix-mojibake.sql`）为手动执行，**禁止**加入 compose 挂载
-6. 容器卷**必须**使用命名卷持久化（见 `docker/data/README.md`），便于备份与清卷重建
+5. 无前缀脚本（`fix-mojibake.sql`）为手动执行，**禁止**加入 compose 挂载
+6. 有状态容器数据**必须** bind mount 到 `docker/data/{服务名}/`（见 `docker/data/README.md`），该目录被 `.gitignore` 忽略；清库重建 = 删除对应 data 子目录后重启容器
 7. 新增中间件**必须**同步更新本文件组件清单与根 CLAUDE.md 端口表
 8. `.env`（`docker/.env`）含基础设施凭据，**禁止**提交到 git
 9. ES 镜像版本（`elasticsearch/Dockerfile`）升级时，`FROM` 与 ik 安装 URL 两处版本号**必须**同步（ik 版本号与 ES 完全一致）

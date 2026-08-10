@@ -1,24 +1,36 @@
 # docker/data 说明
 
-> 本目录为**文档占位**，不实际存放数据。
+> 本目录存放**基础设施容器的运行时数据**（bind mount），由 `../docker-compose.yml` 各服务挂载到容器内路径。
+> 本目录整体被 `.gitignore` 忽略（`script/docker/data/`），不进入版本库。
 
-本项目各中间件的数据持久化采用 **Docker 命名卷**（named volumes，见 `../docker-compose.yml` 的 `volumes:` 段），而非若依式的绑定挂载到项目目录。原因：
+## 目录与挂载
 
-- 命名卷由 Docker 托管，**删除个别容器不丢数据**，重建容器数据仍在
-- 性能更好，且不会把二进制数据文件混入项目目录（避免误提交、拖慢 IDE 扫描）
-- 想清空重建时用 `docker compose down -v` 即可（会丢数据，谨慎执行）
+| 组件 | 宿主机目录 | 容器内路径 | 数据类型 |
+|------|-----------|-----------|---------|
+| MySQL | `data/mysql` | `/var/lib/mysql` | 业务库（nacos/spring-cloud-system/spring-cloud-blog/xxl_job） |
+| Redis | `data/redis` | `/data` | AOF 持久化数据 |
+| PostgreSQL | `data/postgres` | `/var/lib/postgresql` | 评论库（spring-cloud-blog） |
+| Elasticsearch | `data/elasticsearch` | `/usr/share/elasticsearch/data` | 文章/评论索引 |
+| MongoDB | `data/mongodb` | `/data/db` | spring-cloud-common / spring-cloud-blog 集合 |
+| Nacos | `data/nacos` | `/home/nacos/logs` | 运行日志 |
+| XXL-JOB | `data/xxl-job` | `/data/applogs` | 调度任务日志 |
+| MinIO | `data/minio` | `/data` | 对象存储（私信图片/文件） |
 
-各组件命名卷与容器内路径：
+## 初始化时机
 
-| 组件 | 命名卷 | 容器内路径 |
-|------|--------|-----------|
-| MySQL | `mysql-data` | `/var/lib/mysql` |
-| Redis | `redis-data` | `/data` |
-| PostgreSQL | `pg-data` | `/var/lib/postgresql` |
-| Elasticsearch | `es-data` | `/usr/share/elasticsearch/data` |
-| MongoDB | `mongo-data` | `/data/db` |
-| Nacos | `nacos-logs` | `/home/nacos/logs` |
-| XXL-JOB | `xxl-job-logs` | `/data/applogs` |
+- 容器**首次启动**（对应数据目录为空）时，官方镜像自动执行 `docker-entrypoint-initdb.d` 初始化脚本（建库/建表/种子数据）。
+- **清卷重建**：删除 `data/{服务名}/` 目录后重启容器，即触发重新初始化（会丢该服务数据，谨慎操作）。
+- 日常 `docker compose down` / `up`（不清 data 目录）数据保留。
 
-> 如需查看/备份数据，使用 `docker volume inspect <卷名>` 或 `docker exec -it <容器> ...` 进入容器查看。
-> 若未来确实需要"数据直接落在项目目录以便拷走"，可改为绑定挂载到这里，但需同时更新 `.gitignore`。
+## 运维命令
+
+```bash
+# 查看/备份某服务数据
+docker exec -it blog-mysql mysql -uroot -proot -e "SHOW TABLES FROM \`spring-cloud-system\`;"
+docker exec -it blog-postgres psql -U postgres -d "spring-cloud-blog" -c "\dt"
+docker exec -it blog-mongodb mongosh -u root -p "${MONGO_INITDB_ROOT_PASSWORD}" --quiet --eval "db.getSiblingDB('spring-cloud-common').getCollectionNames()"
+
+# 清空某服务数据并重建（该服务数据丢失）
+rm -rf data/mysql
+docker compose -f script/docker/docker-compose.yml up -d mysql
+```

@@ -27,7 +27,7 @@ import java.util.Map;
  * <p>拦截 {@link OperationLog} 注解的方法，捕获请求 URL / 方法 / 关键入参（敏感字段脱敏）、
  * 响应结果摘要、耗时、操作人 ID（X-Login-Id）、客户端 IP。
  *
- * <p>落库策略：依赖 common-mongo 且配置 MongoDB 时，异步写入 {@code sca_log.operation_log}（不阻塞业务）；
+ * <p>落库策略：依赖 common-mongo 且配置 MongoDB 时，异步写入 {@code spring-cloud-common.common_operation_log}（不阻塞业务）；
  * 否则仅本地日志输出（快速诊断兜底）。
  */
 @Aspect

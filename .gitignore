@@ -85,6 +85,9 @@ desktop.ini
 *.pem
 *.key
 
+# ========== 基础设施运行时数据（docker bind mount，不提交） ==========
+script/data/
+
 # ========== 日志 ==========
 logs/
 *.log
@@ -110,9 +113,6 @@ coverage/
 
 # ========== Maven Wrapper（如引入） ==========
 .flattened-pom.xml
-
-# =========== OpenSpec =============
-openspec/
 
 # =========== Playwright MCP ================
 .playwright-mcp/

@@ -11,14 +11,14 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 文章草稿箱文档（sca_log.article_draft）。
+ * 文章草稿箱文档（spring-cloud-blog.blog_article_draft）。
  *
  * <p>字段对齐 {@code script/sql/mongodb/01-init-collections.js} 的 article_draft 契约：
  * 作者、标题、Markdown 原文、分类/标签、自动保存时间、时间戳；
  * {@code authorId + updateTime} 复合索引支撑"我的草稿"列表（作者隔离 + 更新时间倒序）。
  */
 @Data
-@Document(collection = "article_draft")
+@Document(collection = "blog_article_draft")
 @CompoundIndexes({
     @CompoundIndex(name = "idx_author_time", def = "{'authorId': 1, 'updateTime': -1}")
 })
