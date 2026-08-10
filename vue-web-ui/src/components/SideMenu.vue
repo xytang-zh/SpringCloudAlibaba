@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
  * 通用左侧菜单组件：由后端菜单树（MenuVO）驱动渲染。
- * - 公开布局：传平铺公开菜单（全部 menu_type=2），渲染为扁平菜单
- * - 个人主页：传分组菜单树（目录 menu_type=1 → 菜单 menu_type=2），渲染为分组菜单
- * - 折叠/展开由父布局按 useLayoutStore.sidebarCollapsed 控制容器宽度
+ * - 个人主页：传分组菜单树（目录 menuType='DIRECTORY' → 菜单 menuType='MENU'），渲染为分组菜单
+ * - 目录仅作为分组展示，点击不触发跳转（n-menu group 类型天然不响应路由跳转）
+ * - 侧栏固定显示，滚动由父布局容器控制（三段式布局，无折叠能力）
  */
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -12,7 +12,7 @@ import type { MenuVO } from '@sca/types'
 import { getIcon } from './icon-map'
 
 const props = defineProps<{
-  /** 菜单树（个人主页：目录→菜单两级；公开：平铺叶子） */
+  /** 菜单树（个人主页：DIRECTORY 目录→MENU 叶子两级） */
   menus: MenuVO[]
 }>()
 
@@ -29,18 +29,18 @@ function toOption(node: MenuVO): MenuOption {
   }
 }
 
-/** n-menu 选项：分组模式构建为 group 类型，平铺模式直接映射 */
+/** n-menu 选项：DIRECTORY 目录构建为 group 分组，MENU 菜单作为叶子 */
 const menuOptions = computed<MenuOption[]>(() => {
-  const groups = props.menus.filter((n) => n.menuType === 1 && n.children?.length)
+  const groups = props.menus.filter((n) => n.menuType === 'DIRECTORY' && n.children?.length)
   if (groups.length > 0) {
     return groups.map((g) => ({
       type: 'group' as const,
       label: g.menuName,
       key: g.id,
-      children: (g.children ?? []).filter((c) => c.menuType === 2).map(toOption)
+      children: (g.children ?? []).filter((c) => c.menuType === 'MENU').map(toOption)
     }))
   }
-  return props.menus.filter((n) => n.menuType === 2).map(toOption)
+  return props.menus.filter((n) => n.menuType === 'MENU').map(toOption)
 })
 
 /** 菜单选中：跳转到对应路由 */

@@ -56,8 +56,8 @@ async function submit() {
 </script>
 
 <template>
-  <div class="max-w-md mx-auto">
-    <n-card title="修改密码" class="rounded-2xl">
+  <div class="w-full">
+    <n-card title="修改密码" class="rounded-lg">
       <n-form label-placement="top">
         <n-form-item label="原密码">
           <n-input

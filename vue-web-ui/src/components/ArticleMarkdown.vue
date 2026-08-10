@@ -147,8 +147,8 @@ watch(
   --md-text: #1f2329;
   --md-muted: #6b7280;
   --md-border: #e4e4e7;
-  --md-teal: #0d9488;
-  --md-teal-bg: #f0fdfa;
+  --md-teal: #6366f1; /* 品牌主色 indigo-500，与全站一致 */
+  --md-teal-bg: #eef2ff; /* 品牌浅底 indigo-50 */
   --md-code-bg: #1e1e2e;
   --md-code-text: #cdd6f4;
   --md-link: #2563eb;

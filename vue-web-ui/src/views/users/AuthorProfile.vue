@@ -36,7 +36,9 @@ const { list, loading, hasMore } = useInfiniteScroll<ArticleVO>(
 
 onMounted(async () => {
   try {
-    author.value = await userApi.getUser(authorId)
+    // skipErrorHandler：游客场景用户详情接口 401 时跳过拦拦截器跳登录，
+    // 交由下方 catch 静默降级为 null 占位，不阻塞公开文章列表展示
+    author.value = await userApi.getUser(authorId, { skipErrorHandler: true })
   } catch {
     // 后端公开用户接口未就绪或游客无权限时静默降级，不阻塞文章列表展示
   }
@@ -58,7 +60,7 @@ async function onToggleFollow() {
   <div class="max-w-5xl mx-auto px-4 py-6 space-y-6">
     <!-- 作者信息卡 -->
     <template v-if="author">
-      <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+      <div class="bg-white rounded-lg border border-border shadow-card p-6">
         <div class="flex items-center gap-5">
           <n-avatar round :size="72" :src="author.avatar">
             {{ (author.nickname ?? author.username).charAt(0) }}
@@ -97,7 +99,7 @@ async function onToggleFollow() {
 
     <!-- 文章列表 -->
     <div>
-      <h2 class="text-xl font-semibold text-gray-800 mb-4">文章</h2>
+      <h2 class="page-title mb-4">文章</h2>
       <div v-if="list.length" class="space-y-4">
         <ArticleCard v-for="article in list" :key="article.id" :article="article" />
       </div>

@@ -1,6 +1,5 @@
 import { request } from '../index'
 import type {
-  CommentAuditDTO,
   CommentCreateDTO,
   CommentMyVO,
   CommentPageQuery,
@@ -22,7 +21,7 @@ export function pageComments(articleId: string, query: CommentPageQuery) {
 }
 
 /**
- * 发表评论（需登录，评论进入审核队列）。
+ * 发表评论（需登录，创建即对外可见）。
  * @param dto 评论内容与昵称快照
  */
 export function createComment(dto: CommentCreateDTO) {
@@ -48,6 +47,14 @@ export function toggleCommentLike(id: string) {
 }
 
 /**
+ * 删除评论（本人或管理员，软删并级联其二级回复）。
+ * @param id 评论 ID
+ */
+export function deleteComment(id: string) {
+  return request.delete<void>(`/api/comments/${id}`)
+}
+
+/**
  * 我的评论（需登录，按用户隔离）。
  * @param page 页码
  * @param size 每页条数
@@ -57,19 +64,10 @@ export function myComments(page = 1, size = 10) {
 }
 
 /**
- * 待审核评论列表（管理员）。
+ * 全量评论列表（管理员运营处置，含一级/二级，按时间倒序）。
  * @param page 页码
  * @param size 每页条数
  */
-export function pendingComments(page = 1, size = 10) {
-  return request.get<PageResult<CommentVO>>('/api/comments/pending', { params: { page, size } })
-}
-
-/**
- * 审核评论（管理员，2=通过 3=驳回）。
- * @param id 评论 ID
- * @param dto 审核结论
- */
-export function auditComment(id: string, dto: CommentAuditDTO) {
-  return request.post<void>(`/api/comments/${id}/audit`, dto)
+export function manageComments(page = 1, size = 10) {
+  return request.get<PageResult<CommentVO>>('/api/comments/manage', { params: { page, size } })
 }

@@ -58,10 +58,8 @@ async function save() {
 </script>
 
 <template>
-  <div class="max-w-3xl mx-auto">
-    <h2 class="text-xl font-semibold text-gray-800 mb-4">个人资料</h2>
-
-    <n-card class="rounded-2xl">
+  <div class="w-full">
+    <n-card class="rounded-lg">
       <template v-if="profile">
         <div class="space-y-5">
           <!-- 头像 -->

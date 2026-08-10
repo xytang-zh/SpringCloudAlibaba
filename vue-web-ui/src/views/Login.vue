@@ -11,7 +11,7 @@ import { createDiscreteApi } from 'naive-ui'
 import { useUserStore } from '@/store/user'
 import { authApi } from '@sca/api'
 import type { CaptchaVO } from '@sca/types'
-import { ImageOutline, LockClosedOutline, PersonOutline } from '@vicons/ionicons5'
+import { ImageOutline, LockClosedOutline, PersonOutline } from '@/components/icons'
 
 const { message } = createDiscreteApi(['message'])
 
@@ -276,15 +276,16 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  /* 品牌渐变（indigo→violet），与全站 indigo 主色同系 */
+  background: linear-gradient(135deg, #6366f1 0%, #7c3aed 100%);
 }
 .login-card {
   width: 420px;
   max-width: calc(100vw - 32px);
   padding: 40px;
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.15);
+  border-radius: 12px; /* --radius-lg */
+  box-shadow: 0 4px 16px rgba(24, 24, 27, 0.12); /* --shadow-pop */
 }
 .login-title {
   text-align: center;
@@ -293,12 +294,12 @@ onMounted(() => {
 .login-title h1 {
   margin: 0;
   font-size: 28px;
-  color: #1f2937;
+  color: #18181b; /* --text-1 */
 }
 .login-title p {
   margin: 6px 0 0;
   font-size: 13px;
-  color: #6b7280;
+  color: #71717a; /* --text-3 */
 }
 .login-switch {
   margin-top: 16px;

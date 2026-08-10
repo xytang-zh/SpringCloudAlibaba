@@ -1,7 +1,6 @@
 import { h } from 'vue'
 import {
   HomeOutline,
-  AlbumsOutline,
   PeopleOutline,
   StarOutline,
   TimeOutline,
@@ -11,12 +10,11 @@ import {
   CreateOutline,
   ThumbsUpOutline,
   ChatbubbleOutline,
-  GridOutline,
   PersonAddOutline,
-  ReaderOutline,
   CheckmarkDoneOutline,
   BarChartOutline,
-  PulseOutline
+  PulseOutline,
+  SearchOutline
 } from '@vicons/ionicons5'
 
 /**
@@ -25,10 +23,13 @@ import {
  */
 export const iconMap: Record<string, ReturnType<typeof h>> = {
   home: h(HomeOutline),
-  subscriptions: h(AlbumsOutline),
   follows: h(PeopleOutline),
   favorites: h(StarOutline),
   history: h(TimeOutline),
+  // 与后端 sys_menu.icon 值对齐的个人主页菜单 key（03-nacos-config 种子数据）
+  star: h(StarOutline),
+  people: h(PeopleOutline),
+  time: h(TimeOutline),
   person: h(PersonOutline),
   lock: h(LockClosedOutline),
   document: h(DocumentTextOutline),
@@ -36,12 +37,11 @@ export const iconMap: Record<string, ReturnType<typeof h>> = {
   edit: h(CreateOutline),
   'thumbs-up': h(ThumbsUpOutline),
   chatbubble: h(ChatbubbleOutline),
-  grid: h(GridOutline),
   'user-manage': h(PersonAddOutline),
-  audit: h(ReaderOutline),
   'comment-audit': h(CheckmarkDoneOutline),
   stats: h(BarChartOutline),
-  monitor: h(PulseOutline)
+  monitor: h(PulseOutline),
+  search: h(SearchOutline)
 }
 
 /** 根据 icon key 取图标 VNode（未命中返回 undefined） */

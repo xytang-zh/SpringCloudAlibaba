@@ -18,6 +18,8 @@ export interface UserVO {
   followCount?: number
   /** 粉丝数 */
   followerCount?: number
+  /** 获赞数（该用户所有文章被点赞总数） */
+  likeCount?: number
   /** 角色 ID（单角色，雪花 ID 为 string，禁止转 number） */
   roleId?: string
   /** 角色码（如 super_admin/admin/user） */
@@ -28,6 +30,10 @@ export interface UserVO {
   lastLoginTime?: string
   /** 最近登录 IP */
   lastLoginIp?: string
+  /** 登录失败计数（登录风控累计） */
+  failCount?: number
+  /** 锁定截止时间（null 表示未锁定，ISO 字符串） */
+  lockUntil?: string
   /** 创建时间 */
   createTime?: string
   /** 角色码列表（单角色场景仅含一个元素，兼容旧前端） */
@@ -76,7 +82,11 @@ export interface UserPageQuery {
   page: number
   /** 每页条数 */
   size: number
-  /** 关键字：模糊匹配用户名/昵称 */
+  /** 登录账号模糊匹配（独立查询） */
+  username?: string
+  /** 显示昵称模糊匹配（独立查询） */
+  nickname?: string
+  /** 关键字：模糊匹配用户名/昵称（兼容旧调用） */
   keyword?: string
   /** 账号状态过滤 */
   status?: number
@@ -84,6 +94,20 @@ export interface UserPageQuery {
   roleId?: number
   /** 排序字段（如 create_time_desc） */
   orderBy?: string
+}
+
+/** 角色实体（对齐后端 Role 实体出参，供用户管理角色下拉使用） */
+export interface RoleEntity {
+  /** 角色 ID（雪花 ID，为 string，禁止转 number） */
+  id: string
+  /** 角色编码（唯一，如 super_admin/admin/user） */
+  roleCode: string
+  /** 角色名称 */
+  roleName: string
+  /** 权限等级（999=超级管理员 99=管理员 10=用户） */
+  permissionLevel?: number
+  /** 备注 */
+  remark?: string
 }
 
 /** 角色视图对象 */
@@ -102,6 +126,9 @@ export interface RoleVO {
   remark?: string
 }
 
+/** 菜单类型（字符串枚举，对齐后端 system_menu.menu_type 列） */
+export type MenuType = 'DIRECTORY' | 'MENU' | 'BUTTON'
+
 /** 菜单视图对象（动态路由与菜单渲染的数据源，对齐后端 MenuVO） */
 export interface MenuVO {
   /** 菜单 ID（雪花 ID，为 string，禁止转 number） */
@@ -110,11 +137,11 @@ export interface MenuVO {
   parentId: string
   /** 菜单名称 */
   menuName: string
-  /** 类型：1=目录 2=菜单 3=按钮 */
-  menuType: number
+  /** 类型：DIRECTORY=目录（仅分组不跳转）MENU=菜单（承载跳转）BUTTON=按钮（权限点） */
+  menuType: MenuType
   /** 路由路径 */
   path?: string | null
-  /** 组件路径（懒加载导入用，如 dashboard/Profile） */
+  /** 组件路径（懒加载导入用，如 home/Profile、article/Write） */
   component?: string | null
   /** 权限标识（按钮级用，如 system:user:add） */
   perms?: string | null

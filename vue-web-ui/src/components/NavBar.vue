@@ -1,39 +1,93 @@
+<template>
+  <header class="h-14 bg-white rounded-lg border border-gray-200 shadow-sm sticky top-2.5 z-20">
+    <!-- grid 三列（1fr/auto/1fr）：左右各占 1fr 对称，搜索框在整页真实水平居中 -->
+    <div class="max-w-[1440px] mx-auto h-full px-4 grid grid-cols-[1fr_auto_1fr] items-center gap-x-4">
+      <!-- 左列：Blog 文本（左对齐，点击回首页） -->
+      <div class="justify-self-start">
+        <button class="text-xl font-bold text-gray-800 shrink-0 hover:text-indigo-600" @click="goHome">
+          Blog
+        </button>
+      </div>
+
+      <!-- 中列：搜索框（整页水平居中，max-w-md） -->
+      <div class="w-full min-w-0 max-w-md justify-self-center">
+        <n-input v-model:value="keyword" placeholder="搜索你感兴趣的内容…" size="small" round clearable class="search-input"
+          @keyup.enter="goSearch">
+          <template #prefix>
+            <n-icon :component="Search" class="text-gray-400" />
+          </template>
+        </n-input>
+      </div>
+
+      <!-- 右列：图标/头像区（右对齐，图标按钮 hover 统一品牌色） -->
+      <div class="flex items-center gap-1 shrink-0 justify-self-end nav-actions">
+        <n-button quaternary circle size="small" title="写文章" class="nav-icon-btn" @click="goWrite">
+          <template #icon>
+            <n-icon :component="Add" :size="20" />
+          </template>
+        </n-button>
+        <n-badge :value="msgUnread" :max="99" :show="msgUnread > 0" :offset="[6, 4]">
+          <n-button quaternary circle size="small" title="消息通知" class="nav-icon-btn" @click="goMessages">
+            <template #icon>
+              <n-icon :component="Notifications" :size="19" />
+            </template>
+          </n-button>
+        </n-badge>
+
+        <template v-if="isLoggedIn">
+          <!-- 已登录：头像悬浮展开下拉（个人信息卡片 + 快捷菜单），点击头像直达个人主页 -->
+          <n-dropdown trigger="hover" :options="dropdownOptions" @select="handleDropdown">
+            <n-button text title="个人主页" class="ml-1" @click="goProfile">
+              <n-avatar round size="small" :src="userStore.userInfo?.avatar">
+                {{ (userStore.userInfo?.nickname ?? userStore.userInfo?.username ?? 'U').charAt(0) }}
+              </n-avatar>
+            </n-button>
+          </n-dropdown>
+        </template>
+        <template v-else>
+          <!-- 未登录：登录按钮 -->
+          <n-button size="small" type="primary" ghost class="ml-1" @click="router.push('/login')">
+            登录
+          </n-button>
+        </template>
+      </div>
+    </div>
+  </header>
+</template>
+
 <script setup lang="ts">
 /**
- * CSDN 风格顶栏（全站统一）：汉堡折叠 + Blog 文本 + 搜索框 + Add/Alert/Chat 图标 + 头像/登录。
- * - 汉堡图标：折叠/展开左侧菜单（useLayoutStore.sidebarCollapsed），仅两栏布局页有效
+ * CSDN 风格顶栏（全站统一）：汉堡折叠 + Blog 文本 + 搜索框 + Add/Alert 图标 + 头像/登录。
  * - Blog 文本：点击回首页
- * - 搜索框：回车跳转 /search?q=
+ * - 搜索框：回车跳转 /search?q=；grid 三列布局整页水平居中
  * - Add：写文章（未登录先登录并携带 redirect 回跳）
- * - Alert：消息通知页 /messages
- * - Chat：私信/聊天页 /chats
- * - 头像：已登录点击进入个人主页 /dashboard；未登录展示「登录」按钮
+ * - Alert：消息通知页 /messages（未登录先登录并携带 redirect 回跳）
+ * - 头像：已登录悬浮展开下拉（个人信息卡片 头像/昵称/粉丝/关注/获赞 + 我的主页/我的关注/
+ *   我的收藏/退出 菜单），点击头像直达个人主页 /home（内部重定向 /home/profile）；
+ *   未登录展示「登录」按钮；「退出」清理登录态后整页刷新回首页
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, h, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { NAvatar } from 'naive-ui'
 import { useUserStore } from '@/store/user'
-import { useLayoutStore } from '@/store/layout'
-import { messageApi, chatApi } from '@sca/api'
-import { Menu, Add, Notifications, ChatbubbleEllipses } from '@vicons/ionicons5'
+import { messageApi } from '@sca/api'
+import { Add, Notifications, Search } from '@/components/icons'
+import { ROUTE } from '@/constants/routes'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
-const layoutStore = useLayoutStore()
 
 /** 是否已登录（token 非空即视为登录态，响应式） */
 const isLoggedIn = computed(() => userStore.token !== '')
 
 /** 站内消息未读数（顶栏红点） */
 const msgUnread = ref(0)
-/** 私信未读数（顶栏红点，汇总各会话未读） */
-const chatUnread = ref(0)
 
 /** 刷新顶栏未读红点（登录后拉取；路由变化时刷新，保证已读操作后红点联动） */
 async function refreshBadges() {
   if (!isLoggedIn.value) {
     msgUnread.value = 0
-    chatUnread.value = 0
     return
   }
   try {
@@ -41,25 +95,21 @@ async function refreshBadges() {
   } catch {
     // 忽略（未登录/网络异常保持现状）
   }
-  try {
-    const conversations = await chatApi.listConversations()
-    chatUnread.value = conversations.reduce((sum, conv) => sum + conv.unreadCount, 0)
-  } catch {
-    // 忽略
-  }
 }
 
-onMounted(refreshBadges)
+onMounted(() => {
+  refreshBadges()
+  // 已登录则预拉取完整资料（含粉丝/关注/获赞统计），供头像下拉卡片展示
+  if (isLoggedIn.value) {
+    userStore.fetchProfile().catch(() => {
+      // 统计拉取失败静默，卡片以 0 兜底，不影响顶栏主体
+    })
+  }
+})
 watch(() => route.path, refreshBadges)
 
 /** 搜索关键字（回车触发搜索） */
 const keyword = ref('')
-
-/** 折叠/展开左侧菜单（汉堡图标） */
-function toggleSidebar() {
-  layoutStore.toggleSidebar()
-  keyword.value = ''
-}
 
 /** 跳转博客首页 */
 function goHome() {
@@ -78,10 +128,10 @@ function goSearch() {
 /** 写文章：未登录先登录并携带 redirect，登录成功后回跳 */
 function goWrite() {
   if (!isLoggedIn.value) {
-    router.push({ path: '/login', query: { redirect: '/dashboard/write' } })
+    router.push({ path: '/login', query: { redirect: '/home/write' } })
     return
   }
-  router.push('/dashboard/write')
+  router.push('/home/write')
 }
 
 /** 消息通知页：未登录引导登录 */
@@ -93,90 +143,96 @@ function goMessages() {
   router.push('/messages')
 }
 
-/** 私信/聊天页：未登录引导登录 */
-function goChats() {
-  if (!isLoggedIn.value) {
-    router.push({ path: '/login', query: { redirect: '/chats' } })
-    return
-  }
-  router.push('/chats')
+/** 点击头像直达个人主页（内部重定向到 /home/profile） */
+function goProfile() {
+  router.push(ROUTE.HOME_CENTER)
 }
 
-/** 跳转个人主页 */
-function goProfile() {
-  router.push('/dashboard')
+/** 当前用户完整资料（含粉丝/关注/获赞统计，来自 /api/blog/users/me/mine） */
+const profile = computed(() => userStore.profile)
+
+/** 头像地址（优先取完整资料头像，退化为登录态头像） */
+const avatarSrc = computed(() => profile.value?.avatar ?? userStore.userInfo?.avatar)
+
+/** 显示昵称（完整资料 → 登录态昵称 → 账号） */
+const nicknameText = computed(
+  () => profile.value?.nickname ?? userStore.userInfo?.nickname ?? userStore.userInfo?.username ?? ''
+)
+
+/** 统计列渲染（缺失以 0 兜底） */
+function statCell(label: string, value: number | undefined) {
+  return h('div', { class: 'flex-1' }, [
+    h('div', { class: 'text-base font-semibold text-gray-800' }, String(value ?? 0)),
+    h('div', { class: 'text-xs text-gray-500' }, label)
+  ])
+}
+
+/**
+ * 头像下拉菜单：首项为「个人信息卡片」（render 自定义，不触发 select），
+ * 分隔线后为快捷菜单项（key 供 handleDropdown 分发）。
+ * @note naive-ui 2.44 的 Dropdown 无 #header 插槽，故用 type: 'render' 首个 option 承载信息卡片。
+ */
+const dropdownOptions = computed(() => [
+  {
+    key: 'info',
+    type: 'render',
+    render: () =>
+      h('div', { class: 'w-60' }, [
+        h('div', { class: 'flex items-center gap-3' }, [
+          h(NAvatar, { round: true, size: 'large', src: avatarSrc.value }, {
+            default: () => (nicknameText.value.charAt(0) || 'U')
+          }),
+          h('div', { class: 'min-w-0' }, [
+            h('div', { class: 'text-sm font-medium text-gray-800 truncate' }, nicknameText.value)
+          ])
+        ]),
+        h('div', { class: 'flex items-center justify-between mt-3 text-center' }, [
+          statCell('粉丝', profile.value?.followerCount),
+          statCell('关注', profile.value?.followCount),
+          statCell('获赞', profile.value?.likeCount)
+        ])
+      ])
+  },
+  { type: 'divider', key: 'd1' },
+  { label: '我的主页', key: 'profile' },
+  { label: '我的关注', key: 'follows' },
+  { label: '我的收藏', key: 'favorites' },
+  { type: 'divider', key: 'd2' },
+  { label: '退出', key: 'logout' }
+])
+
+/** 处理头像下拉菜单选择：按 key 跳转对应页面或登出 */
+function handleDropdown(key: string) {
+  if (key === 'profile') {
+    router.push(ROUTE.PROFILE)
+  } else if (key === 'follows') {
+    router.push(ROUTE.FOLLOWS)
+  } else if (key === 'favorites') {
+    router.push(ROUTE.FAVORITES)
+  } else if (key === 'logout') {
+    handleLogout()
+  }
+}
+
+/** 登出：清理登录态并整页刷新回博客首页（整页重载以重置角色菜单等前端状态） */
+async function handleLogout() {
+  await userStore.logout()
+  window.location.href = '/'
 }
 </script>
 
-<template>
-  <header class="h-14 bg-white border-b border-gray-200 sticky top-0 z-20">
-    <div class="max-w-[1440px] mx-auto h-full px-4 flex items-center gap-3">
-      <!-- 汉堡图标：折叠/展开左侧菜单 -->
-      <n-button
-        quaternary
-        circle
-        size="small"
-        class="shrink-0"
-        title="折叠/展开菜单"
-        @click="toggleSidebar"
-      >
-        <template #icon>
-          <n-icon :component="Menu" :size="20" />
-        </template>
-      </n-button>
+<style scoped>
+/* 顶栏图标按钮 hover：品牌色图标 + 浅品牌底（与全站 indigo 主题一致） */
+.nav-icon-btn:hover :deep(.n-button__icon) {
+  color: var(--brand-pressed, #4f46e5);
+}
 
-      <!-- Blog 文本：点击回首页 -->
-      <button class="text-xl font-bold text-gray-800 shrink-0 hover:text-indigo-600" @click="goHome">
-        Blog
-      </button>
+.nav-actions .n-button--quaternary:hover {
+  background: var(--brand-bg, #eef2ff);
+}
 
-      <!-- 搜索框 -->
-      <div class="flex-1 max-w-md">
-        <n-input
-          v-model:value="keyword"
-          placeholder="搜索你感兴趣的内容…"
-          size="small"
-          round
-          clearable
-          @keyup.enter="goSearch"
-        />
-      </div>
-
-      <!-- 右侧操作区 -->
-      <div class="flex items-center gap-2 shrink-0">
-        <n-button quaternary circle size="small" title="写文章" @click="goWrite">
-          <template #icon>
-            <n-icon :component="Add" :size="20" />
-          </template>
-        </n-button>
-        <n-badge :value="msgUnread" :max="99" :show="msgUnread > 0" :offset="[6, 4]">
-          <n-button quaternary circle size="small" title="消息通知" @click="goMessages">
-            <template #icon>
-              <n-icon :component="Notifications" :size="19" />
-            </template>
-          </n-button>
-        </n-badge>
-        <n-badge :value="chatUnread" :max="99" :show="chatUnread > 0" :offset="[6, 4]">
-          <n-button quaternary circle size="small" title="私信" @click="goChats">
-            <template #icon>
-              <n-icon :component="ChatbubbleEllipses" :size="19" />
-            </template>
-          </n-button>
-        </n-badge>
-
-        <template v-if="isLoggedIn">
-          <!-- 已登录：头像点击进入个人主页 -->
-          <n-button title="个人主页" @click="goProfile">
-            <n-avatar round size="small" :src="userStore.userInfo?.avatar">
-              {{ (userStore.userInfo?.nickname ?? userStore.userInfo?.username ?? 'U').charAt(0) }}
-            </n-avatar>
-          </n-button>
-        </template>
-        <template v-else>
-          <!-- 未登录：登录按钮 -->
-          <n-button size="small" type="primary" ghost @click="router.push('/login')">登录</n-button>
-        </template>
-      </div>
-    </div>
-  </header>
-</template>
+/* 搜索框聚焦时边框品牌色（Naive UI 已处理，此处兜底 hover 提亮） */
+.search-input:hover :deep(.n-input__border) {
+  border-color: var(--brand-hover, #818cf8);
+}
+</style>

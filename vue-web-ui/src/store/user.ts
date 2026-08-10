@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { authApi, menuApi } from '@sca/api'
+import { authApi, menuApi, userApi } from '@sca/api'
 import { getToken, setToken, clearToken } from '@sca/utils'
-import type { LoginDTO, LoginVO, RegisterDTO, UserInfoVO, MenuVO } from '@sca/types'
+import type { LoginDTO, LoginVO, RegisterDTO, UserInfoVO, MenuVO, UserVO } from '@sca/types'
 
 /** 刷新令牌存储键（与 @sca/utils 的 KEY 保持一致的语义） */
 const REFRESH_TOKEN_KEY = 'refresh_token'
@@ -21,6 +21,12 @@ export const useUserStore = defineStore('user', () => {
   const roles = ref<string[]>([])
   /** 当前用户可见的个人主页菜单树（登录后从 /menus/my 拉取，驱动左侧菜单与动态路由） */
   const menus = ref<MenuVO[]>([])
+  /**
+   * 当前用户完整资料（含粉丝/关注/获赞统计，来自 /api/blog/users/me/mine）。
+   * 与 userInfo（/api/auth/me）分离：userInfo 仅有基础信息，profile 承载社交统计，
+   * 供顶栏头像下拉卡片与个人主页复用，避免各自重复请求。
+   */
+  const profile = ref<UserVO | null>(null)
 
   /**
    * 保存登录态：统一处理 Bearer 前缀，并落盘到 localStorage。
@@ -79,10 +85,23 @@ export const useUserStore = defineStore('user', () => {
     return menus.value
   }
 
-  /** 登出：通知服务端会话失效，无论是否成功都清理本地登录态 */
+  /**
+   * 拉取当前用户完整资料（含粉丝/关注/获赞统计），供顶栏头像下拉卡片与个人主页复用。
+   * @returns 用户资料
+   */
+  async function fetchProfile() {
+    profile.value = await userApi.getMyProfile()
+    return profile.value
+  }
+
+  /**
+   * 登出：通知服务端会话失效，无论是否成功都清理本地登录态。
+   * @note 网关对已失效会话的 logout 请求返回 401（登录态失效码），属正常预期；
+   *       使用 skipErrorHandler 跳过统一拦截，避免被重定向登录页，由本方法统一清理并返回首页。
+   */
   async function logout() {
     try {
-      await authApi.logout()
+      await authApi.logout({ skipErrorHandler: true })
     } finally {
       reset()
     }
@@ -94,6 +113,7 @@ export const useUserStore = defineStore('user', () => {
     userInfo.value = null
     roles.value = []
     menus.value = []
+    profile.value = null
     clearToken()
     localStorage.removeItem(REFRESH_TOKEN_KEY)
   }
@@ -103,10 +123,12 @@ export const useUserStore = defineStore('user', () => {
     userInfo,
     roles,
     menus,
+    profile,
     loginByAccount,
     register,
     fetchUserInfo,
     fetchMenus,
+    fetchProfile,
     logout,
     reset
   }

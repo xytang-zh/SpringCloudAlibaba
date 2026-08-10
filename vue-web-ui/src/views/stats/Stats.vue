@@ -18,11 +18,10 @@ const summary = ref<{ userCount: number; onlineCount: number; newArticleCount: n
   newArticleCount: 0
 })
 
-/** 文章统计（现有接口） */
+/** 文章统计（现有接口，无审核环节） */
 interface ArticleStats {
   totalArticles: number
   publishedArticles: number
-  pendingArticles: number
   draftArticles: number
   totalLikes: number
   totalFavorites: number
@@ -47,7 +46,6 @@ const summaryCards = [
 const articleCards = [
   { key: 'totalArticles', label: '文章总数', color: 'text-indigo-600' },
   { key: 'publishedArticles', label: '已发布', color: 'text-green-600' },
-  { key: 'pendingArticles', label: '待审核', color: 'text-amber-600' },
   { key: 'draftArticles', label: '草稿', color: 'text-gray-600' },
   { key: 'totalLikes', label: '总点赞', color: 'text-rose-600' },
   { key: 'totalFavorites', label: '总收藏', color: 'text-sky-600' }
@@ -73,9 +71,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="max-w-4xl mx-auto">
-    <div class="flex items-center justify-between mb-4">
-      <h2 class="text-xl font-semibold text-gray-800">数据统计</h2>
+  <div class="w-full">
+    <div class="flex items-center justify-end mb-4">
       <n-radio-group :value="range" @update:value="loadSummary">
         <n-radio-button v-for="opt in rangeOptions" :key="opt.value" :value="opt.value">
           {{ opt.label }}
@@ -88,7 +85,7 @@ onMounted(async () => {
       <div
         v-for="card in summaryCards"
         :key="card.key"
-        class="bg-white rounded-xl border border-gray-100 p-5 text-center"
+        class="bg-white rounded-lg border border-border shadow-card p-5 text-center"
       >
         <n-text class="text-3xl font-bold block mb-1" :class="card.color">
           {{ summary[card.key] }}
@@ -98,12 +95,12 @@ onMounted(async () => {
     </div>
 
     <!-- 文章维度统计 -->
-    <h3 class="text-base font-semibold text-gray-700 mb-3">文章统计</h3>
+    <h3 class="section-title mb-3">文章统计</h3>
     <div v-if="stats" class="grid grid-cols-2 md:grid-cols-3 gap-4">
       <div
         v-for="card in articleCards"
         :key="card.key"
-        class="bg-white rounded-xl border border-gray-100 p-5 text-center"
+        class="bg-white rounded-lg border border-border shadow-card p-5 text-center"
       >
         <n-text class="text-3xl font-bold block mb-1" :class="card.color">
           {{ stats[card.key] }}

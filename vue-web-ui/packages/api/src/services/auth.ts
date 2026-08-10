@@ -1,4 +1,4 @@
-import { request } from '../index'
+import { request, type RequestConfig } from '../index'
 import type { CaptchaVO, LoginDTO, LoginVO, PasswordUpdateDTO, RegisterDTO, UserInfoVO } from '@sca/types'
 
 /**
@@ -27,9 +27,14 @@ export function register(dto: RegisterDTO) {
   return request.post<LoginVO>('/api/auth/register', dto)
 }
 
-/** 登出（使服务端会话失效，前端同步清理本地登录态） */
-export function logout() {
-  return request.post<void>('/api/auth/logout')
+/**
+ * 登出（使服务端会话失效，前端同步清理本地登录态）。
+ * @param config 请求配置——登出时建议传 { skipErrorHandler: true }：
+ *               网关对已失效会话返回 401 属正常预期，跳过统一拦截可避免被重定向到登录页，
+ *               由 store 自行清理登录态并跳转首页。
+ */
+export function logout(config?: RequestConfig) {
+  return request.post<void>('/api/auth/logout', undefined, config)
 }
 
 /** 当前登录用户信息（用于路由守卫与顶栏展示） */

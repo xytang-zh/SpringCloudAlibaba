@@ -1,0 +1,13 @@
+/**
+ * 全站公共样式（非 UnoCSS 原子类覆盖的少数全局规则）。
+ * @description 搜索高亮（renderHighlight 渲染的 <mark>）等跨页公共样式收敛于此，
+ * 避免各页面重复维护 scoped 版本。
+ */
+
+/* 搜索命中高亮：浅黄底 + 深棕字，与 renderHighlight 输出的 .search-highlight 类对应 */
+.search-highlight {
+  background: #fde68a;
+  color: #92400e;
+  border-radius: 2px;
+  padding: 0 1px;
+}

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 消息通知页：站内信列表（评论/回复/点赞/收藏/订阅专栏/关注）。
+ * 消息通知页：站内信列表（评论/回复/点赞/收藏/关注）。
  * @description 分页加载 + 未读高亮 + 单条/全部已读 + 点击跳转目标。
  */
 import { onMounted, ref } from 'vue'
@@ -30,7 +30,6 @@ const EVENT_TEXT: Record<string, string> = {
   REPLY: '回复了你的评论',
   LIKE: '点赞了你的文章',
   FAVORITE: '收藏了你的文章',
-  SUBSCRIBE_COLUMN: '订阅了你的专栏',
   FOLLOW: '关注了你'
 }
 
@@ -83,14 +82,12 @@ async function markAllRead() {
   message.success('已全部标记为已读')
 }
 
-/** 按目标类型跳转：文章详情 / 用户主页 / 专栏（dashboard） */
+/** 按目标类型跳转：文章详情 / 用户主页；未知类型不跳转（兜底，避免崩溃） */
 function navigateTo(item: MessageVO) {
   if (item.targetType === 'ARTICLE') {
     router.push(`/articles/${item.targetId}`)
   } else if (item.targetType === 'USER') {
     router.push(`/users/${item.targetId}`)
-  } else if (item.targetType === 'COLUMN') {
-    router.push('/dashboard/columns')
   }
 }
 
@@ -113,7 +110,7 @@ onMounted(() => {
 <template>
   <div class="max-w-4xl mx-auto px-4 py-6">
     <div class="flex items-center justify-between mb-4">
-      <h2 class="text-xl font-semibold text-gray-800">
+      <h2 class="page-title">
         消息通知
         <n-tag v-if="unreadCount > 0" type="error" size="small" round class="ml-2">
           {{ unreadCount }} 条未读
@@ -130,8 +127,8 @@ onMounted(() => {
       <div
         v-for="item in messages"
         :key="item.id"
-        class="rounded-xl px-4 py-3 cursor-pointer transition-colors flex items-start gap-3"
-        :class="item.isRead ? 'bg-white hover:bg-gray-50' : 'bg-blue-50 hover:bg-blue-100'"
+        class="rounded-lg px-4 py-3 cursor-pointer transition-colors flex items-start gap-3"
+        :class="item.isRead ? 'bg-white hover:bg-gray-50' : 'bg-brand-bg hover:bg-brand-bg'"
         @click="openMessage(item)"
       >
         <n-avatar round size="small" :src="item.senderAvatar || undefined">

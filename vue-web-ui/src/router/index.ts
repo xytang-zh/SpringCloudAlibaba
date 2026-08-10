@@ -3,16 +3,17 @@ import { getToken } from '@sca/utils'
 import type { MenuVO } from '@sca/types'
 
 /**
- * 路由表（CSDN 风格重构后，个人主页采用动态路由）：
- * - 公开两栏页（PublicLayout：顶栏 + 左侧菜单 + 内容）：首页/订阅/关注/收藏/历史/搜索
- * - 独立布局页（PublicLayout 内，meta.showSideMenu=false 隐藏左侧菜单，保留顶栏）：详情/作者主页/消息/私信
+ * 路由表（CSDN 风格单栏，个人主页采用动态路由）：
+ * - 公开单栏页（PublicLayout：顶栏 + 内容）：首页/搜索
+ * - 独立布局页（PublicLayout 内，保留顶栏）：详情/作者主页/消息
  * - 登录页独立布局
  * - 个人主页（DashboardLayout，requiresAuth）为动态路由：登录后按 /menus/my 返回的菜单树
- *   addRoute 注册，未分配的角色无法访问对应页面
+ *   addRoute 注册为 /home 前缀，未分配的角色无法访问对应页面
+ * - 关注/收藏/历史已收敛到个人主页（/home/follows 等），不再提供公开路由
  * 页面组件一律懒加载（() => import），保证首屏只加载所需 chunk。
  */
 const routes: RouteRecordRaw[] = [
-  // ============ 公开布局：博客前台（两栏），游客可访问 ============
+  // ============ 公开布局：博客前台（单栏），游客可访问 ============
   {
     path: '/',
     component: () => import('@/layouts/PublicLayout.vue'),
@@ -24,59 +25,29 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '首页' }
       },
       {
-        path: 'subscriptions',
-        name: 'Subscriptions',
-        component: () => import('@/views/Subscriptions.vue'),
-        meta: { title: '订阅' }
-      },
-      {
-        path: 'follows',
-        name: 'Follows',
-        component: () => import('@/views/Follows.vue'),
-        meta: { title: '关注' }
-      },
-      {
-        path: 'favorites',
-        name: 'Favorites',
-        component: () => import('@/views/Favorites.vue'),
-        meta: { title: '收藏' }
-      },
-      {
-        path: 'history',
-        name: 'History',
-        component: () => import('@/views/History.vue'),
-        meta: { title: '历史' }
-      },
-      {
         path: 'search',
         name: 'Search',
         component: () => import('@/views/Search.vue'),
         meta: { title: '搜索' }
       },
-      // ============ 独立布局页：保留顶栏，隐藏公开左侧菜单 ============
+      // ============ 独立布局页：保留顶栏 ============
       {
         path: 'articles/:id',
         name: 'ArticleDetail',
         component: () => import('@/views/ArticleDetail.vue'),
-        meta: { title: '文章详情', showSideMenu: false }
+        meta: { title: '文章详情' }
       },
       {
         path: 'users/:id',
         name: 'AuthorProfile',
         component: () => import('@/views/users/AuthorProfile.vue'),
-        meta: { title: '作者主页', showSideMenu: false }
+        meta: { title: '作者主页' }
       },
       {
         path: 'messages',
         name: 'Messages',
         component: () => import('@/views/Messages.vue'),
-        meta: { title: '消息通知', showSideMenu: false }
-      },
-      {
-        path: 'chats',
-        name: 'Chats',
-        component: () => import('@/views/Chats.vue'),
-        meta: { title: '私信', showSideMenu: false }
+        meta: { title: '消息通知' }
       }
     ]
   },
@@ -103,43 +74,60 @@ const router = createRouter({
 })
 
 /**
- * 个人主页视图组件懒加载映射（import.meta.glob 静态收集 dashboard 下所有页面，
- * 供动态路由按后端菜单的 component 字段（如 dashboard/Profile）懒加载对应组件）。
+ * 个人主页视图组件懒加载映射（import.meta.glob 静态收集 views 下所有业务域页面，
+ * 供动态路由按后端菜单的 component 字段（如 home/Profile）懒加载对应组件）。
  */
-const dashboardViews = import.meta.glob('../views/dashboard/*.vue')
+const serviceViewLoaders = import.meta.glob('../views/**/*.vue')
 
 /**
  * 按菜单 component 字段返回懒加载函数。
- * @param component 后端菜单的组件路径（如 dashboard/Profile）
+ * @param component 后端菜单的组件路径（如 home/Profile）
  * @returns 懒加载组件；未命中时回退到个人资料页，避免动态路由指向不存在组件
  */
-function lazyDashboardView(component: string) {
+function lazyServiceView(component: string) {
   const viewKey = `../views/${component}.vue`
-  const loader = dashboardViews[viewKey]
-  return loader ?? (() => import('@/views/dashboard/Profile.vue'))
-}
-
-/** 由路由 path 生成唯一路由名（如 /dashboard/profile → Dashboard-profile） */
-function toRouteName(path: string): string {
-  const seg = path.replace(/^\/+/, '').replace(/\/+/g, '-')
-  return `Dashboard-${seg}`
+  const loader = serviceViewLoaders[viewKey]
+  return loader ?? (() => import('@/views/home/Profile.vue'))
 }
 
 /**
- * 从个人主页菜单树中提取叶子菜单（menu_type=2），生成 dashboard 子路由。
- * 目录（menu_type=1）仅作为分组渲染，不生成路由。
+ * 由后端菜单完整 path 生成个人中心路由名（PascalCase 层级前缀）。
+ * @example /home/profile → HomeProfile; /home/favorites → HomeFavorites
+ * @note 去掉 /home 命名空间前缀，各段大写首字母后拼接，保证 name 唯一且可读
+ *       （对齐企业级 Route Name 规范：PascalCase，不以连字符拼接）。
+ */
+function toRouteName(path: string): string {
+  const seg = path
+    .replace(/^\/+/, '')
+    .replace(/^home\/?/i, '')
+    .split(/[/-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join('')
+  return seg ? `Home${seg}` : 'HomeCenter'
+}
+
+/**
+ * 从个人主页菜单树中提取叶子菜单（menuType='MENU'），生成 /home 子路由。
+ * 目录（menuType='DIRECTORY'）仅作为分组渲染，不生成路由。
  */
 function buildDashboardChildren(menus: MenuVO[]): RouteRecordRaw[] {
   const children: RouteRecordRaw[] = []
+  // 编辑器类页面：不套统一卡片，保持宽幅（对应 DashboardLayout 的 meta.noCard 判断）
+  const noCardComponents = new Set(['article/Write', 'article/Drafts'])
   const walk = (nodes: MenuVO[]): void => {
     for (const node of nodes) {
-      if (node.menuType === 2 && node.component && node.path) {
+      if (node.menuType === 'MENU' && node.component && node.path) {
         children.push({
-          // 后端 path 为完整 /dashboard/xxx，作为父路由子路由取相对部分
-          path: node.path.replace(/^\/dashboard\/?/, ''),
+          // 后端 path 为完整 /home/xxx，作为父路由子路由取相对部分
+          path: node.path.replace(/^\/home\/?/, ''),
           name: toRouteName(node.path),
-          component: lazyDashboardView(node.component),
-          meta: { title: node.menuName, requiresAuth: true }
+          component: lazyServiceView(node.component),
+          meta: {
+            title: node.menuName,
+            requiresAuth: true,
+            noCard: noCardComponents.has(node.component)
+          }
         })
       }
       if (node.children?.length) {
@@ -153,23 +141,30 @@ function buildDashboardChildren(menus: MenuVO[]): RouteRecordRaw[] {
 
 /**
  * 确保个人主页动态路由已注册（幂等）：
- * 未注册时拉取当前用户菜单树并 addRoute 注入 dashboard 父路由与其子路由。
+ * 未注册时拉取当前用户菜单树并 addRoute 注入 /home 父路由与其子路由。
+ * 路由 name 用 HomeCenter，避开公开首页已占用的 Home。
  */
-async function ensureDynamicRoutes() {
-  if (router.hasRoute('Dashboard')) {
+export async function ensureDynamicRoutes() {
+  if (router.hasRoute('HomeCenter')) {
     return
   }
   const { useUserStore } = await import('@/store/user')
   const userStore = useUserStore()
   if (userStore.menus.length === 0) {
-    await userStore.fetchMenus()
+    try {
+      await userStore.fetchMenus()
+    } catch (err) {
+      // 菜单拉取失败：不阻断导航，仍注册空的 /home 父路由，
+      // 由守卫按「登录态不可用」降级到登录页，避免导航中断
+      console.error('[router] 拉取个人主页菜单失败，注册空 /home 路由:', err)
+    }
   }
   router.addRoute({
-    path: '/dashboard',
-    name: 'Dashboard',
+    path: '/home',
+    name: 'HomeCenter',
     component: () => import('@/layouts/DashboardLayout.vue'),
     meta: { requiresAuth: true },
-    redirect: '/dashboard/profile',
+    redirect: '/home/profile',
     children: buildDashboardChildren(userStore.menus)
   })
 }
@@ -177,9 +172,9 @@ async function ensureDynamicRoutes() {
 /**
  * 全局前置守卫：按「登录态 → 动态路由 → 角色」三级拦截。
  * - 进受保护页（requiresAuth）但无 Token → 跳登录页并携带 redirect 便于登录后回跳
- * - 进入个人主页（/dashboard）时确保动态路由已注册（登录后首次进入才注册），
+ * - 进入个人主页（/home）时确保动态路由已注册（登录后首次进入才注册），
  *   未分配菜单的角色不会注册对应路由，直接输 URL 会命中兜底重定向
- * - 公开菜单页（首页/订阅/关注/收藏/历史/搜索）无 requiresAuth，游客直接可达
+ * - 公开页（首页/搜索/详情/作者主页/消息）无 requiresAuth，游客直接可达
  */
 router.beforeEach(async (to) => {
   document.title = to.meta.title ? `${to.meta.title} - Sca 博客` : 'Sca 博客'
@@ -190,10 +185,20 @@ router.beforeEach(async (to) => {
   }
 
   // 2. 进入个人主页前确保动态路由已注册（登录后首次进入才注册）
-  if (getToken() && to.path.startsWith('/dashboard') && !router.hasRoute('Dashboard')) {
-    await ensureDynamicRoutes()
-    // 动态路由刚注册，重新导航一次让新路由生效
-    return to.fullPath
+  //    注意：/home/* 未注册时会被兜底路由 redirect:'/' 抢先，守卫里 to.path 已是 '/'，
+  //    需用 to.redirectedFrom 还原原始目标路径，否则动态路由永远无法首次注册。
+  const originalPath = to.redirectedFrom?.path ?? to.path
+  if (getToken() && originalPath.startsWith('/home') && !router.hasRoute('HomeCenter')) {
+    try {
+      await ensureDynamicRoutes()
+    } catch (err) {
+      // 动态路由注册失败（预注册未覆盖的边界场景）：降级到登录页，
+      // 替代未捕获异常导致的导航中断（点击入口无反应）
+      console.error('[router] 动态路由注册失败，跳转登录页:', err)
+      return { path: '/login', query: { redirect: to.fullPath } }
+    }
+    // 动态路由刚注册，重新导航一次让新路由生效（回到原始 /home/xxx 而非 '/'）
+    return to.redirectedFrom?.fullPath ?? to.fullPath
   }
 
   // 3. 角色拦截：带 meta.roles 的页面（存量静态路由）校验用户角色
@@ -213,7 +218,7 @@ router.beforeEach(async (to) => {
     const hasRole = userStore.roles.some((r) => roles.includes(r))
     if (!hasRole) {
       // 无权限：回退到个人资料页，避免停留在无权限页面
-      return { path: '/dashboard/profile' }
+      return { path: '/home/profile' }
     }
   }
 

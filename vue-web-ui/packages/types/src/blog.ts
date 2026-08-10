@@ -22,9 +22,7 @@ export interface ArticleVO {
   coverImage?: string
   /** 作者 ID（雪花 ID，为 string，禁止转 number） */
   authorId: string
-  /** 所属专栏 ID（雪花 ID，为 string，禁止转 number） */
-  columnId?: string
-  /** 1=草稿 2=待审核 3=已发布 4=已驳回 */
+  /** 1=草稿 3=已发布（无审核环节，发布即生效） */
   status?: number
   /** 浏览量 */
   views: number
@@ -52,14 +50,16 @@ export interface ArticleDetailVO {
   coverImage?: string
   /** 作者 ID（雪花 ID，为 string，禁止转 number） */
   authorId: string
-  /** 所属专栏 ID（雪花 ID，为 string，禁止转 number） */
-  columnId?: string
   /** 浏览量 */
   views: number
   /** 点赞数 */
   likes: number
   /** 收藏数 */
   favorites: number
+  /** 当前用户是否已点赞（登录时标注，游客恒为 false） */
+  liked?: boolean
+  /** 当前用户是否已收藏（登录时标注，游客恒为 false） */
+  favorited?: boolean
   /** 评论数 */
   comments: number
   /** 发布时间 */
@@ -78,42 +78,8 @@ export interface ArticleCreateDTO {
   slug?: string
   /** 封面图 URL */
   coverImage?: string
-  /** 所属专栏 ID */
-  columnId?: string
   /** 1=草稿 3=发布（默认发布） */
   status?: 1 | 3
-}
-
-/** 专栏视图对象 */
-export interface ColumnVO {
-  /** 专栏 ID（雪花 ID，为 string，禁止转 number） */
-  id: string
-  /** 创建者用户 ID（雪花 ID，为 string，禁止转 number） */
-  userId: string
-  /** 专栏名称 */
-  name: string
-  /** 专栏简介 */
-  description?: string
-  /** 封面图 URL */
-  coverImage?: string
-  /** 文章数 */
-  articleCount: number
-  /** 订阅数 */
-  subscribeCount: number
-  /** 当前用户是否已订阅 */
-  subscribed?: boolean
-  /** 创建时间 */
-  createTime?: string
-}
-
-/** 专栏创建入参 */
-export interface ColumnCreateDTO {
-  /** 专栏名称 */
-  name: string
-  /** 专栏简介 */
-  description?: string
-  /** 封面图 URL */
-  coverImage?: string
 }
 
 /** 评论分页查询入参 */
@@ -144,6 +110,8 @@ export interface CommentVO {
   likeCount: number
   /** 当前用户是否已点赞 */
   liked?: boolean
+  /** 当前用户是否评论本人（供前端展示删除入口） */
+  mine?: boolean
   /** 创建时间 */
   createdAt: string
 }
@@ -180,12 +148,6 @@ export interface CommentReplyDTO {
   avatar?: string
 }
 
-/** 评论审核入参 */
-export interface CommentAuditDTO {
-  /** 2=通过 3=驳回 */
-  status: 2 | 3
-}
-
 /** 我的评论出参（个人中心"我的回答"列表） */
 export interface CommentMyVO {
   /** 评论 ID（雪花 ID，为 string，禁止转 number） */
@@ -198,7 +160,7 @@ export interface CommentMyVO {
   content: string
   /** 点赞数 */
   likeCount: number
-  /** 1=待审核 2=已审核 3=已驳回 */
+  /** 2=已审核（对外可见，评论创建即生效，无审核环节） */
   status: number
   /** 创建时间 */
   createdAt: string

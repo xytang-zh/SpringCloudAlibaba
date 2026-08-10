@@ -1,0 +1,49 @@
+<script setup lang="ts">
+/**
+ * 我点赞的文章列表（用户中心"点赞"页）：分页展示当前用户点赞过的文章，复用首页 ArticleCard。
+ */
+import { onMounted, ref } from 'vue'
+import { articleApi } from '@sca/api'
+import ArticleCard from '@/components/ArticleCard.vue'
+import type { ArticleVO } from '@sca/types'
+
+/** 点赞文章列表 */
+const articles = ref<ArticleVO[]>([])
+/** 总数（分页用） */
+const total = ref(0)
+/** 加载中标识 */
+const loading = ref(false)
+/** 当前页码 */
+const page = ref(1)
+/** 每页条数 */
+const size = 10
+
+/** 分页加载我点赞的文章 */
+async function load() {
+  loading.value = true
+  try {
+    const data = await articleApi.myLikes(page.value, size)
+    articles.value = data.records
+    total.value = data.total
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div class="w-full">
+    <n-spin :show="loading">
+      <!-- 响应式网格：窄屏 1 列 / 中屏 2 列 / 宽屏 3 列，浏览器缩放自动调整 -->
+      <div v-if="articles.length" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <ArticleCard v-for="article in articles" :key="article.id" :article="article" />
+      </div>
+      <n-empty v-else description="还没有点赞过的文章" class="py-16" />
+    </n-spin>
+    <div v-if="total > size" class="mt-4 flex justify-center">
+      <n-pagination v-model:page="page" :page-size="size" :item-count="total" @update:page="load" />
+    </div>
+  </div>
+</template>

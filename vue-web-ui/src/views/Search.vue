@@ -68,7 +68,7 @@ function formatTime(value?: string): string {
   <div class="max-w-5xl mx-auto px-4 py-6">
     <!-- 标题与结果数 -->
     <div class="flex items-center justify-between mb-6">
-      <h2 class="text-xl font-semibold text-gray-800">搜索「{{ keyword }}」</h2>
+      <h2 class="page-title">搜索「{{ keyword }}」</h2>
       <n-text depth="3" class="text-sm">共 {{ total }} 条结果</n-text>
     </div>
 
@@ -91,7 +91,7 @@ function formatTime(value?: string): string {
       <div
         v-for="item in list"
         :key="item.id"
-        class="bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all cursor-pointer p-5"
+        class="bg-white rounded-lg border border-border shadow-card card-hover cursor-pointer p-5"
         @click="goDetail(item.id)"
       >
         <h3 class="text-lg font-semibold text-gray-800 mb-2" v-html="highlightHtml(item.title)" />
@@ -115,13 +115,3 @@ function formatTime(value?: string): string {
     </div>
   </div>
 </template>
-
-<style scoped>
-/* 搜索高亮样式（renderHighlight 渲染的 <mark>），浅黄底 + 深棕字区分命中词 */
-:deep(.search-highlight) {
-  background: #fde68a;
-  color: #92400e;
-  border-radius: 2px;
-  padding: 0 1px;
-}
-</style>

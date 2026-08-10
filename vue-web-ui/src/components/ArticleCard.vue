@@ -6,25 +6,33 @@
  * - 点赞/收藏按钮：直接调接口乐观更新，未登录引导登录（@click.stop）
  * - 阅读/时间/评论数：仅展示
  */
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { articleApi } from '@sca/api'
 import { useUserStore } from '@/store/user'
 import type { ArticleVO } from '@sca/types'
-import { EyeOutline, ThumbsUpOutline, StarOutline, ChatbubbleOutline, TimeOutline } from '@vicons/ionicons5'
+import { EyeOutline, ThumbsUpOutline, StarOutline, ChatbubbleOutline, TimeOutline } from '@/components/icons'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 
-const props = defineProps<{
-  /** 文章数据 */
-  article: ArticleVO
-  /** 作者昵称（后端列表接口暂未返回时缺省，用 ID 占位） */
-  authorName?: string
-  /** 作者头像 URL（缺省显示首字母） */
-  authorAvatar?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    /** 文章数据 */
+    article: ArticleVO
+    /** 作者昵称（后端列表接口暂未返回时缺省，用 ID 占位） */
+    authorName?: string
+    /** 作者头像 URL（缺省显示首字母） */
+    authorAvatar?: string
+    /** 最近浏览时间（浏览历史页传入，互动区展示「浏览于 xx」；首页等不传） */
+    browseTime?: string
+  }>(),
+  {}
+)
+
+/** 底部操作栏插槽（我的文章页传入状态标签/编辑/删除；默认不渲染） */
+defineSlots<{ actions?: () => unknown }>()
 
 /** 点赞数本地显示（乐观更新） */
 const likeCount = ref(props.article.likes)
@@ -87,10 +95,20 @@ function formatTime(value?: string): string {
   }
   return value.replace('T', ' ').slice(0, 10)
 }
+
+/** 最近浏览时间展示文本（YYYY-MM-DD HH:mm），为空返回空串 */
+const browseTimeText = computed(() => {
+  if (!props.browseTime) {
+    return ''
+  }
+  const date = new Date(props.browseTime)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+})
 </script>
 
 <template>
-  <div class="bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all">
+  <div class="bg-white rounded-lg border border-border shadow-card card-hover flex flex-col">
     <!-- 作者区：点击进入作者主页 -->
     <div class="flex items-center gap-2 px-5 pt-4">
       <n-button text class="!p-0" @click.stop="goAuthor">
@@ -98,15 +116,15 @@ function formatTime(value?: string): string {
           {{ authorLabel.charAt(0) }}
         </n-avatar>
       </n-button>
-      <n-button text size="small" class="text-gray-700 hover:text-indigo-600" @click.stop="goAuthor">
+      <n-button text size="small" class="text-gray-700 hover:text-brand-pressed" @click.stop="goAuthor">
         {{ authorLabel }}
       </n-button>
     </div>
 
-    <!-- 标题 + 内容区：点击新标签页打开详情 -->
-    <div class="px-5 py-3 cursor-pointer" @click="goDetail">
+    <!-- 标题 + 内容区：点击新标签页打开详情；flex-1 撑满可变空间，保证同列卡片底部对齐 -->
+    <div class="px-5 py-3 cursor-pointer flex-1" @click="goDetail">
       <h3
-        class="text-lg font-bold text-gray-900 hover:text-indigo-600 transition-colors line-clamp-1"
+        class="text-lg font-bold text-gray-900 hover:text-brand-pressed transition-colors line-clamp-1"
         :title="article.title"
       >
         {{ article.title }}
@@ -121,6 +139,10 @@ function formatTime(value?: string): string {
       <div class="flex items-center gap-1">
         <n-icon :component="TimeOutline" />
         <n-text depth="3">{{ formatTime(article.publishTime) }}</n-text>
+      </div>
+      <!-- 最近浏览时间（仅浏览历史页传入时展示） -->
+      <div v-if="browseTimeText" class="flex items-center gap-1">
+        <n-text depth="3">浏览于 {{ browseTimeText }}</n-text>
       </div>
       <div class="flex items-center gap-1">
         <n-icon :component="EyeOutline" />
@@ -139,5 +161,8 @@ function formatTime(value?: string): string {
         <n-text depth="3">{{ article.comments }}</n-text>
       </div>
     </div>
+
+    <!-- 底部操作栏插槽（我的文章页传入状态标签/编辑/删除，默认不渲染） -->
+    <slot name="actions" />
   </div>
 </template>

@@ -6,7 +6,13 @@
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { MenuOutline } from '@vicons/ionicons5'
+import {
+  MenuOutline,
+  ThumbsUp,
+  ThumbsUpOutline,
+  Star,
+  StarOutline
+} from '@/components/icons'
 import { articleApi, browseHistoryApi } from '@sca/api'
 import { useUserStore } from '@/store/user'
 import type { ArticleDetailVO } from '@sca/types'
@@ -70,22 +76,24 @@ function requireLogin(): boolean {
   return false
 }
 
-/** 点赞/取消点赞：成功后按结果 ±1 更新显示 */
+/** 点赞/取消点赞：成功后按结果 ±1 更新计数并刷新点赞态（驱动按钮高亮） */
 async function toggleLike() {
   if (!article.value || !requireLogin()) {
     return
   }
   const liked = await articleApi.toggleLike(article.value.id)
   article.value.likes += liked ? 1 : -1
+  article.value.liked = liked
 }
 
-/** 收藏/取消收藏：成功后按结果 ±1 更新显示 */
+/** 收藏/取消收藏：成功后按结果 ±1 更新计数并刷新收藏态（驱动按钮高亮） */
 async function toggleFavorite() {
   if (!article.value || !requireLogin()) {
     return
   }
   const favorited = await articleApi.toggleFavorite(article.value.id)
   article.value.favorites += favorited ? 1 : -1
+  article.value.favorited = favorited
 }
 
 onMounted(() => {
@@ -141,10 +149,20 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
               />
 
               <div class="article-actions">
-                <n-button class="article-actions__btn" @click="toggleLike">
+                <n-button
+                  class="article-actions__btn"
+                  :class="{ 'article-actions__btn--active': article.liked }"
+                  @click="toggleLike"
+                >
+                  <n-icon :component="article.liked ? ThumbsUp : ThumbsUpOutline" />
                   赞 {{ article.likes }}
                 </n-button>
-                <n-button class="article-actions__btn" @click="toggleFavorite">
+                <n-button
+                  class="article-actions__btn"
+                  :class="{ 'article-actions__btn--active': article.favorited }"
+                  @click="toggleFavorite"
+                >
+                  <n-icon :component="article.favorited ? Star : StarOutline" />
                   收藏 {{ article.favorites }}
                 </n-button>
               </div>
@@ -232,14 +250,14 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
   flex-wrap: wrap;
 }
 .article-meta__avatar {
-  background: #0d9488;
+  background: #6366f1; /* 品牌主色 indigo-500，与全站一致 */
   color: #fff;
   font-weight: 600;
 }
 .article-meta__author {
   font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
   font-size: 0.8rem;
-  color: #0d9488;
+  color: #6366f1; /* 品牌主色 */
   font-weight: 600;
 }
 .article-meta__divider {
@@ -260,6 +278,11 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 .article-actions__btn {
   min-width: 7rem;
 }
+/* 点赞/收藏激活态：品牌主色图标 + 黄色文字（未点击灰色，点击后黄色） */
+.article-actions__btn--active {
+  color: #f59e0b; /* 点赞态黄色 amber-500 */
+  border-color: #f59e0b;
+}
 
 .toc-toggle {
   position: fixed;
@@ -270,20 +293,20 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
   height: 2.5rem;
   border-radius: 999px;
   border: none;
-  background: #0d9488;
+  background: #6366f1; /* 品牌主色 indigo-500 */
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.35);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
   transition:
     transform 0.2s,
     box-shadow 0.2s;
 }
 .toc-toggle:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.45);
+  box-shadow: 0 6px 16px rgba(99, 102, 241, 0.45);
 }
 
 .comment-col {

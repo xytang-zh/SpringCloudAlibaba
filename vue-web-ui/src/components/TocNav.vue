@@ -89,9 +89,9 @@ function scrollTo(id: string) {
   cursor: pointer;
   transition: color 0.2s;
 }
-/* 悬停：品牌青色 */
+/* 悬停：品牌主色（indigo-500） */
 .toc-nav__link:hover {
-  color: #0d9488;
+  color: #6366f1;
 }
 /* 序号：等宽字体，弱化显示 */
 .toc-nav__index {
@@ -108,17 +108,17 @@ function scrollTo(id: string) {
 .toc-nav__item--sub .toc-nav__index {
   display: none;
 }
-/* 激活项：左侧竖线变青 */
+/* 激活项：左侧竖线品牌主色 */
 .toc-nav__item--active {
-  border-left-color: #0d9488;
+  border-left-color: #6366f1;
 }
-/* 激活项：文本变青加粗 */
+/* 激活项：文本品牌主色加粗 */
 .toc-nav__item--active .toc-nav__link {
-  color: #0d9488;
+  color: #6366f1;
   font-weight: 600;
 }
-/* 激活项：序号变青 */
+/* 激活项：序号品牌主色 */
 .toc-nav__item--active .toc-nav__index {
-  color: #0d9488;
+  color: #6366f1;
 }
 </style>

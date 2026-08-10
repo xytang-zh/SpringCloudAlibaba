@@ -18,7 +18,7 @@ Object.defineProperty(globalThis, 'crypto', {
 // 模拟 window.location
 const originalLocation = window.location
 delete (window as any).location
-window.location = { href: '', pathname: '/dashboard' } as any
+window.location = { href: '', pathname: '/home' } as any
 
 /**
  * request.ts 拦截器行为测试：覆盖业务 code 处理、登录态失效跳转、

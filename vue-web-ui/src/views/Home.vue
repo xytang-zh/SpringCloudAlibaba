@@ -31,9 +31,8 @@ function changeSort(s: 'time' | 'hot') {
 
 <template>
   <div class="max-w-5xl mx-auto px-4 py-6">
-    <!-- 工具条：标题 + 排序切换 -->
-    <div class="flex items-center justify-between mb-6">
-      <h2 class="text-xl font-semibold text-gray-800">文章</h2>
+    <!-- 工具条：排序切换（最新/最热），置于左侧，无标题文本 -->
+    <div class="flex items-center mb-6">
       <n-radio-group :value="sort" @update:value="changeSort">
         <n-radio-button value="time">最新</n-radio-button>
         <n-radio-button value="hot">最热</n-radio-button>

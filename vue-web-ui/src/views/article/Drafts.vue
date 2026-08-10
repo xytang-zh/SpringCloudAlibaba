@@ -43,7 +43,7 @@ async function handleDelete(draft: ArticleVO) {
 
 /** 跳转编辑器并携带草稿 ID 继续编辑 */
 function goEdit(draft: ArticleVO) {
-  router.push({ path: '/dashboard/write', query: { id: draft.id } })
+  router.push({ path: '/home/write', query: { id: draft.id } })
 }
 
 onMounted(load)
@@ -51,9 +51,8 @@ onMounted(load)
 
 <template>
   <div class="max-w-4xl mx-auto">
-    <div class="flex items-center justify-between mb-4">
-      <h2 class="text-xl font-semibold text-gray-800">草稿</h2>
-      <n-button type="primary" size="small" @click="router.push('/dashboard/write')">写文章</n-button>
+    <div class="flex items-center justify-end mb-4">
+      <n-button type="primary" size="small" @click="router.push('/home/write')">写文章</n-button>
     </div>
 
     <n-spin :show="loading">
@@ -61,7 +60,7 @@ onMounted(load)
         <div
           v-for="draft in drafts"
           :key="draft.id"
-          class="bg-white rounded-xl border border-gray-100 p-4 flex items-center justify-between"
+          class="bg-white rounded-lg border border-border shadow-card p-4 flex items-center justify-between"
         >
           <div class="min-w-0 cursor-pointer" @click="goEdit(draft)">
             <n-text class="font-medium text-gray-800 block truncate">{{ draft.title }}</n-text>

@@ -1,10 +1,12 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
-import router from './router'
+import router, { ensureDynamicRoutes } from './router'
+import { getToken } from '@sca/utils'
 import { registerMessageHandler } from '@sca/api'
 import { createDiscreteApi } from 'naive-ui'
 import 'uno.css'
+import '@/assets/global.css'
 
 const { message } = createDiscreteApi(['message'])
 
@@ -22,3 +24,10 @@ const app = createApp(App)
 app.use(createPinia())
 app.use(router)
 app.mount('#app')
+
+// 已登录则预注册 /home 个人主页动态路由：避免首次点击 /home/* 入口（头像/写文章加号/
+// 我的主页/我的关注/我的收藏）时，因动态路由未注册命中兜底重定向，被 vue-router 判定为
+// 重复导航短路（守卫不执行）而无反应。异步执行，不阻塞首屏渲染。
+if (getToken()) {
+  ensureDynamicRoutes()
+}

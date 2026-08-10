@@ -195,9 +195,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="max-w-5xl mx-auto">
-    <div class="flex items-center justify-between mb-4">
-      <h2 class="text-xl font-semibold text-gray-800">服务器监控</h2>
+  <div class="w-full">
+    <div class="flex items-center justify-end mb-4">
       <!-- 未读告警角标 -->
       <n-badge :value="activeCount" :max="99" type="error" show-zero>
         <n-button size="small" @click="() => { activeTab = 'alerts'; loadAlerts() }">
@@ -212,7 +211,7 @@ onMounted(async () => {
         <n-spin :show="loading">
           <div v-if="snapshot" class="space-y-4">
             <!-- 主机指标卡片 -->
-            <div class="bg-white rounded-xl border border-gray-100 p-5">
+            <div class="bg-white rounded-lg border border-border shadow-card p-5">
               <div class="flex items-center justify-between mb-4">
                 <n-text class="font-medium text-gray-800">
                   {{ snapshot.host?.hostName || '本机节点' }}
@@ -237,7 +236,7 @@ onMounted(async () => {
             </div>
 
             <!-- 应用实例列表 -->
-            <div class="bg-white rounded-xl border border-gray-100 p-5">
+            <div class="bg-white rounded-lg border border-border shadow-card p-5">
               <n-text class="font-medium text-gray-800 block mb-3">微服务实例</n-text>
               <div v-if="snapshot.apps?.length" class="space-y-2">
                 <div
@@ -284,7 +283,7 @@ onMounted(async () => {
             </n-radio-button>
           </n-radio-group>
         </div>
-        <div class="bg-white rounded-xl border border-gray-100 p-4">
+        <div class="bg-white rounded-lg border border-border shadow-card p-4">
           <n-spin :show="chartLoading">
             <VChart
               v-if="points.length"
