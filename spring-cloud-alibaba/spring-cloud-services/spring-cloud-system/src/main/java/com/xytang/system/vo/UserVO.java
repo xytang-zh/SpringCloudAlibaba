@@ -47,16 +47,16 @@ public class UserVO implements Serializable {
     @Schema(description = "粉丝数")
     private Long followerCount;
 
-    @Schema(description = "所属部门 ID")
-    private Long deptId;
+    @Schema(description = "角色 ID（单角色，逻辑引用 system_role.id）")
+    private Long roleId;
 
-    @Schema(description = "所属部门名称")
-    private String deptName;
+    @Schema(description = "角色码（如 super_admin/admin/user）")
+    private String roleCode;
 
     @Schema(description = "状态：1=待激活 2=正常 3=禁用 4=锁定 5=已删除")
     private Integer status;
 
-    @Schema(description = "角色码列表")
+    @Schema(description = "角色码列表（单角色场景仅含一个角色码，兼容旧前端）")
     private List<String> roles;
 
     @Schema(description = "最后登录时间")

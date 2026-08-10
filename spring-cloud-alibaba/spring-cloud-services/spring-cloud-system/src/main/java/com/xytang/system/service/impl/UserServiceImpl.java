@@ -13,6 +13,7 @@ import com.xytang.system.dto.UserCreateDTO;
 import com.xytang.system.dto.UserPageQuery;
 import com.xytang.system.dto.UserUpdateDTO;
 import com.xytang.system.entity.User;
+import com.xytang.system.mapper.RoleMapper;
 import com.xytang.system.mapper.UserMapper;
 import com.xytang.system.service.UserService;
 import com.xytang.system.vo.UserVO;
@@ -23,8 +24,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.Collections;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -44,8 +45,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     private final PasswordEncoder passwordEncoder;
 
+    private final RoleMapper roleMapper;
+
     /**
-     * 分页查询用户，支持关键字（用户名/昵称模糊）、状态、部门过滤，按创建时间倒序。
+     * 分页查询用户，支持关键字（用户名/昵称模糊）、状态、角色过滤，按创建时间倒序。
      *
      * @param query 分页与过滤条件
      * @return 用户分页结果（手机号/邮箱已脱敏）
@@ -61,8 +64,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         if (query.getStatus() != null) {
             wrapper.eq(User::getStatus, query.getStatus());
         }
-        if (query.getDeptId() != null) {
-            wrapper.eq(User::getDeptId, query.getDeptId());
+        if (query.getRoleId() != null) {
+            wrapper.eq(User::getRoleId, query.getRoleId());
         }
         wrapper.orderByDesc(User::getCreateTime);
         Page<User> result = baseMapper.selectPage(page, wrapper);
@@ -100,14 +103,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         if (loadUserByUsername(dto.getUsername()) != null) {
             throw new BusinessException(BizCode.SYS_USER_EXISTED);
         }
-        // 2. 组装用户：密码 Argon2id 加密、默认正常状态、失败计数清零
+        // 2. 组装用户：密码 Argon2id 加密、默认正常状态、失败计数清零、单角色（未指定默认 user 角色）
         User user = new User();
         user.setUsername(dto.getUsername());
         user.setPassword(passwordEncoder.encode(dto.getPassword()));
         user.setNickname(dto.getNickname());
         user.setEmail(dto.getEmail());
         user.setPhone(dto.getPhone());
-        user.setDeptId(dto.getDeptId());
+        user.setRoleId(dto.getRoleId() != null ? dto.getRoleId() : CommonConstants.USER_ROLE_ID);
         user.setStatus(CommonConstants.STATUS_NORMAL);
         user.setFailCount(0);
         baseMapper.insert(user);
@@ -141,8 +144,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         if (dto.getBio() != null) {
             user.setBio(dto.getBio());
         }
-        if (dto.getDeptId() != null) {
-            user.setDeptId(dto.getDeptId());
+        if (dto.getRoleId() != null) {
+            user.setRoleId(dto.getRoleId());
         }
         if (dto.getStatus() != null) {
             if (CommonConstants.STATUS_DELETED == dto.getStatus()) {
@@ -230,15 +233,24 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             .last("LIMIT 1"));
     }
 
-    // 保护最后一个超管：禁止禁用/删除 id=1 的初始超管（MVP 简化实现）
+    // 保护超级管理员：禁止禁用/删除 super_admin 角色用户（role_id=1），避免失去唯一超管
     private void guardLastSuperAdmin(Long userId) {
-        if (userId != null && userId == 1L) {
+        if (userId == null) {
+            return;
+        }
+        User user = baseMapper.selectById(userId);
+        if (user != null && CommonConstants.SUPER_ADMIN_ROLE_ID.equals(user.getRoleId())) {
             throw new LastSuperAdminException();
         }
     }
 
-    // 实体转 VO：手机号/邮箱脱敏，角色列表待后续填充
+    // 实体转 VO：手机号/邮箱脱敏，角色码经 roleMapper 解析
     private UserVO toVO(User user) {
+        String roleCode = null;
+        if (user.getRoleId() != null) {
+            com.xytang.system.entity.Role role = roleMapper.selectById(user.getRoleId());
+            roleCode = role != null ? role.getRoleCode() : null;
+        }
         return UserVO.builder()
             .id(user.getId())
             .username(user.getUsername())
@@ -247,12 +259,13 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             .phone(maskPhone(user.getPhone()))
             .avatar(user.getAvatar())
             .bio(user.getBio())
-            .deptId(user.getDeptId())
+            .roleId(user.getRoleId())
+            .roleCode(roleCode)
             .status(user.getStatus())
             .lastLoginTime(user.getLastLoginTime())
             .lastLoginIp(user.getLastLoginIp())
             .createTime(user.getCreateTime())
-            .roles(List.of())
+            .roles(roleCode == null ? Collections.emptyList() : List.of(roleCode))
             .build();
     }
 
@@ -277,9 +290,4 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             + phone.substring(phone.length() - PHONE_TAIL_LEN);
     }
 
-    @SuppressWarnings("unused")
-    private Set<String> unusedReference() {
-        // 引用 CommonConstants 避免编译期常量折叠
-        return Set.of(CommonConstants.SUPER_ADMIN_ROLE_CODE);
-    }
 }

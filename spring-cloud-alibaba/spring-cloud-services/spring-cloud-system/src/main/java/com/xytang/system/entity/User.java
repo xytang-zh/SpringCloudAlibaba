@@ -14,10 +14,10 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 系统用户实体。
+ * 系统用户实体（单角色，roleId 逻辑引用 system_role.id）。
  */
 @Data
-@TableName("sys_user")
+@TableName("system_user")
 public class User implements Serializable {
 
     @Serial
@@ -39,10 +39,10 @@ public class User implements Serializable {
     private String phone;
     /** 头像 URL */
     private String avatar;
+    /** 角色 ID（逻辑引用 system_role.id，单角色；不加物理外键） */
+    private Long roleId;
     /** 个人简介 */
     private String bio;
-    /** 所属部门 ID */
-    private Long deptId;
     /** 状态（1=待激活 2=正常 3=禁用 4=锁定 5=已删除，见 CommonConstants） */
     private Integer status;
     /** 登录失败计数（用于触发锁定） */

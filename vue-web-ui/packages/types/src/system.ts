@@ -18,8 +18,10 @@ export interface UserVO {
   followCount?: number
   /** 粉丝数 */
   followerCount?: number
-  /** 部门 ID（雪花 ID，为 string，禁止转 number） */
-  deptId?: string
+  /** 角色 ID（单角色，雪花 ID 为 string，禁止转 number） */
+  roleId?: string
+  /** 角色码（如 super_admin/admin/user） */
+  roleCode?: string
   /** 账号状态：1=正常 2=禁用 */
   status: number
   /** 最近登录时间 */
@@ -28,8 +30,8 @@ export interface UserVO {
   lastLoginIp?: string
   /** 创建时间 */
   createTime?: string
-  /** 角色列表 */
-  roles?: Array<{ id?: string; code?: string; name?: string }>
+  /** 角色码列表（单角色场景仅含一个元素，兼容旧前端） */
+  roles?: string[]
 }
 
 /** 系统用户创建入参（管理员建号） */
@@ -44,8 +46,8 @@ export interface UserCreateDTO {
   email?: string
   /** 手机号 */
   phone?: string
-  /** 部门 ID */
-  deptId?: string
+  /** 角色 ID（单角色，空则默认 user 角色） */
+  roleId?: string
 }
 
 /** 系统用户更新入参（部分字段可选，仅更新传入字段） */
@@ -60,8 +62,8 @@ export interface UserUpdateDTO {
   phone?: string
   /** 个人简介 */
   bio?: string
-  /** 部门 ID */
-  deptId?: string
+  /** 角色 ID（单角色，null 表示不修改角色） */
+  roleId?: string
   /** 账号状态：1=正常 2=禁用 */
   status?: number
   /** 乐观锁版本号（防止并发覆盖更新） */
@@ -78,8 +80,8 @@ export interface UserPageQuery {
   keyword?: string
   /** 账号状态过滤 */
   status?: number
-  /** 部门 ID 过滤 */
-  deptId?: number
+  /** 角色 ID 过滤 */
+  roleId?: number
   /** 排序字段（如 create_time_desc） */
   orderBy?: string
 }
@@ -88,12 +90,12 @@ export interface UserPageQuery {
 export interface RoleVO {
   /** 角色 ID */
   id: number
-  /** 角色编码（唯一，如 ADMIN/AUTHOR） */
+  /** 角色编码（唯一，如 super_admin/admin/user） */
   code: string
   /** 角色名称 */
   name: string
-  /** 数据权限范围枚举（1=全部 2=本部门 3=本人） */
-  dataScope?: number
+  /** 权限等级（999=超级管理员 99=管理员 10=用户；高等级包含低等级权限） */
+  permissionLevel?: number
   /** 状态：1=正常 0=停用 */
   status?: number
   /** 备注 */

@@ -13,13 +13,13 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * 监控告警规则实体（monitor_alert_rule）。
+ * 监控告警规则实体（system_monitor_alert_rule）。
  *
  * <p>阈值规则：采样后按 (metric_key, operator, threshold) 比对，命中产生告警。
  * 默认种子：CPU>90%（严重）、内存>85%（警告），可经管理接口增删改。</p>
  */
 @Data
-@TableName("monitor_alert_rule")
+@TableName("system_monitor_alert_rule")
 public class MonitorAlertRule implements Serializable {
 
     @Serial

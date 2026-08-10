@@ -18,7 +18,7 @@ import java.util.Map;
 @Service
 public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements MenuService {
 
-    /** 顶级菜单的父 ID（sys_menu.parent_id=0 表示根） */
+    /** 顶级菜单的父 ID（system_menu.parent_id=0 表示根） */
     private static final long ROOT_PARENT_ID = 0L;
 
     /**

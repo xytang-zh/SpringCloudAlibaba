@@ -20,12 +20,9 @@ import com.xytang.common.core.constant.CommonConstants;
 import com.xytang.common.core.exception.AuthException;
 import com.xytang.common.core.exception.UserNotFoundException;
 import com.xytang.common.core.response.BizCode;
-import com.xytang.common.mongo.document.BehaviorTraceDoc;
-import com.xytang.common.mongo.writer.MongoLogWriter;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -57,7 +54,6 @@ public class AuthServiceImpl implements AuthService {
     private final LoginRiskService loginRiskService;
     private final PasswordEncoder passwordEncoder;
     private final StringRedisTemplate stringRedisTemplate;
-    private final ObjectProvider<MongoLogWriter> mongoLogWriterProvider;
 
     @Override
     public LoginVO login(LoginDTO dto, String ip, String userAgent) {
@@ -118,21 +114,19 @@ public class AuthServiceImpl implements AuthService {
             throw new AuthException(BizCode.AUTH_USER_EXISTED, "账号已存在");
         }
 
-        // 2. 插入用户（Argon2id 加密，默认 USER 角色）
+        // 2. 插入用户（Argon2id 加密，默认 user 角色，单角色 role_id 直接落库）
+        Long defaultRoleId = authUserMapper.selectUserRoleId();
         AuthUser user = new AuthUser();
         user.setUsername(dto.getAccount());
         user.setPassword(passwordEncoder.encode(dto.getPassword()));
         user.setNickname(dto.getAccount());
+        user.setRoleId(defaultRoleId != null ? defaultRoleId : CommonConstants.USER_ROLE_ID);
         user.setStatus(CommonConstants.STATUS_NORMAL);
         try {
             authUserMapper.insert(user);
         } catch (DuplicateKeyException e) {
             // 并发注册唯一索引兜底：同样视为账号已存在
             throw new AuthException(BizCode.AUTH_USER_EXISTED, "账号已存在");
-        }
-        Long roleId = authUserMapper.selectUserRoleId();
-        if (roleId != null) {
-            authUserMapper.insertUserRole(user.getId(), roleId);
         }
 
         // 3. 注册成功自动登录
@@ -160,9 +154,6 @@ public class AuthServiceImpl implements AuthService {
                 .setTimeout(timeout)
                 .setIsLastingCookie(Boolean.TRUE);
         StpUtil.login(user.getId(), param);
-
-        // 行为埋点：登录成功写入 sca_log.behavior_trace（无 Mongo 配置时静默跳过）
-        traceBehavior("login", user.getId(), ip);
 
         // 更新登录信息（last_login_time / last_login_ip）；超管已落库，统一更新
         AuthUser update = new AuthUser();
@@ -198,34 +189,7 @@ public class AuthServiceImpl implements AuthService {
         if (!StpUtil.isLogin()) {
             return;
         }
-        Long userId = StpUtil.getLoginIdAsLong();
         StpUtil.logout();
-        // 行为埋点：注销写入 sca_log.behavior_trace
-        traceBehavior("logout", userId, null);
-    }
-
-    /**
-     * 行为埋点写入 sca_log.behavior_trace（登录/登出等关键事件）。
-     *
-     * @param eventType 事件类型（login/logout 等）
-     * @param userId    用户 ID
-     * @param ip        来源 IP（可为 null）
-     */
-    private void traceBehavior(String eventType, Long userId, String ip) {
-        MongoLogWriter writer = mongoLogWriterProvider.getIfAvailable();
-        if (writer == null) {
-            return;
-        }
-        BehaviorTraceDoc doc = new BehaviorTraceDoc();
-        doc.setUserId(userId);
-        doc.setEventType(eventType);
-        doc.setIp(ip);
-        doc.setCreateTime(LocalDateTime.now());
-        try {
-            writer.saveBehaviorTrace(doc);
-        } catch (RuntimeException e) {
-            log.warn("行为埋点写入 MongoDB 失败: {}", e.getMessage());
-        }
     }
 
     @Override
@@ -233,7 +197,7 @@ public class AuthServiceImpl implements AuthService {
         Long userId = StpUtil.getLoginIdAsLong();
         AuthUser user = authUserMapper.selectById(userId);
         if (user == null) {
-            log.warn("当前登录用户在 sys_user 表不存在，userId={}", userId);
+            log.warn("当前登录用户在 system_user 表不存在，userId={}", userId);
             throw new UserNotFoundException();
         }
         List<String> roleCodes = authUserMapper.selectRoleCodesByUserId(userId);
@@ -254,8 +218,7 @@ public class AuthServiceImpl implements AuthService {
             .email(maskEmail(user.getEmail()))
             .phone(maskPhone(user.getPhone()))
             .avatar(user.getAvatar())
-            .deptId(user.getDeptId())
-            .deptName(null)
+            .roleId(user.getRoleId())
             .roles(roles)
             .perms(perms)
             .lastLoginTime(user.getLastLoginTime())

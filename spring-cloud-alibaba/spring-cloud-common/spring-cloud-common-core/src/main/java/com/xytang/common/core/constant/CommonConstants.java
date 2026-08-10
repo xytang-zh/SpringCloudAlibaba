@@ -10,6 +10,16 @@ public final class CommonConstants {
 
     public static final String SUPER_ADMIN_ROLE_CODE = "super_admin";
 
+    /** 内置角色 ID（与 system_role 表种子数据对齐，单角色模型下用户 role_id 引用） */
+    public static final Long SUPER_ADMIN_ROLE_ID = 1L;
+    public static final Long ADMIN_ROLE_ID = 2L;
+    public static final Long USER_ROLE_ID = 3L;
+
+    /** 内置角色权限等级（高等级自动包含低等级全部权限） */
+    public static final int PERMISSION_LEVEL_SUPER_ADMIN = 999;
+    public static final int PERMISSION_LEVEL_ADMIN = 99;
+    public static final int PERMISSION_LEVEL_USER = 10;
+
     /**
      * 超级管理员保留登录 ID（0）。
      *

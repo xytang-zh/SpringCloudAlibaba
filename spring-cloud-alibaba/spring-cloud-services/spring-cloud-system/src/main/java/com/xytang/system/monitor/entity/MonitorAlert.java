@@ -13,13 +13,13 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * 监控告警记录实体（monitor_alert）。
+ * 监控告警记录实体（system_monitor_alert）。
  *
  * <p>超阈值写入（status=1 active），指标回落后由 AlertEvaluator 改 status=2 recovered。
  * rule_name/threshold 冗余快照，规则后续删除仍可读历史告警。</p>
  */
 @Data
-@TableName("monitor_alert")
+@TableName("system_monitor_alert")
 public class MonitorAlert implements Serializable {
 
     @Serial

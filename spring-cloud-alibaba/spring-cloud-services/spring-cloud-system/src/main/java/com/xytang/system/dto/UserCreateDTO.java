@@ -8,7 +8,6 @@ import lombok.Data;
 
 import java.io.Serial;
 import java.io.Serializable;
-import java.util.List;
 
 /**
  * 新增用户入参。
@@ -44,9 +43,6 @@ public class UserCreateDTO implements Serializable {
     @Pattern(regexp = "^(\\+?\\d{1,3}-)?1\\d{10}$|^$", message = "手机号格式不正确")
     private String phone;
 
-    /** 所属部门 ID（可选） */
-    private Long deptId;
-
-    /** 初始角色 ID 列表（可选，空则默认普通用户） */
-    private List<Long> roleIds;
+    /** 角色 ID（可选，单角色；空则默认 user 角色） */
+    private Long roleId;
 }

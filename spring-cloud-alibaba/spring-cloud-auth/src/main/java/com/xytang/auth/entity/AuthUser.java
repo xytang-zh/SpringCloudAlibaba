@@ -11,12 +11,12 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 认证用用户实体（只读 sys_user，仅查询认证需要的字段）
+ * 认证用用户实体（只读 system_user，仅查询认证需要的字段）
  *
- * <p>用户的 CRUD 操作在 spring-cloud-system 服务中；本模块仅做登录校验与密码修改。
+ * <p>用户的 CRUD 操作在 spring-cloud-system 服务中；本模块仅做登录校验与密码修改。</p>
  */
 @Data
-@TableName("sys_user")
+@TableName("system_user")
 public class AuthUser implements Serializable {
 
     @Serial
@@ -37,8 +37,8 @@ public class AuthUser implements Serializable {
     private String phone;
     /** 头像 URL */
     private String avatar;
-    /** 部门 ID */
-    private Long deptId;
+    /** 角色 ID（单角色，逻辑引用 system_role.id） */
+    private Long roleId;
     /** 状态：1=正常 0=禁用 */
     private Integer status;
     /** 登录失败累计次数 */

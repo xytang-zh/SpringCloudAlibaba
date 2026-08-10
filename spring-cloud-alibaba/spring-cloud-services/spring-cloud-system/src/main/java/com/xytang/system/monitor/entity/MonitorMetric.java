@@ -13,13 +13,13 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * 监控指标时序实体（monitor_metric）。
+ * 监控指标时序实体（system_monitor_metric）。
  *
  * <p>每 10s 采样一行：主机（OSHI）与应用（各服务 /actuator/prometheus）指标统一落此表，
  * 前端按 metric_key + node_key + 时间范围查询历史曲线。</p>
  */
 @Data
-@TableName("monitor_metric")
+@TableName("system_monitor_metric")
 public class MonitorMetric implements Serializable {
 
     @Serial

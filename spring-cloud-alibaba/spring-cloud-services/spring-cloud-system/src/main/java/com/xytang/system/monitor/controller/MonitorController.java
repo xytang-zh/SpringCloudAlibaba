@@ -29,11 +29,11 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 服务器监控控制器（仅 ADMIN 角色可访问）。
+ * 服务器监控控制器（仅 admin 及以上等级角色可访问）。
  *
  * <p>路径前缀 /monitor，经网关 /api/system/monitor/** 转发（StripPrefix=2 剥离 /api/system）。</p>
  */
-@Tag(name = "服务器监控", description = "主机/应用指标、历史曲线、告警与规则管理（仅 ADMIN）")
+@Tag(name = "服务器监控", description = "主机/应用指标、历史曲线、告警与规则管理（仅 admin 及以上）")
 @RestController
 @RequestMapping("/monitor")
 @RequiredArgsConstructor
@@ -47,7 +47,7 @@ public class MonitorController {
      *
      * @return 实时快照
      */
-    @SaCheckRole("ADMIN")
+    @SaCheckRole("admin")
     @Operation(summary = "实时监控快照")
     @GetMapping("/servers")
     public R<MonitorSnapshotVO> servers() {
@@ -62,7 +62,7 @@ public class MonitorController {
      * @param nodeKey    节点标识（可空）
      * @return 数据点序列
      */
-    @SaCheckRole("ADMIN")
+    @SaCheckRole("admin")
     @Operation(summary = "历史曲线查询")
     @GetMapping("/metrics")
     public R<List<MetricPointVO>> metrics(
@@ -80,7 +80,7 @@ public class MonitorController {
      * @param status 状态过滤（1=告警中 2=已恢复，可空）
      * @return 告警分页
      */
-    @SaCheckRole("ADMIN")
+    @SaCheckRole("admin")
     @Operation(summary = "告警记录分页")
     @GetMapping("/alerts")
     public R<PageResult<AlertVO>> alerts(
@@ -95,7 +95,7 @@ public class MonitorController {
      *
      * @return 规则列表
      */
-    @SaCheckRole("ADMIN")
+    @SaCheckRole("admin")
     @Operation(summary = "告警规则列表")
     @GetMapping("/alert-rules")
     public R<List<AlertRuleVO>> alertRules() {
@@ -108,7 +108,7 @@ public class MonitorController {
      * @param dto 新增入参
      * @return 新规则 ID
      */
-    @SaCheckRole("ADMIN")
+    @SaCheckRole("admin")
     @Operation(summary = "新增告警规则")
     @PostMapping("/alert-rules")
     public R<Long> createAlertRule(@Valid @RequestBody AlertRuleCreateDTO dto) {
@@ -122,7 +122,7 @@ public class MonitorController {
      * @param dto 更新入参
      * @return 统一成功响应
      */
-    @SaCheckRole("ADMIN")
+    @SaCheckRole("admin")
     @Operation(summary = "更新告警规则")
     @PutMapping("/alert-rules/{id}")
     public R<Void> updateAlertRule(@PathVariable Long id, @Valid @RequestBody AlertRuleUpdateDTO dto) {
@@ -136,7 +136,7 @@ public class MonitorController {
      * @param id 规则 ID
      * @return 统一成功响应
      */
-    @SaCheckRole("ADMIN")
+    @SaCheckRole("admin")
     @Operation(summary = "删除告警规则")
     @DeleteMapping("/alert-rules/{id}")
     public R<Void> deleteAlertRule(@PathVariable Long id) {

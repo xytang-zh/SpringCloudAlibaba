@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
  * 菜单实体。
  */
 @Data
-@TableName("sys_menu")
+@TableName("system_menu")
 public class Menu implements Serializable {
 
     @Serial

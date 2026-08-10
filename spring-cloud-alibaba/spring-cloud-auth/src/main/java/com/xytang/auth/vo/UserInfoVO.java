@@ -38,13 +38,10 @@ public class UserInfoVO implements Serializable {
     @Schema(description = "头像 URL")
     private String avatar;
 
-    @Schema(description = "部门 ID")
-    private Long deptId;
+    @Schema(description = "角色 ID（单角色，逻辑引用 system_role.id）")
+    private Long roleId;
 
-    @Schema(description = "部门名称")
-    private String deptName;
-
-    @Schema(description = "角色列表")
+    @Schema(description = "角色列表（等级继承：super_admin 含 admin/user）")
     private List<RoleBriefVO> roles;
 
     @Schema(description = "权限点列表")
@@ -70,6 +67,6 @@ public class UserInfoVO implements Serializable {
         private Long id;
         private String code;
         private String name;
-        private Integer dataScope;
+        private Integer permissionLevel;
     }
 }

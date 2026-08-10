@@ -7,7 +7,6 @@ import lombok.Data;
 
 import java.io.Serial;
 import java.io.Serializable;
-import java.util.List;
 
 /**
  * 更新用户入参。
@@ -39,14 +38,11 @@ public class UserUpdateDTO implements Serializable {
     @Size(max = 512, message = "个人简介长度不能超过 512")
     private String bio;
 
-    /** 所属部门 ID（可选） */
-    private Long deptId;
+    /** 角色 ID（可选，单角色；null 表示不修改角色） */
+    private Long roleId;
 
     /** 状态（可选，2=正常 3=禁用 5=已删除） */
     private Integer status;
-
-    /** 角色 ID 列表（可选） */
-    private List<Long> roleIds;
 
     /** 乐观锁版本号（可选，用于并发控制） */
     private Integer version;

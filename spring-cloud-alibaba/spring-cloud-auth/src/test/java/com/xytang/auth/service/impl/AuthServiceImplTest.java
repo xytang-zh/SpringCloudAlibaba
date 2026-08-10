@@ -17,6 +17,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -35,7 +36,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -255,8 +255,10 @@ class AuthServiceImplTest {
 
         assertNotNull(vo);
         assertEquals("testuser", vo.getUsername());
-        verify(authUserMapper).insert(any(AuthUser.class));
-        verify(authUserMapper).insertUserRole(eq(1L), eq(USER_ROLE_ID));
+        // 单角色模型：注册插入的用户直接携带默认 user 角色 role_id，不再写关联表
+        ArgumentCaptor<AuthUser> insertedCaptor = ArgumentCaptor.forClass(AuthUser.class);
+        verify(authUserMapper).insert(insertedCaptor.capture());
+        assertEquals(USER_ROLE_ID, insertedCaptor.getValue().getRoleId());
     }
 
     @Test
