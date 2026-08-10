@@ -14,7 +14,13 @@
  * limitations under the License.
  */
 
+-- ============================================================
+-- 02-nacos-schema.sql：Nacos 核心建表脚本（官方 schema 原样摘取）
+-- 用途：初始化 Nacos 服务自身所需的元数据表（config_info/config_info_aggr/his_config_info等 12 张），
+--       使 Nacos 以 MySQL 持久化模式运行（替代默认内嵌 Derby，容器重建不丢配置）
 -- 挂载位置：script/sql/mysql/（compose 逐文件挂载） → MySQL 容器 docker-entrypoint-initdb.d（02 号）
+-- 依赖：01-nacos-db.sh 先建 nacos 库与 nacos 账号，本脚本 USE nacos 建表
+-- 变更（openspec/changes/nacos-config）：Nacos 开启认证并纳入 sca-dev 命名空间，表结构沿用官方 2.4.3 schema
 -- Nacos 表须建在 nacos 库（容器默认库为 spring-cloud-system，必须显式指定）
 -- 连接字符集：必须 utf8mb4，否则含中文的 DDL 注释/默认值会被转码乱码
 SET NAMES utf8mb4;

@@ -7,6 +7,10 @@
 -- 库名含连字符，PostgreSQL 必须用双引号包裹标识符
 -- ============================================================
 
+-- 客户端编码兜底：容器内 psql 默认 client_encoding 跟随数据库 UTF8，显式声明防止环境差异
+-- （如 LANG=C）导致中文注释/数据乱码，修复见 openspec/changes/fix-db-chinese-garbled
+SET client_encoding TO 'UTF8';
+
 CREATE DATABASE "spring-cloud-blog" ENCODING 'UTF8';
 
 \connect "spring-cloud-blog"

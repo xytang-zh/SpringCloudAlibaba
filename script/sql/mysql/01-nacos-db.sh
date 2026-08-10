@@ -9,7 +9,8 @@
 # ============================================================
 set -e
 
-mysql --protocol=socket -uroot -p"${MYSQL_ROOT_PASSWORD}" <<SQL
+# 显式 utf8mb4 连接：容器内 mysql 客户端默认 latin1，缺此参数时后续中文脚本会双重编码乱码
+mysql --protocol=socket -uroot -p"${MYSQL_ROOT_PASSWORD}" --default-character-set=utf8mb4 <<SQL
 CREATE DATABASE IF NOT EXISTS nacos DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 -- 库名含连字符（库名=模块名），MySQL 必须用反引号包裹标识符
 CREATE DATABASE IF NOT EXISTS \`spring-cloud-system\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

@@ -14,7 +14,7 @@
 | MongoDB | `data/mongodb` | `/data/db` | spring-cloud-common / spring-cloud-blog 集合 |
 | Nacos | `data/nacos` | `/home/nacos/logs` | 运行日志 |
 | XXL-JOB | `data/xxl-job` | `/data/applogs` | 调度任务日志 |
-| MinIO | `data/minio` | `/data` | 对象存储（私信图片/文件） |
+| MinIO | `data/minio` | `/data` | 对象存储（通用图片/文件） |
 
 ## 初始化时机
 

@@ -28,7 +28,7 @@ script/
     │   ├── 04-sca-system-tables.sql  spring-cloud-system 库业务表 + 三角色/菜单种子
     │   ├── 05-sca-blog-tables.sql   spring-cloud-blog 库业务表（blog_* 十表）
     │   ├── 06-xxl-job.sql     XXL-JOB 调度库（xxl_job 库，官方 8 表）
-    │   ├── 07-sca-seed.sql    种子数据（用户/文章/专栏/互动，跨两库 USE 切换）
+    │   ├── 07-sca-seed.sql    种子数据（用户/文章/互动，跨两库 USE 切换）
     │   └── fix-mojibake.sql   历史乱码修复（手动执行，无前缀，仅存档参考）
     ├── postgres/              PostgreSQL 容器初始化脚本
     │   └── 01-spring-cloud-blog.sql  建 spring-cloud-blog 评论库 + 评论三表（\connect 切换）
@@ -55,7 +55,7 @@ script/
 | Nacos | 8848 / 9848（gRPC） | 注册配置中心 |
 | XXL-JOB Admin | 8099 | 调度中心（ES 增量同步 / 回写阅读量 / 归档操作日志） |
 | Sentinel Dashboard | 8858 | 限流熔断（规划，未编排） |
-| MinIO | 9000（API）/ 9001（控制台） | 对象存储（私信图片/文件上传） |
+| MinIO | 9000（API）/ 9001（控制台） | 对象存储（通用图片/文件上传） |
 
 > Sentinel 等已在端口表规划但**未加入 compose**，落地时补齐并同步本表。
 
@@ -153,6 +153,7 @@ docker exec -i blog-mysql mysql -uroot -proot < script/sql/mysql/03-nacos-config
 1. 业务建库/建表/种子脚本**必须**写进本目录（`sql/{mysql,postgres,mongodb}/`），由 docker-initdb 统一管理；各服务**禁止**再引入 Flyway 迁移
 2. 端口**必须**与仓库根 `CLAUDE.md` §5.3 端口表一致
 3. 新建初始化脚本**必须**放入对应数据库目录（`sql/mysql/`、`sql/postgres/`、`sql/mongodb/`），自动执行脚本用 `NN-` 数字前缀固化顺序；Nacos 相关脚本**必须**以 `USE nacos;` 开头
+   - **含中文的 MySQL 脚本**（`sql/mysql/*.sql`）**必须**在文件开头/`USE` 前声明 `SET NAMES utf8mb4;`，含中文的 `.sh` 脚本 `mysql` 调用**必须**带 `--default-character-set=utf8mb4`——容器内 mysql 客户端默认连接字符集为 latin1，缺此声明时中文会被双重编码乱码（修复见 `openspec/changes/fix-db-chinese-garbled`）；含中文的 PostgreSQL 脚本补 `SET client_encoding TO 'UTF8';` 兜底
 4. 新增 MySQL 自动执行脚本后，**必须**同步更新 `docker/docker-compose.yml` 中 mysql 服务逐文件挂载列表
 5. 无前缀脚本（`fix-mojibake.sql`）为手动执行，**禁止**加入 compose 挂载
 6. 有状态容器数据**必须** bind mount 到 `docker/data/{服务名}/`（见 `docker/data/README.md`），该目录被 `.gitignore` 忽略；清库重建 = 删除对应 data 子目录后重启容器

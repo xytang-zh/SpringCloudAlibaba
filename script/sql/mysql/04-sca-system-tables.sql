@@ -4,6 +4,11 @@
 -- 内容整合自 system 服务原迁移 V1.0.0（RBAC 四表 + 三角色/菜单种子）与 V1.1.0（监控/操作日志）
 -- ============================================================
 
+-- 连接字符集显式 utf8mb4：容器内 mysql 客户端默认连接字符集为 latin1（无 LANG 环境），
+-- 缺此声明时本脚本全部中文（DDL 注释 + INSERT 值）会被按 latin1 读再存，产生双重编码乱码
+-- （与 02/03/06/07 脚本对齐，修复见 openspec/changes/fix-db-chinese-garbled）
+SET NAMES utf8mb4;
+
 USE `spring-cloud-system`;
 
 -- ============================================================
@@ -15,8 +20,11 @@ USE `spring-cloud-system`;
 --   3. 删除冗余表：sys_dept/sys_dict/sys_param/sys_notice/sys_user_role/sys_role_dept/sys_oauth2_client
 --   4. 用户表单角色：system_user 删 dept_id、加 role_id（逻辑引用 system_role.id，单角色）
 --   5. 角色表三角色模型：super_admin(999)/admin(99)/user(10)，删 data_scope、加 permission_level
---   6. 菜单数据入库：menu_scope（1=首页公开 2=个人主页）+ 按钮级权限点 + 角色-菜单分配
--- 幂等：INSERT 全部使用 ON DUPLICATE KEY UPDATE；Flyway 保证整脚本单次执行
+--   6. 菜单数据入库：menu_type 字符串枚举（DIRECTORY/MENU/BUTTON）+ 按钮级权限点 + 角色-菜单分配
+--       （变更 menu-enum-and-home-route：已删除 menu_scope 列与首页公开菜单，个人主页路径前缀 /home/*）
+--       （变更 frontend-header-menu-restructure：component 字段由 dashboard/{X} 改为业务域路径，
+--         如 home/Profile、article/Write、comment/Manage、system/UserList、stats/Stats、monitor/Monitor）
+-- 幂等：INSERT 全部使用 ON DUPLICATE KEY UPDATE；docker init 整脚本单次执行
 -- ============================================================
 
 -- ===== 1. system_user 用户表 =====
@@ -74,10 +82,9 @@ CREATE TABLE IF NOT EXISTS system_menu (
     id          BIGINT       NOT NULL                          COMMENT '主键 ID（雪花 ID）',
     parent_id   BIGINT       NOT NULL DEFAULT 0                COMMENT '父菜单 ID（0=根）',
     menu_name   VARCHAR(64)  NOT NULL                          COMMENT '菜单名称',
-    menu_type   SMALLINT     NOT NULL                          COMMENT '类型：1=目录 2=菜单 3=按钮',
+    menu_type   VARCHAR(16)  NOT NULL                          COMMENT '类型：DIRECTORY=目录（仅分组不跳转）MENU=菜单（承载跳转）BUTTON=按钮（权限点）',
     path        VARCHAR(255) NULL                              COMMENT '前端路由路径',
     component   VARCHAR(255) NULL                              COMMENT '前端组件路径',
-    menu_scope  SMALLINT     NOT NULL DEFAULT 2                COMMENT '菜单作用域：1=首页公开（游客可见） 2=个人主页（登录后按角色可见）',
     perms       VARCHAR(128) NULL                              COMMENT '权限标识（按钮级，如 blog:article:create）',
     icon        VARCHAR(64)  NULL                              COMMENT '图标',
     sort        INT          NOT NULL DEFAULT 0                COMMENT '排序',
@@ -129,59 +136,73 @@ INSERT INTO system_role (id, role_code, role_name, permission_level, sort, statu
 VALUES (3, 'user', '用户', 10, 2, 1, '普通用户（含作者能力，由权限点授予）', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0)
 ON DUPLICATE KEY UPDATE update_time = CURRENT_TIMESTAMP;
 
--- ===== 7. 菜单数据：首页公开菜单（menu_scope=1，menu_type=2 平铺） =====
-INSERT INTO system_menu (id, parent_id, menu_name, menu_type, path, component, menu_scope, perms, icon, sort, visible, status, create_time, update_time, version, deleted) VALUES
-(1001, 0, '首页', 2, '/', NULL, 1, NULL, 'home', 1, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(1002, 0, '订阅', 2, '/subscriptions', NULL, 1, NULL, 'subscriptions', 2, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(1003, 0, '关注', 2, '/follows', NULL, 1, NULL, 'follows', 3, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(1004, 0, '收藏', 2, '/favorites', NULL, 1, NULL, 'favorites', 4, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(1005, 0, '历史', 2, '/history', NULL, 1, NULL, 'history', 5, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0)
+-- ===== 7. 菜单数据：个人主页分组目录（menu_type='DIRECTORY' 目录作为分组） =====
+INSERT INTO system_menu (id, parent_id, menu_name, menu_type, path, component, perms, icon, sort, visible, status, create_time, update_time, version, deleted) VALUES
+(2001, 0, '基础', 'DIRECTORY', NULL, NULL, NULL, NULL, 1, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(2002, 0, '内容管理', 'DIRECTORY', NULL, NULL, NULL, NULL, 2, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(2003, 0, '系统管理', 'DIRECTORY', NULL, NULL, NULL, NULL, 3, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(2004, 0, '运维', 'DIRECTORY', NULL, NULL, NULL, NULL, 4, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0)
 ON DUPLICATE KEY UPDATE update_time = CURRENT_TIMESTAMP;
 
--- ===== 8. 菜单数据：个人主页分组目录（menu_scope=2，menu_type=1 目录作为分组） =====
-INSERT INTO system_menu (id, parent_id, menu_name, menu_type, path, component, menu_scope, perms, icon, sort, visible, status, create_time, update_time, version, deleted) VALUES
-(2001, 0, '基础', 1, NULL, NULL, 2, NULL, NULL, 1, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(2002, 0, '内容管理', 1, NULL, NULL, 2, NULL, NULL, 2, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(2003, 0, '系统管理', 1, NULL, NULL, 2, NULL, NULL, 3, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(2004, 0, '运维', 1, NULL, NULL, 2, NULL, NULL, 4, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0)
-ON DUPLICATE KEY UPDATE update_time = CURRENT_TIMESTAMP;
-
--- ===== 9. 菜单数据：个人主页菜单叶子（menu_scope=2，menu_type=2，component 为前端视图路径） =====
-INSERT INTO system_menu (id, parent_id, menu_name, menu_type, path, component, menu_scope, perms, icon, sort, visible, status, create_time, update_time, version, deleted) VALUES
+-- ===== 8. 菜单数据：个人主页菜单叶子（menu_type='MENU'，component 为前端视图路径） =====
+INSERT INTO system_menu (id, parent_id, menu_name, menu_type, path, component, perms, icon, sort, visible, status, create_time, update_time, version, deleted) VALUES
 -- 基础分组（2001）
-(2101, 2001, '个人资料', 2, '/dashboard/profile', 'dashboard/Profile', 2, NULL, 'person', 1, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(2102, 2001, '修改密码', 2, '/dashboard/password', 'dashboard/Password', 2, NULL, 'lock', 2, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(2101, 2001, '个人资料', 'MENU', '/home/profile', 'home/Profile', NULL, 'person', 1, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(2102, 2001, '修改密码', 'MENU', '/home/password', 'home/Password', NULL, 'lock', 2, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
 -- 内容管理分组（2002）
-(2103, 2002, '我的文章', 2, '/dashboard/articles', 'dashboard/MyArticles', 2, NULL, 'document', 1, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(2104, 2002, '草稿箱', 2, '/dashboard/drafts', 'dashboard/Drafts', 2, NULL, 'create', 2, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(2105, 2002, '撰写文章', 2, '/dashboard/write', 'dashboard/Write', 2, NULL, 'edit', 3, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(2106, 2002, '专栏管理', 2, '/dashboard/columns', 'dashboard/Columns', 2, NULL, 'grid', 4, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(2107, 2002, '我的收藏', 2, '/dashboard/favorites', 'dashboard/Favorites', 2, NULL, 'star', 5, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(2108, 2002, '我的点赞', 2, '/dashboard/likes', 'dashboard/Likes', 2, NULL, 'thumbs-up', 6, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(2109, 2002, '我的评论', 2, '/dashboard/comments', 'dashboard/MyComments', 2, NULL, 'chatbubble', 7, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(2110, 2002, '我的关注', 2, '/dashboard/follows', 'dashboard/Follows', 2, NULL, 'people', 8, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(2111, 2002, '我的订阅', 2, '/dashboard/subscriptions', 'dashboard/Subscriptions', 2, NULL, 'albums', 9, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(2112, 2002, '浏览历史', 2, '/dashboard/history', 'dashboard/BrowseHistory', 2, NULL, 'time', 10, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(2103, 2002, '我的文章', 'MENU', '/home/articles', 'article/MyArticles', NULL, 'document', 1, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(2104, 2002, '草稿箱', 'MENU', '/home/drafts', 'article/Drafts', NULL, 'create', 2, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(2105, 2002, '撰写文章', 'MENU', '/home/write', 'article/Write', NULL, 'edit', 3, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(2107, 2002, '我的收藏', 'MENU', '/home/favorites', 'home/Favorites', NULL, 'star', 4, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(2108, 2002, '我的点赞', 'MENU', '/home/likes', 'home/Likes', NULL, 'thumbs-up', 5, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(2109, 2002, '我的评论', 'MENU', '/home/comments', 'comment/MyComments', NULL, 'chatbubble', 6, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(2110, 2002, '我的关注', 'MENU', '/home/follows', 'home/Follows', NULL, 'people', 7, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(2112, 2002, '浏览历史', 'MENU', '/home/history', 'home/History', NULL, 'time', 8, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
 -- 系统管理分组（2003）
-(2113, 2003, '用户管理', 2, '/dashboard/admin/users', 'dashboard/UserList', 2, NULL, 'user-manage', 1, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(2114, 2003, '文章管理', 2, '/dashboard/admin/articles', 'dashboard/ArticleAudit', 2, NULL, 'audit', 2, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(2115, 2003, '评论管理', 2, '/dashboard/admin/comments', 'dashboard/CommentAudit', 2, NULL, 'comment-audit', 3, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(2113, 2003, '用户管理', 'MENU', '/home/admin/users', 'system/UserList', NULL, 'user-manage', 1, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+-- 文章不再需要管理页（移除审核，文章直接发布）；评论管理保留并由"审核"改为"处置"（删除不当评论）
+(2115, 2003, '评论管理', 'MENU', '/home/admin/comments', 'comment/Manage', NULL, 'comment-audit', 2, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
 -- 运维分组（2004）
-(2116, 2004, '数据统计', 2, '/dashboard/stats', 'dashboard/Stats', 2, NULL, 'stats', 1, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(2117, 2004, '服务器监控', 2, '/dashboard/monitor', 'dashboard/Monitor', 2, NULL, 'monitor', 2, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0)
+(2116, 2004, '数据统计', 'MENU', '/home/stats', 'stats/Stats', NULL, 'stats', 1, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(2117, 2004, '服务器监控', 'MENU', '/home/monitor', 'monitor/Monitor', NULL, 'monitor', 2, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0)
 ON DUPLICATE KEY UPDATE update_time = CURRENT_TIMESTAMP;
 
--- ===== 10. 按钮级权限点（menu_type=3，perms 供 StpInterface 权限校验） =====
-INSERT INTO system_menu (id, parent_id, menu_name, menu_type, path, component, menu_scope, perms, icon, sort, visible, status, create_time, update_time, version, deleted) VALUES
-(3001, 0, '阅读文章', 3, NULL, NULL, 2, 'blog:article:read', NULL, 1, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(3002, 0, '发表评论', 3, NULL, NULL, 2, 'blog:comment:create', NULL, 2, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(3003, 0, '发布文章', 3, NULL, NULL, 2, 'blog:article:create', NULL, 3, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(3004, 0, '编辑自己的文章', 3, NULL, NULL, 2, 'blog:article:update:own', NULL, 4, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(3005, 0, '删除自己的文章', 3, NULL, NULL, 2, 'blog:article:delete:own', NULL, 5, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(3006, 0, '审核文章', 3, NULL, NULL, 2, 'blog:article:audit', NULL, 6, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(3007, 0, '审核评论', 3, NULL, NULL, 2, 'blog:comment:audit', NULL, 7, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
-(3008, 0, '用户管理权限', 3, NULL, NULL, 2, 'system:user:manage', NULL, 8, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0)
+-- ===== 9. 按钮级权限点（menu_type='BUTTON'，perms 供 StpInterface 权限校验） =====
+INSERT INTO system_menu (id, parent_id, menu_name, menu_type, path, component, perms, icon, sort, visible, status, create_time, update_time, version, deleted) VALUES
+(3001, 0, '阅读文章', 'BUTTON', NULL, NULL, 'blog:article:read', NULL, 1, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(3002, 0, '发表评论', 'BUTTON', NULL, NULL, 'blog:comment:create', NULL, 2, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(3003, 0, '发布文章', 'BUTTON', NULL, NULL, 'blog:article:create', NULL, 3, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(3004, 0, '编辑自己的文章', 'BUTTON', NULL, NULL, 'blog:article:update:own', NULL, 4, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(3005, 0, '删除自己的文章', 'BUTTON', NULL, NULL, 'blog:article:delete:own', NULL, 5, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0),
+(3008, 0, '用户管理权限', 'BUTTON', NULL, NULL, 'system:user:manage', NULL, 6, 1, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0)
 ON DUPLICATE KEY UPDATE update_time = CURRENT_TIMESTAMP;
+
+-- ===== 9.1 已废弃菜单清理（移除审核能力：文章管理页 + 审核按钮；评论管理页组件改名） =====
+-- 新环境本无这些行，DELETE 天然幂等；已初始化环境重放本脚本时据此清理旧菜单与角色-菜单关联，保证前后端一致
+DELETE FROM system_menu WHERE id IN (2114, 3006, 3007);
+DELETE FROM system_role_menu WHERE menu_id IN (2114, 3006, 3007);
+UPDATE system_menu SET component = 'comment/Manage' WHERE id = 2115;
+
+-- ===== 9.2 菜单组件路径迁移（dashboard/* → 业务域路径，幂等） =====
+-- 背景：变更 frontend-header-menu-restructure 已将前端 views/dashboard/* 迁移为业务域目录
+--      （home/article/comment/system/stats/monitor），菜单 INSERT 的 component 字段已是新值；
+--      但已初始化环境重放本脚本时，INSERT 仅 ON DUPLICATE KEY UPDATE update_time，component 不会更新，
+--      故此处显式 UPDATE 同步旧值，保证重放后前后端组件路径一致
+--      （修复：动态路由组件找不到 dashboard/* 视图而全部回退到个人资料页）。
+-- 注：2115 已在 9.1 更新为 comment/Manage，此处不重复。
+UPDATE system_menu SET component = 'home/Profile'       WHERE id = 2101;
+UPDATE system_menu SET component = 'home/Password'      WHERE id = 2102;
+UPDATE system_menu SET component = 'article/MyArticles' WHERE id = 2103;
+UPDATE system_menu SET component = 'article/Drafts'     WHERE id = 2104;
+UPDATE system_menu SET component = 'article/Write'      WHERE id = 2105;
+UPDATE system_menu SET component = 'home/Favorites'     WHERE id = 2107;
+UPDATE system_menu SET component = 'home/Likes'         WHERE id = 2108;
+UPDATE system_menu SET component = 'comment/MyComments' WHERE id = 2109;
+UPDATE system_menu SET component = 'home/Follows'       WHERE id = 2110;
+UPDATE system_menu SET component = 'home/History'       WHERE id = 2112;
+UPDATE system_menu SET component = 'system/UserList'    WHERE id = 2113;
+UPDATE system_menu SET component = 'stats/Stats'        WHERE id = 2116;
+UPDATE system_menu SET component = 'monitor/Monitor'    WHERE id = 2117;
 
 -- ===== 11. 角色-菜单分配（system_role_menu） =====
 -- 等级继承：查询时按「用户角色等级 ≤ 绑定角色等级」合并，故 admin(99) 自动含 user(10) 菜单，super_admin(999) 全量
@@ -189,41 +210,49 @@ ON DUPLICATE KEY UPDATE update_time = CURRENT_TIMESTAMP;
 INSERT INTO system_role_menu (role_id, menu_id, create_time) VALUES
 (1, 2001, CURRENT_TIMESTAMP), (1, 2002, CURRENT_TIMESTAMP), (1, 2003, CURRENT_TIMESTAMP), (1, 2004, CURRENT_TIMESTAMP),
 (1, 2101, CURRENT_TIMESTAMP), (1, 2102, CURRENT_TIMESTAMP), (1, 2103, CURRENT_TIMESTAMP), (1, 2104, CURRENT_TIMESTAMP),
-(1, 2105, CURRENT_TIMESTAMP), (1, 2106, CURRENT_TIMESTAMP), (1, 2107, CURRENT_TIMESTAMP), (1, 2108, CURRENT_TIMESTAMP),
-(1, 2109, CURRENT_TIMESTAMP), (1, 2110, CURRENT_TIMESTAMP), (1, 2111, CURRENT_TIMESTAMP), (1, 2112, CURRENT_TIMESTAMP),
-(1, 2113, CURRENT_TIMESTAMP), (1, 2114, CURRENT_TIMESTAMP), (1, 2115, CURRENT_TIMESTAMP), (1, 2116, CURRENT_TIMESTAMP),
+(1, 2105, CURRENT_TIMESTAMP), (1, 2107, CURRENT_TIMESTAMP), (1, 2108, CURRENT_TIMESTAMP),
+(1, 2109, CURRENT_TIMESTAMP), (1, 2110, CURRENT_TIMESTAMP), (1, 2112, CURRENT_TIMESTAMP),
+(1, 2113, CURRENT_TIMESTAMP), (1, 2115, CURRENT_TIMESTAMP), (1, 2116, CURRENT_TIMESTAMP),
 (1, 2117, CURRENT_TIMESTAMP)
 ON DUPLICATE KEY UPDATE create_time = CURRENT_TIMESTAMP;
 
--- admin(2)：全部主页目录 + 叶子 + 按钮（2001-2004, 2101-2117, 3001-3008）
+-- admin(2)：全部主页目录 + 叶子 + 按钮（2001-2004, 2101-2117 除 2106/2111, 3001-3008）
 INSERT INTO system_role_menu (role_id, menu_id, create_time) VALUES
 (2, 2001, CURRENT_TIMESTAMP), (2, 2002, CURRENT_TIMESTAMP), (2, 2003, CURRENT_TIMESTAMP), (2, 2004, CURRENT_TIMESTAMP),
 (2, 2101, CURRENT_TIMESTAMP), (2, 2102, CURRENT_TIMESTAMP), (2, 2103, CURRENT_TIMESTAMP), (2, 2104, CURRENT_TIMESTAMP),
-(2, 2105, CURRENT_TIMESTAMP), (2, 2106, CURRENT_TIMESTAMP), (2, 2107, CURRENT_TIMESTAMP), (2, 2108, CURRENT_TIMESTAMP),
-(2, 2109, CURRENT_TIMESTAMP), (2, 2110, CURRENT_TIMESTAMP), (2, 2111, CURRENT_TIMESTAMP), (2, 2112, CURRENT_TIMESTAMP),
-(2, 2113, CURRENT_TIMESTAMP), (2, 2114, CURRENT_TIMESTAMP), (2, 2115, CURRENT_TIMESTAMP), (2, 2116, CURRENT_TIMESTAMP),
+(2, 2105, CURRENT_TIMESTAMP), (2, 2107, CURRENT_TIMESTAMP), (2, 2108, CURRENT_TIMESTAMP),
+(2, 2109, CURRENT_TIMESTAMP), (2, 2110, CURRENT_TIMESTAMP), (2, 2112, CURRENT_TIMESTAMP),
+(2, 2113, CURRENT_TIMESTAMP), (2, 2115, CURRENT_TIMESTAMP), (2, 2116, CURRENT_TIMESTAMP),
 (2, 2117, CURRENT_TIMESTAMP),
 (2, 3001, CURRENT_TIMESTAMP), (2, 3002, CURRENT_TIMESTAMP), (2, 3003, CURRENT_TIMESTAMP), (2, 3004, CURRENT_TIMESTAMP),
-(2, 3005, CURRENT_TIMESTAMP), (2, 3006, CURRENT_TIMESTAMP), (2, 3007, CURRENT_TIMESTAMP), (2, 3008, CURRENT_TIMESTAMP)
+(2, 3005, CURRENT_TIMESTAMP), (2, 3008, CURRENT_TIMESTAMP)
 ON DUPLICATE KEY UPDATE create_time = CURRENT_TIMESTAMP;
 
--- user(3)：基础 + 内容管理 + 作者能力按钮（2001, 2002, 2101-2112, 3001-3005）
+-- user(3)：基础 + 内容管理 + 作者能力按钮（2001, 2002, 2101-2112 除 2106/2111, 3001-3005）
 -- 原 AUTHOR 角色的菜单绑定（含发文/编辑/删除自己文章）迁移至 user 角色
 INSERT INTO system_role_menu (role_id, menu_id, create_time) VALUES
 (3, 2001, CURRENT_TIMESTAMP), (3, 2002, CURRENT_TIMESTAMP),
 (3, 2101, CURRENT_TIMESTAMP), (3, 2102, CURRENT_TIMESTAMP), (3, 2103, CURRENT_TIMESTAMP), (3, 2104, CURRENT_TIMESTAMP),
-(3, 2105, CURRENT_TIMESTAMP), (3, 2106, CURRENT_TIMESTAMP), (3, 2107, CURRENT_TIMESTAMP), (3, 2108, CURRENT_TIMESTAMP),
-(3, 2109, CURRENT_TIMESTAMP), (3, 2110, CURRENT_TIMESTAMP), (3, 2111, CURRENT_TIMESTAMP), (3, 2112, CURRENT_TIMESTAMP),
+(3, 2105, CURRENT_TIMESTAMP), (3, 2107, CURRENT_TIMESTAMP), (3, 2108, CURRENT_TIMESTAMP),
+(3, 2109, CURRENT_TIMESTAMP), (3, 2110, CURRENT_TIMESTAMP), (3, 2112, CURRENT_TIMESTAMP),
 (3, 3001, CURRENT_TIMESTAMP), (3, 3002, CURRENT_TIMESTAMP), (3, 3003, CURRENT_TIMESTAMP), (3, 3004, CURRENT_TIMESTAMP),
 (3, 3005, CURRENT_TIMESTAMP)
 ON DUPLICATE KEY UPDATE create_time = CURRENT_TIMESTAMP;
 
 -- ============================================================
 -- 说明：
--- 1. 公开菜单（menu_scope=1）不写入 system_role_menu，游客经 GET /api/system/menus/public 直接查询；
---    个人主页菜单经 GET /api/system/menus/my（按用户角色等级过滤）返回。
--- 2. 新增表 system_monitor_* 与 system_operation_log_* 见 V1.1.0__monitor_and_operation_log_tables.sql。
--- 3. blog 侧表（blog_article/blog_follow/blog_message 等）由 blog 服务迁移脚本创建，见其 db/migration。
+-- 1. 菜单模型（变更 menu-enum-and-home-route）：
+--    - menu_type 为字符串枚举：DIRECTORY=目录（仅分组不跳转）/ MENU=菜单（承载跳转）/ BUTTON=按钮（权限点）；
+--    - 已删除 menu_scope 列与首页公开菜单（1001-1005），菜单仅归属个人主页（按用户角色等级过滤，经 GET /api/system/menus/my 返回）；
+--    - 个人主页路径前缀统一 /home/*（原 /dashboard/*）。
+-- 2. 已有库手工迁移 SQL（本脚本 CREATE TABLE IF NOT EXISTS 对旧库不生效，需手动执行）：
+--    ALTER TABLE system_menu MODIFY menu_type VARCHAR(16) NOT NULL COMMENT '类型：DIRECTORY=目录 MENU=菜单 BUTTON=按钮';
+--    UPDATE system_menu SET menu_type = CASE menu_type WHEN '1' THEN 'DIRECTORY' WHEN '2' THEN 'MENU' WHEN '3' THEN 'BUTTON' ELSE menu_type END;
+--    ALTER TABLE system_menu DROP COLUMN menu_scope;
+--    DELETE FROM system_menu WHERE id IN (1001, 1003, 1004, 1005);
+--    UPDATE system_menu SET path = CONCAT('/home', SUBSTRING(path, LENGTH('/dashboard') + 1)) WHERE path LIKE '/dashboard/%';
+-- 3. 新增表 system_monitor_* 与 system_operation_log_* 见 V1.1.0__monitor_and_operation_log_tables.sql。
+-- 4. blog 侧表（blog_article/blog_follow/blog_message 等）由 blog 服务迁移脚本创建，见其 db/migration。
 -- ============================================================
 -- ============================================================
 -- spring-cloud-system 库监控 + 操作日志归档表（V1.1.0）

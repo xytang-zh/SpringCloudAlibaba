@@ -262,7 +262,7 @@ spring:
       primary: master
       strict: false
       datasource:
-        # 默认数据源：文章/互动/关注/消息/私信（MySQL spring-cloud-blog 库）
+        # 默认数据源：文章/互动/关注/消息（MySQL spring-cloud-blog 库）
         master:
           driver-class-name: com.mysql.cj.jdbc.Driver
           url: jdbc:mysql://127.0.0.1:3306/spring-cloud-blog?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true

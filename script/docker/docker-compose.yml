@@ -198,7 +198,7 @@ services:
     volumes:
       - ../data/xxl-job:/data/applogs
 
-  # MinIO 对象存储：私信图片/文件上传（S3 API 9000 / 控制台 9001）
+  # MinIO 对象存储：通用图片/文件上传（S3 API 9000 / 控制台 9001）
   # 凭据经 ${MINIO_ROOT_USER}/${MINIO_ROOT_PASSWORD} 注入容器 root 账号；后端经 application.yml 的
   # ${MINIO_ACCESS_KEY}/${MINIO_SECRET_KEY} 读取同值（见 spring-cloud-system application.yml minio.*）
   minio:
