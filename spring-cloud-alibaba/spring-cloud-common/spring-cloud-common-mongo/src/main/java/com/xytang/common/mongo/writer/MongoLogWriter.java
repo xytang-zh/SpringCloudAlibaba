@@ -1,7 +1,6 @@
 package com.xytang.common.mongo.writer;
 
 import com.xytang.common.mongo.document.ArticleDraftDoc;
-import com.xytang.common.mongo.document.BehaviorTraceDoc;
 import com.xytang.common.mongo.document.OperationLogDoc;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -11,9 +10,9 @@ import org.springframework.data.mongodb.core.query.Query;
 import java.util.List;
 
 /**
- * MongoDB 三集合通用写入封装（sca_log 库）。
+ * MongoDB 通用写入封装（spring-cloud-common / spring-cloud-blog 库）。
  *
- * <p>供操作日志切面、行为埋点、文章草稿箱复用。集合与索引由 {@code script/sql/mongodb/01-init-collections.js}
+ * <p>供操作日志切面、文章草稿箱复用。集合与索引由 {@code script/sql/mongodb/01-init-collections.js}
  * 初始化，文档映射由 {@code @Document} 注解驱动，业务方无需直接操作 MongoTemplate。
  */
 public class MongoLogWriter {
@@ -35,15 +34,6 @@ public class MongoLogWriter {
      * @param doc 操作日志文档
      */
     public void saveOperationLog(OperationLogDoc doc) {
-        mongoTemplate.insert(doc);
-    }
-
-    /**
-     * 写入行为埋点（behavior_trace）。
-     *
-     * @param doc 行为埋点文档
-     */
-    public void saveBehaviorTrace(BehaviorTraceDoc doc) {
         mongoTemplate.insert(doc);
     }
 
