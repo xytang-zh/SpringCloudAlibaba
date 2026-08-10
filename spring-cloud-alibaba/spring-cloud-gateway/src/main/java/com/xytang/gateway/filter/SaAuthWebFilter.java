@@ -14,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
@@ -57,10 +58,43 @@ public class SaAuthWebFilter implements WebFilter, Ordered {
      */
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
-        String path = exchange.getRequest().getPath().value();
-        if (isIgnorePath(path)) {
+        // 浏览器跨域预检请求（OPTIONS）不携带 Authorization 头、无业务语义，直接放行；
+        // 链路后续的 CorsWebFilter 会为该请求追加 CORS 响应头，跳过鉴权避免非白名单路径误返回 401
+        if (HttpMethod.OPTIONS.equals(exchange.getRequest().getMethod())) {
             return chain.filter(exchange);
         }
+        String path = exchange.getRequest().getPath().value();
+        if (isIgnorePath(path)) {
+            // 白名单路径：带有效 token 仍校验并透传 X-Login-Id（供 blog 等下游登录接口使用），
+            // 无 token 的游客直接放行（公开浏览由下游 SaTokenConfig 处理）
+            return tryAuthenticateIfPresent(exchange, chain);
+        }
+        // 非白名单：必须登录，校验通过后透传 X-Login-Id
+        return validateAndPassThrough(exchange, chain);
+    }
+
+    /**
+     * 白名单路径：携带 Authorization 头则校验并透传 X-Login-Id，未携带（游客）直接放行。
+     *
+     * @param exchange 请求交换
+     * @param chain    过滤器链
+     * @return 过滤结果
+     */
+    private Mono<Void> tryAuthenticateIfPresent(ServerWebExchange exchange, WebFilterChain chain) {
+        if (!exchange.getRequest().getHeaders().containsKey(HttpHeaders.AUTHORIZATION)) {
+            return chain.filter(exchange);
+        }
+        return validateAndPassThrough(exchange, chain);
+    }
+
+    /**
+     * 校验 Token 并透传 X-Login-Id 给下游（同时移除 Authorization 头，禁止 Token 泄露）。
+     *
+     * @param exchange 请求交换
+     * @param chain    过滤器链
+     * @return 过滤结果
+     */
+    private Mono<Void> validateAndPassThrough(ServerWebExchange exchange, WebFilterChain chain) {
         // 同步校验 Token（SaReactorSyncHolder.setContext 设置 Sa-Token 上下文并执行，
         // Mono.fromCallable + boundedElastic 把阻塞调用调度到非事件循环线程）
         return Mono.fromCallable(() -> SaReactorSyncHolder.setContext(exchange, () -> {

@@ -25,8 +25,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class OperationLogArchiveServiceImpl implements OperationLogArchiveService {
 
-    /** 冷表名前缀（{@code biz_operation_log_}） */
-    private static final String COLD_TABLE_PREFIX = "biz_operation_log_";
+    /** 冷表名前缀（{@code system_operation_log_}） */
+    private static final String COLD_TABLE_PREFIX = "system_operation_log_";
 
     /** 月份格式（yyyyMM） */
     private static final DateTimeFormatter MONTH_FORMAT = DateTimeFormatter.ofPattern("yyyyMM");

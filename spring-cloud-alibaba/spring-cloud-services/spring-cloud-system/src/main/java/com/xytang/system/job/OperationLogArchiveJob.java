@@ -23,7 +23,7 @@ import java.util.List;
  * 操作日志按月归档任务（XXL-JOB Handler：operationLogArchiveHandler）。
  *
  * <p>将 MongoDB {@code operation_log} 集合中创建时间早于上月的数据按月归档到 MySQL 冷表
- * {@code biz_operation_log_YYYYMM}（对齐 {@link OperationLogDoc} 字段 + {@code mongo_id} 唯一键幂等）。
+ * {@code system_operation_log_YYYYMM}（对齐 {@link OperationLogDoc} 字段 + {@code mongo_id} 唯一键幂等）。
  * 归档顺序为"先插入冷表、再删除源文档"（先插后删，防丢数据）；冷表按月动态建表。
  * cron 建议凌晨 2 点（0 0 2 * * ?）。</p>
  */
@@ -32,8 +32,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class OperationLogArchiveJob {
 
-    /** 冷表名前缀（{@code biz_operation_log_202607}） */
-    private static final String COLD_TABLE_PREFIX = "biz_operation_log_";
+    /** 冷表名前缀（{@code system_operation_log_202607}） */
+    private static final String COLD_TABLE_PREFIX = "system_operation_log_";
 
     /** 每月归档单据批大小（Mongo 分页拉取） */
     private static final int ARCHIVE_BATCH = 500;

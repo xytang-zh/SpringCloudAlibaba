@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 操作日志冷表查询控制器（审计/审核消费方）。
  *
- * <p>按月分页查询归档冷表 {@code biz_operation_log_YYYYMM}，证明日志归档有实际消费方。
+ * <p>按月分页查询归档冷表 {@code system_operation_log_YYYYMM}，证明日志归档有实际消费方。
  * 仅登录用户可访问；管理员角色可查全部历史。</p>
  */
 @Tag(name = "操作日志归档", description = "按月查询归档的操作日志冷表（审计消费方）")
@@ -40,7 +40,7 @@ public class OperationLogArchiveController {
      * @return 冷表操作日志分页结果
      */
     @SaCheckLogin
-    @SaCheckRole("ADMIN")
+    @SaCheckRole("admin")
     @Operation(summary = "操作日志冷表分页查询")
     @GetMapping
     public R<PageResult<OperationLogArchiveVO>> page(

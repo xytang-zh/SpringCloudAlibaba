@@ -6,7 +6,7 @@ import com.xytang.system.vo.OperationLogArchiveVO;
 /**
  * 操作日志冷表查询服务。
  *
- * <p>提供按月冷表 {@code biz_operation_log_YYYYMM} 的分页查询，作为日志归档的消费方
+ * <p>提供按月冷表 {@code system_operation_log_YYYYMM} 的分页查询，作为日志归档的消费方
  * （避免"无消费方死代码"）。月份默认当月，表不存在时返回空页。</p>
  */
 public interface OperationLogArchiveService {
