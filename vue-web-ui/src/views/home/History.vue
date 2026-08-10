@@ -44,7 +44,7 @@ function toArticle(record: BrowseHistoryVO): ArticleVO {
   return {
     id: record.articleId,
     title: record.articleTitle,
-    summary: record.summary,
+    excerpt: record.excerpt,
     authorId: record.authorId,
     views: record.views,
     likes: record.likes,

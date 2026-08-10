@@ -57,10 +57,10 @@ async function onToggleFollow() {
 </script>
 
 <template>
-  <div class="max-w-5xl mx-auto px-4 py-6 space-y-6">
+  <div class="w-full px-4 py-6 space-y-6">
     <!-- 作者信息卡 -->
     <template v-if="author">
-      <div class="bg-white rounded-lg border border-border shadow-card p-6">
+      <n-card :bordered="true">
         <div class="flex items-center gap-5">
           <n-avatar round :size="72" :src="author.avatar">
             {{ (author.nickname ?? author.username).charAt(0) }}
@@ -94,7 +94,7 @@ async function onToggleFollow() {
             <n-text depth="3" class="text-xs">已加载文章</n-text>
           </div>
         </div>
-      </div>
+      </n-card>
     </template>
 
     <!-- 文章列表 -->

@@ -30,7 +30,7 @@ function changeSort(s: 'time' | 'hot') {
 </script>
 
 <template>
-  <div class="max-w-5xl mx-auto px-4 py-6">
+  <div class="w-full px-4 py-6">
     <!-- 工具条：排序切换（最新/最热），置于左侧，无标题文本 -->
     <div class="flex items-center mb-6">
       <n-radio-group :value="sort" @update:value="changeSort">

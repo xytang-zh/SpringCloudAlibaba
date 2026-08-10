@@ -176,14 +176,17 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
           </n-spin>
         </div>
 
-        <button
-          type="button"
+        <n-button
+          circle
+          type="primary"
           class="toc-toggle"
           :title="tocCollapsed ? '显示目录' : '隐藏目录'"
           @click="tocCollapsed = !tocCollapsed"
         >
-          <n-icon :component="MenuOutline" />
-        </button>
+          <template #icon>
+            <n-icon :component="MenuOutline" />
+          </template>
+        </n-button>
       </main>
 
       <aside class="comment-col">
@@ -200,8 +203,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
   padding: 1.5rem 2rem 4rem;
 }
 .detail-layout {
-  max-width: 1440px;
-  margin: 0 auto;
+  /* 主内容区宽度撑满父容器（去掉原 1440px 上限）；正文列限宽由 .content-col__inner 控制 */
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
   gap: 2.5rem;
@@ -232,6 +234,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 }
 .content-col__inner {
   max-width: 760px;
+  margin: 0 auto; /* 正文列限宽居中（用户确认），目录/评论列自适应 */
 }
 .article-title {
   font-size: 1.9rem;
@@ -289,24 +292,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
   left: 1.25rem;
   bottom: 1.5rem;
   z-index: 30;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 999px;
-  border: none;
-  background: #6366f1; /* 品牌主色 indigo-500 */
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
-  transition:
-    transform 0.2s,
-    box-shadow 0.2s;
-}
-.toc-toggle:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(99, 102, 241, 0.45);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35); /* 品牌主色投影，n-button 外观由主题接管 */
 }
 
 .comment-col {

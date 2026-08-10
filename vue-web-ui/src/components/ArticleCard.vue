@@ -108,7 +108,11 @@ const browseTimeText = computed(() => {
 </script>
 
 <template>
-  <div class="bg-white rounded-lg border border-border shadow-card card-hover flex flex-col">
+  <n-card
+    class="card-hover flex flex-col"
+    :bordered="true"
+    :content-style="{ padding: '0', display: 'flex', flexDirection: 'column', flex: '1' }"
+  >
     <!-- 作者区：点击进入作者主页 -->
     <div class="flex items-center gap-2 px-5 pt-4">
       <n-button text class="!p-0" @click.stop="goAuthor">
@@ -129,8 +133,8 @@ const browseTimeText = computed(() => {
       >
         {{ article.title }}
       </h3>
-      <n-text v-if="article.summary" depth="2" class="text-sm line-clamp-1 block mt-1">
-        {{ article.summary }}
+      <n-text v-if="article.excerpt" depth="2" class="text-sm line-clamp-1 block mt-1">
+        {{ article.excerpt }}
       </n-text>
     </div>
 
@@ -164,5 +168,5 @@ const browseTimeText = computed(() => {
 
     <!-- 底部操作栏插槽（我的文章页传入状态标签/编辑/删除，默认不渲染） -->
     <slot name="actions" />
-  </div>
+  </n-card>
 </template>

@@ -11,9 +11,9 @@
     <!-- 顶栏（全站统一，卡片化） -->
     <NavBar />
 
-    <!-- 内容区（单栏占满，无左侧菜单；整体卡片承载页面内容） -->
+    <!-- 内容区（单栏占满，无左侧菜单；整体卡片承载页面内容，宽度撑满父容器） -->
     <main class="flex-1 min-w-0 flex flex-col">
-      <n-card class="max-w-6xl w-full mx-auto flex-1" :bordered="true">
+      <n-card class="w-full flex-1" :bordered="true">
         <router-view />
       </n-card>
     </main>

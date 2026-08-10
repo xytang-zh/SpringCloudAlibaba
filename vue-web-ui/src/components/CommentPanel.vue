@@ -269,30 +269,38 @@ onMounted(() => load())
           </div>
           <p class="comment-item__content">{{ root.content }}</p>
           <div class="comment-item__bar">
-            <button
-              type="button"
+            <n-button
+              text
+              size="tiny"
               class="bar-btn"
               :class="{ 'bar-btn--active': root.liked }"
               :disabled="liking.includes(root.id)"
               @click="toggleLike(root)"
             >
-              <n-icon :component="root.liked ? ThumbsUp : ThumbsUpOutline" />
-              <span>{{ root.likeCount || '赞' }}</span>
-            </button>
-            <button type="button" class="bar-btn" @click="startReply(root)">
-              <n-icon :component="ChatbubbleOutline" />
-              <span>回复</span>
-            </button>
-            <button
+              <template #icon>
+                <n-icon :component="root.liked ? ThumbsUp : ThumbsUpOutline" />
+              </template>
+              {{ root.likeCount || '赞' }}
+            </n-button>
+            <n-button text size="tiny" class="bar-btn" @click="startReply(root)">
+              <template #icon>
+                <n-icon :component="ChatbubbleOutline" />
+              </template>
+              回复
+            </n-button>
+            <n-button
               v-if="root.mine || isAdmin"
-              type="button"
+              text
+              size="tiny"
               class="bar-btn bar-btn--danger"
               :disabled="deleting === root.id"
               @click="confirmDelete(root)"
             >
-              <n-icon :component="TrashOutline" />
-              <span>删除</span>
-            </button>
+              <template #icon>
+                <n-icon :component="TrashOutline" />
+              </template>
+              删除
+            </n-button>
           </div>
 
           <div v-if="replyTarget?.id === root.id" class="comment-item__reply-editor">
@@ -333,30 +341,38 @@ onMounted(() => load())
               </div>
               <p class="reply-item__content">{{ reply.content }}</p>
               <div class="reply-item__bar">
-                <button
-                  type="button"
+                <n-button
+                  text
+                  size="tiny"
                   class="bar-btn"
                   :class="{ 'bar-btn--active': reply.liked }"
                   :disabled="liking.includes(reply.id)"
                   @click="toggleLike(reply)"
                 >
-                  <n-icon :component="reply.liked ? ThumbsUp : ThumbsUpOutline" />
-                  <span>{{ reply.likeCount || '赞' }}</span>
-                </button>
-                <button type="button" class="bar-btn" @click="startReply(reply)">
-                  <n-icon :component="ChatbubbleOutline" />
-                  <span>回复</span>
-                </button>
-                <button
+                  <template #icon>
+                    <n-icon :component="reply.liked ? ThumbsUp : ThumbsUpOutline" />
+                  </template>
+                  {{ reply.likeCount || '赞' }}
+                </n-button>
+                <n-button text size="tiny" class="bar-btn" @click="startReply(reply)">
+                  <template #icon>
+                    <n-icon :component="ChatbubbleOutline" />
+                  </template>
+                  回复
+                </n-button>
+                <n-button
                   v-if="reply.mine || isAdmin"
-                  type="button"
+                  text
+                  size="tiny"
                   class="bar-btn bar-btn--danger"
                   :disabled="deleting === reply.id"
                   @click="confirmDelete(reply)"
                 >
-                  <n-icon :component="TrashOutline" />
-                  <span>删除</span>
-                </button>
+                  <template #icon>
+                    <n-icon :component="TrashOutline" />
+                  </template>
+                  删除
+                </n-button>
               </div>
               <div v-if="replyTarget?.id === reply.id" class="comment-item__reply-editor">
                 <n-input
@@ -465,23 +481,13 @@ onMounted(() => load())
   word-break: break-word;
 }
 /* 操作栏（点赞/回复/删除）统一按钮：图标 + 文字，悬浮变色 */
+/* 评论操作按钮：n-button text 经本类仅修饰颜色（布局/内边距由 n-button 接管） */
 .bar-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.15rem 0.4rem;
-  border: none;
-  background: transparent;
-  border-radius: 4px;
   color: #8a8f99;
   font-size: 0.8rem;
-  line-height: 1.4;
-  cursor: pointer;
-  transition: color 0.2s, background 0.2s;
 }
 .bar-btn:hover {
   color: #6366f1; /* 品牌主色 indigo-500 */
-  background: #eef2ff;
 }
 .bar-btn--active {
   color: #f59e0b; /* 点赞态黄色 amber-500 */

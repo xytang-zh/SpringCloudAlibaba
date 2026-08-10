@@ -108,7 +108,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="max-w-4xl mx-auto px-4 py-6">
+  <div class="w-full px-4 py-6">
     <div class="flex items-center justify-between mb-4">
       <h2 class="page-title">
         消息通知
@@ -124,30 +124,34 @@ onMounted(() => {
     <n-empty v-if="!loading && messages.length === 0" description="暂无消息" class="py-16" />
 
     <div v-else class="space-y-2">
-      <div
+      <n-card
         v-for="item in messages"
         :key="item.id"
-        class="rounded-lg px-4 py-3 cursor-pointer transition-colors flex items-start gap-3"
-        :class="item.isRead ? 'bg-white hover:bg-gray-50' : 'bg-brand-bg hover:bg-brand-bg'"
+        class="message-item cursor-pointer transition-all"
+        :class="{ 'message-item--unread': !item.isRead }"
+        :bordered="true"
+        :content-style="{ padding: '12px 16px' }"
         @click="openMessage(item)"
       >
-        <n-avatar round size="small" :src="item.senderAvatar || undefined">
-          {{ (item.senderNickname || 'U').charAt(0) }}
-        </n-avatar>
-        <div class="flex-1 min-w-0">
-          <div class="text-sm text-gray-800">
-            <span class="font-medium">{{ item.senderNickname }}</span>
-            <span class="text-gray-500"> {{ EVENT_TEXT[item.eventType] ?? item.eventType }}</span>
-            <span v-if="item.targetTitle" class="text-gray-800">《{{ item.targetTitle }}》</span>
+        <div class="flex items-start gap-3">
+          <n-avatar round size="small" :src="item.senderAvatar || undefined">
+            {{ (item.senderNickname || 'U').charAt(0) }}
+          </n-avatar>
+          <div class="flex-1 min-w-0">
+            <div class="text-sm text-gray-800">
+              <span class="font-medium">{{ item.senderNickname }}</span>
+              <span class="text-gray-500"> {{ EVENT_TEXT[item.eventType] ?? item.eventType }}</span>
+              <span v-if="item.targetTitle" class="text-gray-800">《{{ item.targetTitle }}》</span>
+            </div>
+            <div class="text-xs text-gray-400 mt-1">{{ formatTime(item.createdTime) }}</div>
           </div>
-          <div class="text-xs text-gray-400 mt-1">{{ formatTime(item.createdTime) }}</div>
+          <span
+            v-if="!item.isRead"
+            class="mt-1 w-2 h-2 rounded-full bg-red-500 shrink-0"
+            title="未读"
+          />
         </div>
-        <span
-          v-if="!item.isRead"
-          class="mt-1 w-2 h-2 rounded-full bg-red-500 shrink-0"
-          title="未读"
-        />
-      </div>
+      </n-card>
 
       <div class="text-center pt-2">
         <n-button v-if="pageInfo.hasNext" size="small" secondary :loading="loading" @click="loadMore">
@@ -158,3 +162,10 @@ onMounted(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* 未读消息：覆盖 n-card 背景为浅品牌底（brand-bg indigo-50），已读保持白底 */
+.message-item--unread {
+  --n-color: #eef2ff;
+}
+</style>

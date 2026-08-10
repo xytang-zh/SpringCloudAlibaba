@@ -65,7 +65,7 @@ function formatTime(value?: string): string {
 </script>
 
 <template>
-  <div class="max-w-5xl mx-auto px-4 py-6">
+  <div class="w-full px-4 py-6">
     <!-- 标题与结果数 -->
     <div class="flex items-center justify-between mb-6">
       <h2 class="page-title">搜索「{{ keyword }}」</h2>
@@ -74,11 +74,11 @@ function formatTime(value?: string): string {
 
     <!-- 加载骨架 -->
     <div v-if="loading && list.length === 0" class="space-y-4">
-      <div v-for="i in 4" :key="i" class="bg-white rounded-xl border border-gray-100 p-5">
+      <n-card v-for="i in 4" :key="i" :bordered="true">
         <n-skeleton text :repeat="1" width="55%" class="mb-3" />
         <n-skeleton text :repeat="2" width="90%" class="mb-4" />
         <n-skeleton text :repeat="1" width="35%" />
-      </div>
+      </n-card>
     </div>
 
     <!-- 空结果 -->
@@ -88,24 +88,25 @@ function formatTime(value?: string): string {
 
     <!-- 结果列表 -->
     <div v-else class="space-y-4">
-      <div
+      <n-card
         v-for="item in list"
         :key="item.id"
-        class="bg-white rounded-lg border border-border shadow-card card-hover cursor-pointer p-5"
+        class="card-hover cursor-pointer"
+        :bordered="true"
         @click="goDetail(item.id)"
       >
         <h3 class="text-lg font-semibold text-gray-800 mb-2" v-html="highlightHtml(item.title)" />
         <div
-          v-if="item.summary"
+          v-if="item.contentSnippet"
           class="text-sm text-gray-500 line-clamp-2 block mb-3"
-          v-html="highlightHtml(item.summary)"
+          v-html="highlightHtml(item.contentSnippet)"
         />
         <div class="flex items-center gap-4 text-xs text-gray-400">
           <span>{{ item.views }} 阅读</span>
           <span>{{ item.likes }} 点赞</span>
           <span v-if="item.publishTime">{{ formatTime(item.publishTime) }}</span>
         </div>
-      </div>
+      </n-card>
 
       <!-- 触底加载状态 -->
       <div v-if="list.length" class="py-6 text-center text-sm text-gray-400">

@@ -4,9 +4,9 @@
     <div class="max-w-[1440px] mx-auto h-full px-4 grid grid-cols-[1fr_auto_1fr] items-center gap-x-4">
       <!-- 左列：Blog 文本（左对齐，点击回首页） -->
       <div class="justify-self-start">
-        <button class="text-xl font-bold text-gray-800 shrink-0 hover:text-indigo-600" @click="goHome">
+        <n-button text class="text-xl font-bold text-gray-800 shrink-0 hover:text-indigo-600 !p-0" @click="goHome">
           Blog
-        </button>
+        </n-button>
       </div>
 
       <!-- 中列：搜索框（整页水平居中，max-w-md） -->

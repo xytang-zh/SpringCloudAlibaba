@@ -43,10 +43,12 @@ onMounted(load)
   <div class="w-full">
     <n-spin :show="loading">
       <div v-if="comments.length" class="space-y-3">
-        <div
+        <n-card
           v-for="comment in comments"
           :key="comment.id"
-          class="bg-white rounded-lg border border-border shadow-card card-hover p-4 cursor-pointer"
+          class="card-hover cursor-pointer"
+          :bordered="true"
+          :content-style="{ padding: '16px' }"
           @click="goArticle(comment.articleId)"
         >
           <div class="mb-1">
@@ -56,7 +58,7 @@ onMounted(load)
           <n-text depth="3" class="text-xs mt-2 block">
             {{ (comment.createdAt ?? '').replace('T', ' ').slice(0, 16) }} · 赞 {{ comment.likeCount }}
           </n-text>
-        </div>
+        </n-card>
       </div>
       <n-empty v-else description="还没有发表过评论" class="py-16" />
     </n-spin>

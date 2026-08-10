@@ -211,7 +211,7 @@ onMounted(async () => {
         <n-spin :show="loading">
           <div v-if="snapshot" class="space-y-4">
             <!-- 主机指标卡片 -->
-            <div class="bg-white rounded-lg border border-border shadow-card p-5">
+            <n-card :bordered="true">
               <div class="flex items-center justify-between mb-4">
                 <n-text class="font-medium text-gray-800">
                   {{ snapshot.host?.hostName || '本机节点' }}
@@ -233,10 +233,10 @@ onMounted(async () => {
                   />
                 </div>
               </div>
-            </div>
+            </n-card>
 
             <!-- 应用实例列表 -->
-            <div class="bg-white rounded-lg border border-border shadow-card p-5">
+            <n-card :bordered="true">
               <n-text class="font-medium text-gray-800 block mb-3">微服务实例</n-text>
               <div v-if="snapshot.apps?.length" class="space-y-2">
                 <div
@@ -261,7 +261,7 @@ onMounted(async () => {
                 </div>
               </div>
               <n-empty v-else description="暂无应用实例数据" class="py-8" />
-            </div>
+            </n-card>
           </div>
           <n-empty v-else-if="!loading" description="暂无监控数据（请确认后端监控服务已启动）" class="py-16" />
         </n-spin>
@@ -283,7 +283,7 @@ onMounted(async () => {
             </n-radio-button>
           </n-radio-group>
         </div>
-        <div class="bg-white rounded-lg border border-border shadow-card p-4">
+        <n-card :bordered="true" :content-style="{ padding: '16px' }">
           <n-spin :show="chartLoading">
             <VChart
               v-if="points.length"
@@ -293,7 +293,7 @@ onMounted(async () => {
             />
             <n-empty v-else description="暂无历史数据（采样任务运行中）" class="py-16" />
           </n-spin>
-        </div>
+        </n-card>
       </n-tab-pane>
 
       <!-- ============ Tab3 告警 ============ -->

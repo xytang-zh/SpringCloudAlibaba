@@ -79,18 +79,19 @@ onMounted(load)
   <div class="w-full">
     <n-spin :show="loading">
       <div v-if="comments.length" class="space-y-3">
-        <div
+        <n-card
           v-for="comment in comments"
           :key="comment.id"
-          class="bg-white rounded-lg border border-border shadow-card p-4"
+          :bordered="true"
+          :content-style="{ padding: '16px' }"
         >
           <div class="flex items-start justify-between gap-4">
             <div class="min-w-0">
               <n-text depth="3" class="text-xs">
                 「{{ comment.nickname }}」评论于
-                <a class="text-indigo-500 hover:underline" @click.prevent="goArticle(comment.articleId)">
+                <n-button text size="tiny" class="text-indigo-500 !p-0" @click="goArticle(comment.articleId)">
                   #{{ comment.articleId }}
-                </a>
+                </n-button>
               </n-text>
               <n-text class="text-sm text-gray-700 block mt-1">{{ comment.content }}</n-text>
               <n-text depth="3" class="text-xs mt-2 block">
@@ -111,7 +112,7 @@ onMounted(load)
               </n-button>
             </div>
           </div>
-        </div>
+        </n-card>
       </div>
       <n-empty v-else description="暂无评论" class="py-16" />
     </n-spin>

@@ -62,10 +62,11 @@ onMounted(load)
 
     <n-spin :show="loading">
       <div v-if="users.length" class="space-y-3">
-        <div
+        <n-card
           v-for="user in users"
           :key="user.id"
-          class="bg-white rounded-lg border border-border shadow-card p-4 flex items-center gap-4"
+          :bordered="true"
+          :content-style="{ padding: '16px', display: 'flex', alignItems: 'center', gap: '16px' }"
         >
           <n-avatar round :size="44" :src="user.avatar">
             {{ (user.nickname ?? user.username).charAt(0) }}
@@ -76,7 +77,7 @@ onMounted(load)
               @{{ user.username }} · 关注 {{ user.followCount ?? 0 }} · 粉丝 {{ user.followerCount ?? 0 }}
             </n-text>
           </div>
-        </div>
+        </n-card>
       </div>
       <n-empty v-else description="暂无用户" class="py-16" />
     </n-spin>

@@ -50,17 +50,18 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="max-w-4xl mx-auto">
+  <div class="w-full">
     <div class="flex items-center justify-end mb-4">
       <n-button type="primary" size="small" @click="router.push('/home/write')">写文章</n-button>
     </div>
 
     <n-spin :show="loading">
       <div v-if="drafts.length" class="space-y-3">
-        <div
+        <n-card
           v-for="draft in drafts"
           :key="draft.id"
-          class="bg-white rounded-lg border border-border shadow-card p-4 flex items-center justify-between"
+          :bordered="true"
+          :content-style="{ padding: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }"
         >
           <div class="min-w-0 cursor-pointer" @click="goEdit(draft)">
             <n-text class="font-medium text-gray-800 block truncate">{{ draft.title }}</n-text>
@@ -72,7 +73,7 @@ onMounted(load)
             <n-button size="tiny" @click="goEdit(draft)">继续编辑</n-button>
             <n-button size="tiny" type="error" quaternary @click="handleDelete(draft)">删除</n-button>
           </div>
-        </div>
+        </n-card>
       </div>
       <n-empty v-else description="暂无草稿" class="py-16" />
     </n-spin>

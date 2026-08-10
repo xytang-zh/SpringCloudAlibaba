@@ -42,10 +42,10 @@ function scrollTo(id: string) {
           { 'toc-nav__item--active': item.id === props.activeId }
         ]"
       >
-        <button type="button" class="toc-nav__link" @click="scrollTo(item.id)">
+        <n-button text class="toc-nav__link" @click="scrollTo(item.id)">
           <span class="toc-nav__index">{{ item.no }}</span>
           <span class="toc-nav__text">{{ item.text }}</span>
-        </button>
+        </n-button>
       </li>
     </ul>
   </nav>

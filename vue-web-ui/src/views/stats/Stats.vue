@@ -82,31 +82,33 @@ onMounted(async () => {
 
     <!-- 用户维度统计 -->
     <div class="grid grid-cols-2 md:grid-cols-3 gap-4 mb-8">
-      <div
+      <n-card
         v-for="card in summaryCards"
         :key="card.key"
-        class="bg-white rounded-lg border border-border shadow-card p-5 text-center"
+        class="text-center"
+        :bordered="true"
       >
         <n-text class="text-3xl font-bold block mb-1" :class="card.color">
           {{ summary[card.key] }}
         </n-text>
         <n-text depth="3" class="text-sm">{{ card.label }}</n-text>
-      </div>
+      </n-card>
     </div>
 
     <!-- 文章维度统计 -->
     <h3 class="section-title mb-3">文章统计</h3>
     <div v-if="stats" class="grid grid-cols-2 md:grid-cols-3 gap-4">
-      <div
+      <n-card
         v-for="card in articleCards"
         :key="card.key"
-        class="bg-white rounded-lg border border-border shadow-card p-5 text-center"
+        class="text-center"
+        :bordered="true"
       >
         <n-text class="text-3xl font-bold block mb-1" :class="card.color">
           {{ stats[card.key] }}
         </n-text>
         <n-text depth="3" class="text-sm">{{ card.label }}</n-text>
-      </div>
+      </n-card>
     </div>
     <n-skeleton v-else text :repeat="6" class="mt-4" />
   </div>
