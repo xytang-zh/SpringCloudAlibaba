@@ -1,0 +1,61 @@
+## Purpose
+
+定义网关统一鉴权与下游登录态还原：网关校验 Token 并提供匿名白名单，校验通过透传 `X-Login-Id`，下游据此还原登录态，使 RBAC 权限校验（`@SaCheckRole`/`@SaCheckPermission`）真正生效。
+
+## ADDED Requirements
+
+### Requirement: 网关 Token 校验与透传
+
+系统 SHALL 在网关对除白名单外的所有请求校验 `Authorization: Bearer {token}` 的登录态；校验通过 SHALL 将当前用户 loginId 写入 `X-Login-Id` 头透传给下游，SHALL NOT 把原始 Token 透传给下游。
+
+#### Scenario: 有效 Token 放行并透传
+
+- **WHEN** 请求携带有效 Token 访问受保护接口
+- **THEN** 请求被转发到下游，且下游收到 `X-Login-Id` 头（值为用户 loginId），请求中不包含原始 Token
+
+#### Scenario: 无效或缺失 Token 拦截
+
+- **WHEN** 请求未携带 Token、Token 过期、被踢下线或 Token 无效
+- **THEN** 网关返回 HTTP 401 与结构化失败响应，请求不转发到下游
+
+### Requirement: 白名单匿名放行
+
+系统 SHALL 提供可配置的匿名白名单路径（登录、验证码、注册、公开浏览、健康检查、接口文档等）；命中白名单的请求 SHALL 不校验 Token 直接放行；白名单集中配置且变更后即时生效。
+
+#### Scenario: 白名单路径免登录
+
+- **WHEN** 请求路径命中白名单（如登录、验证码、公开文章列表）
+- **THEN** 请求直接放行到下游，不要求携带 Token
+
+#### Scenario: 白名单配置变更生效
+
+- **WHEN** 管理员在配置中心修改白名单路径
+- **THEN** 变更即时生效，新路径按新规则放行或拦截
+
+### Requirement: 下游登录态还原
+
+业务服务 SHALL 从网关透传的 `X-Login-Id` 头还原登录态，使 Sa-Token 的 `StpUtil.getLoginId()` 返回该 loginId，`@SaCheckRole`/`@SaCheckPermission` 按既有 RBAC 链路（StpInterface 查询角色权限 + Redis 缓存）执行校验。
+
+#### Scenario: 角色校验生效
+
+- **WHEN** 已登录用户调用标注 `@SaCheckRole("ADMIN")` 的接口
+- **THEN** 服务端按该用户真实角色校验，有权限则放行，越权则返回 HTTP 403
+
+#### Scenario: 无 X-Login-Id 视为未登录
+
+- **WHEN** 请求未携带 `X-Login-Id` 头（如匿名请求直接调用受保护接口）
+- **THEN** 服务端视为未登录，`@SaCheckRole` 校验不通过并返回登录态失效响应
+
+### Requirement: 鉴权失败响应格式
+
+网关鉴权失败 SHALL 返回结构化失败响应（`code` 为登录态失效业务码，`message` 为用户友好提示），HTTP 状态码为 401；业务服务权限校验失败返回 HTTP 403。
+
+#### Scenario: 未登录访问返回 401
+
+- **WHEN** 未登录请求访问受保护接口被网关拦截
+- **THEN** 返回 HTTP 401，body 为统一响应结构（登录态失效码 + 友好提示）
+
+#### Scenario: 越权访问返回 403
+
+- **WHEN** 已登录但角色不足的用户调用高权限接口
+- **THEN** 返回 HTTP 403，body 为统一响应结构（无权限提示）

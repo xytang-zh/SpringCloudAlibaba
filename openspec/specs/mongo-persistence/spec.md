@@ -1,6 +1,6 @@
 ## Purpose
 
-定义服务端接入 MongoDB 的持久化行为契约：新增公共子模块承载 MongoDB 能力，操作日志、行为埋点、文章草稿箱三路数据分别写入 `sca_log` 库的 `operation_log`、`behavior_trace`、`article_draft` 集合，字段与 `mongodb-collections` 基础设施契约对齐。
+定义服务端接入 MongoDB 的持久化行为契约：新增公共子模块承载 MongoDB 能力，操作日志、文章草稿箱两路数据分别写入 `sca_log` 库的 `operation_log`、`article_draft` 集合，字段与 `mongodb-collections` 基础设施契约对齐。
 
 ## Requirements
 
@@ -36,15 +36,6 @@
 
 - **WHEN** 请求参数含密码、Token 等敏感信息
 - **THEN** 存储的 `params` 字段中以脱敏形式呈现，不以明文落库
-
-### Requirement: 行为埋点写入 MongoDB
-
-登录、登出等关键用户行为 SHALL 写入 `sca_log.behavior_trace` 集合；文档 SHALL 包含用户、事件类型、页面/资源、扩展属性、IP 与时间戳；`eventType` 与 `createTime` SHALL 建立复合索引以支持行为分析。
-
-#### Scenario: 登录事件埋点
-
-- **WHEN** 用户完成登录
-- **THEN** `behavior_trace` 集合写入一条事件类型为登录的埋点，包含用户、IP 与时间戳，可按事件类型与时间检索
 
 ### Requirement: 文章草稿箱落位 MongoDB
 
