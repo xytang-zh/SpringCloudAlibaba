@@ -234,11 +234,12 @@ spring:
 
 - **职责**：自定义网关过滤器工厂，校验 Token → 透传 `X-Login-Id`
 - **工作流程**：
-  1. 从 `Authorization` 头提取 Token
-  2. 白名单路径直接放行（基于 `IgnorePathsConfig`）
-  3. 调 `StpUtil.getLoginIdByToken(token)` 校验 Token
-  4. 校验通过：写 `X-Login-Id` 头到下游请求
-  5. 校验失败：返回 401 + `R<Void>` JSON
+  1. `OPTIONS` 预检请求直接放行（不校验 Token；预检不携带 `Authorization` 头，鉴权会误拦返回 401，预检响应头由 `CorsWebFilter` 追加）
+  2. 从 `Authorization` 头提取 Token
+  3. 白名单路径直接放行（基于 `IgnorePathsConfig`）
+  4. 调 `StpUtil.getLoginIdByToken(token)` 校验 Token
+  5. 校验通过：写 `X-Login-Id` 头到下游请求
+  6. 校验失败：返回 401 + `R<Void>` JSON
 - **实现技术**：继承 `AbstractGatewayFilterFactory<Config>` + `Mono` 响应式
 - **配置参数**：`excludePaths`（白名单，可在路由声明时覆盖）
 
@@ -280,6 +281,7 @@ gateway:
 - **禁止** `Access-Control-Allow-Origin: *`（必须显式白名单）
 - `Allow-Credentials: true` 时**必须**用 `Origin-Patterns` 而非 `Origins`
 - 预检请求缓存 1 小时（`maxAge=3600`）
+- `OPTIONS` 预检请求**必须**在鉴权过滤器（`SaAuthWebFilter`）直接放行：预检不携带 `Authorization` 头，若走 Token 校验会被误拦返回 401，导致浏览器跨域真实请求无法发出；预检响应头由 `CorsWebFilter` 统一追加
 
 ---
 

@@ -132,7 +132,7 @@ spring-cloud-common-redis/
 | 关系 | 模块 |
 |------|------|
 | 依赖 | `spring-cloud-common-core` |
-| 被依赖 | `spring-cloud-auth`、`spring-cloud-system`、`spring-cloud-article`、`spring-cloud-comment` 等业务服务 |
+| 被依赖 | `spring-cloud-auth`、`spring-cloud-system`、`spring-cloud-blog` 等业务服务 |
 | 集成 | Redisson（`@DistributedLock`）、Caffeine（多级缓存），自 `spring-cloud-common-redisson`/`spring-cloud-common-cache` 并入 |
 
 ---

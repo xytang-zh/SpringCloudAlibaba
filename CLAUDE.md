@@ -41,7 +41,7 @@ sca-fullstack-lab/
 │   ├── spring-cloud-common/        公共能力下沉层（7 个子模块，packaging=pom）
 │   ├── spring-cloud-gateway/       网关服务（端口 8080）
 │   ├── spring-cloud-auth/          认证中心（端口 8081）
-│   └── spring-cloud-services/      业务服务聚合（3 个微服务，packaging=pom）
+│   └── spring-cloud-services/      业务服务聚合（2 个微服务：system / blog，packaging=pom）
 ├── vue-web-ui/                     前端 Monorepo（详见该目录下 CLAUDE.md）
 │   ├── package.json                monorepo 根 package
 │   ├── pnpm-workspace.yaml         workspace 声明
@@ -79,7 +79,7 @@ sca-fullstack-lab/
 | 后端架构守护 | ArchUnit | 1.3.0 | 架构规则测试 |
 | 后端 HTTP Mock | WireMock | 3.9.1 | 集成测试 |
 | 数据库 | PostgreSQL | 18 | 评论库（JSONB/窗口函数/CHECK） |
-| 文档库 | MongoDB | mongo:8 | 操作日志/行为埋点/文章草稿箱 |
+| 文档库 | MongoDB | mongo:8 | 操作日志/文章草稿箱 |
 | 全文检索 | Elasticsearch | 8.19.19（含 ik 8.19.19） | 文章+评论全文检索索引（已接入：Spring Data ES，见 TASK-01） |
 | 任务调度 | XXL-JOB | 3.4.2 | ES 增量同步/阅读量回写/日志归档（代码待 TASK-02 接入） |
 | JDK | OpenJDK | 21 | 语言版本 |
@@ -175,8 +175,7 @@ sca-fullstack-lab/
 | spring-cloud-gateway | 8080 | - | - | - |
 | spring-cloud-auth | 8081 | 20881 | - | 9999 |
 | spring-cloud-system | 8082 | 20882 | - | 10000 |
-| spring-cloud-article | 8093 | 20893 | - | 10011 |
-| spring-cloud-comment | 8094 | 20894 | - | 10012 |
+| spring-cloud-blog | 8093 | 20893 | /ws/chat | 10011 |
 
 ### 5.2 前端 dev server
 
@@ -188,10 +187,10 @@ sca-fullstack-lab/
 
 | 组件 | 端口 | 用途 |
 |------|------|------|
-| MySQL | 3306 | 业务主库（sca_system） |
-| PostgreSQL | 5432 | 评论库（sca_comment） |
+| MySQL | 3306 | 业务主库（spring-cloud-system / spring-cloud-blog / nacos / xxl_job） |
+| PostgreSQL | 5432 | 评论库（spring-cloud-blog，与 MySQL 侧 blog 库各引擎内同名） |
 | Redis | 6379 | 分布式缓存 |
-| MongoDB | 27017 | 日志/行为埋点/文章草稿箱（sca_log） |
+| MongoDB | 27017 | 操作日志（spring-cloud-common）+ 草稿/浏览历史（spring-cloud-blog） |
 | ElasticSearch | 9200 / 9300 | 全文检索（ik 中文分词） |
 | Nacos | 8848 / 9848（gRPC） | 注册配置中心 |
 | Sentinel Dashboard | 8858 | 限流熔断 |

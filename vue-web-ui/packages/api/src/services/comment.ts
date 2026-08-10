@@ -11,11 +11,12 @@ import type { PageResult } from '@sca/types'
 
 /**
  * 文章评论分页列表（游客可访问，仅返回已审核评论）。
+ * 路径为 RESTful 子资源风格（文章详情冲突规避），经网关 /api/comments/** 转发到 blog 服务。
  * @param articleId 文章 ID
  * @param query 分页参数
  */
 export function pageComments(articleId: string, query: CommentPageQuery) {
-  return request.get<PageResult<CommentVO>>(`/api/comments/articles/${articleId}`, {
+  return request.get<PageResult<CommentVO>>(`/api/comments/articles/${articleId}/comments`, {
     params: query
   })
 }

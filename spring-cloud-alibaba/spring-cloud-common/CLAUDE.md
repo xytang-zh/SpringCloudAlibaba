@@ -39,7 +39,7 @@ spring-cloud-common/
 ├── spring-cloud-common-redis/            Redis：序列化/RedisTemplate/Redisson 分布式锁/Caffeine 多级缓存（部分代码）
 ├── spring-cloud-common-satoken/          Sa-Token：StpInterface 实现（部分代码）
 ├── spring-cloud-common-dubbo/            Dubbo RPC 契约：跨服务接口定义（完整代码）
-└── spring-cloud-common-mongo/            MongoDB：MongoTemplate 自动装配/三集合文档/日志写入器（完整代码）
+└── spring-cloud-common-mongo/            MongoDB：MongoTemplate 自动装配/两集合文档/日志写入器（完整代码）
 ```
 
 > ⚠️ 自动装配状态：`spring-cloud-common-mongo` 已声明 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`（`MongoAutoConfiguration`），其余子模块尚未声明，落地时按需补充。
@@ -56,7 +56,7 @@ spring-cloud-common/
 | 4 | spring-cloud-common-redis | 🟡 部分 | RedisTemplate 配置 + 序列化方案 + `@DistributedLock` 分布式锁 + Caffeine 多级缓存 | [CLAUDE.md](./spring-cloud-common-redis/CLAUDE.md) |
 | 5 | spring-cloud-common-satoken | 🟡 部分 | Sa-Token 配置 + `StpInterfaceImpl` 权限查询 | [CLAUDE.md](./spring-cloud-common-satoken/CLAUDE.md) |
 | 6 | spring-cloud-common-dubbo | ✅ 完整 | 跨服务 Dubbo RPC 契约（`ArticleRpcService`/`CommentRpcService`） | [CLAUDE.md](./spring-cloud-common-dubbo/CLAUDE.md) |
-| 7 | spring-cloud-common-mongo | ✅ 完整 | MongoDB 自动装配（`MongoAutoConfiguration`）+ 三集合文档（`OperationLogDoc`/`BehaviorTraceDoc`/`ArticleDraftDoc`）+ `MongoLogWriter` | （无独立 CLAUDE.md，见本聚合文档） |
+| 7 | spring-cloud-common-mongo | ✅ 完整 | MongoDB 自动装配（`MongoAutoConfiguration`）+ 两集合文档（`OperationLogDoc`/`ArticleDraftDoc`）+ `MongoLogWriter` | （无独立 CLAUDE.md，见本聚合文档） |
 
 > **代码状态说明**：
 > - ✅ 完整：核心功能已实现
@@ -109,8 +109,7 @@ spring-cloud-common/
 | spring-cloud-gateway | core |
 | spring-cloud-auth | core、web、mybatis、redis、satoken、mongo |
 | spring-cloud-system | core、web、mybatis、redis、satoken |
-| spring-cloud-article | core、web、mybatis、redis、satoken、dubbo、mongo |
-| spring-cloud-comment | core、web、mybatis、redis、satoken、dubbo |
+| spring-cloud-blog | core、web、mybatis、redis、satoken、dubbo、mongo |
 
 ---
 
@@ -254,6 +253,6 @@ com.xytang.common.redis.config.RedissonAutoConfiguration
 | Dubbo RPC 契约（article↔comment） | spring-cloud-common-dubbo |
 | Spring Cloud Gateway / 路由 / CORS / Sentinel 限流 | spring-cloud-gateway |
 | Sa-Token 登录 / 注册 / 验证码 | spring-cloud-auth |
-| MyBatis-Plus / RBAC 用户角色菜单 | spring-cloud-system |
-| 文章 / 分类 / 标签 / Markdown / 点赞收藏 | spring-cloud-article |
-| 评论 / 审核 / 敏感词 | spring-cloud-comment |
+| MyBatis-Plus / RBAC 用户角色菜单 / 文件 / 监控 | spring-cloud-system |
+| 文章 / 分类 / 标签 / Markdown / 点赞收藏 / 私信（MySQL） | spring-cloud-blog |
+| 评论 / 审核 / 敏感词（PostgreSQL） | spring-cloud-blog |

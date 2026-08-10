@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.xytang</groupId>
+        <artifactId>spring-cloud-services</artifactId>
+        <version>1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>spring-cloud-blog</artifactId>
+    <packaging>jar</packaging>
+
+    <name>spring-cloud-blog</name>
+    <description>博客业务域服务：文章/分类/标签/互动（MySQL）+ 评论/审核（PostgreSQL）+ 私信（Phase2）+ ES 检索 + XXL-JOB</description>
+
+    <dependencies>
+        <!-- Spring Boot Web -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <!-- WebSocket（私信 /ws/chat 实时推送，随 chat 模块从 system 迁入） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-websocket</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <!-- Prometheus 指标暴露（/actuator/prometheus，供 system 服务器监控拉取） -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
+
+        <!-- Spring Cloud Alibaba -->
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
+        </dependency>
+
+        <!-- Sa-Token（仅登录校验，不含 SSO/OAuth2；token-name=X-Login-Id，登录态来自网关透传头，无需 Redis 会话存储） -->
+        <dependency>
+            <groupId>cn.dev33</groupId>
+            <artifactId>sa-token-spring-boot3-starter</artifactId>
+        </dependency>
+
+        <!-- Spring Data Redis（StringRedisTemplate，点赞去重/阅读量计数/评论数计数） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
+        <!-- Caffeine 本地缓存（热度列表 5 分钟缓存） -->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+
+        <!-- Apache Dubbo（RPC 调用 system 通知中心/用户信息，Triple 协议 + Nacos 注册） -->
+        <dependency>
+            <groupId>org.apache.dubbo</groupId>
+            <artifactId>dubbo-spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- 内部公共模块 -->
+        <dependency>
+            <groupId>com.xytang</groupId>
+            <artifactId>spring-cloud-common-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.xytang</groupId>
+            <artifactId>spring-cloud-common-dubbo</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.xytang</groupId>
+            <artifactId>spring-cloud-common-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.xytang</groupId>
+            <artifactId>spring-cloud-common-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.xytang</groupId>
+            <artifactId>spring-cloud-common-satoken</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.xytang</groupId>
+            <artifactId>spring-cloud-common-mybatis</artifactId>
+        </dependency>
+        <!-- MongoDB 写入封装（文章草稿箱迁 article_draft 集合） -->
+        <dependency>
+            <groupId>com.xytang</groupId>
+            <artifactId>spring-cloud-common-mongo</artifactId>
+        </dependency>
+        <!-- XXL-JOB 执行器（自动装配，注册为 sca-blog 执行器，端口 10011） -->
+        <dependency>
+            <groupId>com.xytang</groupId>
+            <artifactId>spring-cloud-common-xxljob</artifactId>
+        </dependency>
+
+        <!-- MyBatis-Plus（dynamic-datasource 多数据源：master=MySQL 文章/私信，comment=PG 评论） -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+        </dependency>
+        <!-- 双数据库驱动：master 走 MySQL spring-cloud-blog（文章/互动/社交/私信），comment 走 PostgreSQL spring-cloud-comment（评论） -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Elasticsearch 全文检索（版本由 Spring Boot BOM 管理：client 8.18.1，兼容服务器 8.19.19；
+             文章索引 blog_article + 评论索引 blog_comment 均由本服务管理） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-elasticsearch</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

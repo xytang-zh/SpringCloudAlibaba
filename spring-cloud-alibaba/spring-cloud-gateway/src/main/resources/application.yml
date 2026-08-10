@@ -80,9 +80,9 @@ spring:
                 - name: Path
                 - StripPrefix=2
                 - name: Log
-            # 文章服务路由：/api/article/** → spring-cloud-article
+            # 文章服务路由：/api/article/** → spring-cloud-blog（article 合并入 blog）
             - id: article-service
-              uri: lb://spring-cloud-article
+              uri: lb://spring-cloud-blog
               predicates:
                 - Path=/api/article/**
               filters:
@@ -90,11 +90,21 @@ spring:
                 - name: Path
                 - StripPrefix=2
                 - name: Log
-            # 评论服务路由：/api/comments/** → spring-cloud-comment
+            # 评论服务路由：/api/comments/** → spring-cloud-blog（comment 合并入 blog）
             - id: comment-service
-              uri: lb://spring-cloud-comment
+              uri: lb://spring-cloud-blog
               predicates:
                 - Path=/api/comments/**
+              filters:
+                - name: TraceId
+                - name: Path
+                - StripPrefix=2
+                - name: Log
+            # 博客服务路由：/api/blog/** → spring-cloud-blog（私信 /chats 等迁移后的接口走此前缀）
+            - id: blog-service
+              uri: lb://spring-cloud-blog
+              predicates:
+                - Path=/api/blog/**
               filters:
                 - name: TraceId
                 - name: Path
@@ -108,10 +118,11 @@ spring:
                 - Path=/ws/monitor/**
               filters:
                 - name: TraceId
-            # 私信 WebSocket 路由：/ws/chat/** → spring-cloud-system（私信实时推送，握手时用 loginId 鉴权）
+            # 私信 WebSocket 路由：/ws/chat/** → spring-cloud-blog（私信实时推送，握手时用 loginId 鉴权；
+            # 私信模块迁入 blog，转发目标由 system 改为 blog）
             # 与 monitor-ws 同模式：Path 前缀与下游端点 /ws/chat 完全一致，不配 StripPrefix
             - id: chat-ws
-              uri: lb:ws://spring-cloud-system
+              uri: lb:ws://spring-cloud-blog
               predicates:
                 - Path=/ws/chat/**
               filters:
@@ -136,8 +147,12 @@ gateway:
   security:
     ignore-paths:
       - /api/auth/**          # 登录/验证码/注册/SSO/OAuth2 公开端点
-      - /api/articles/**      # 文章列表/详情（游客可读）
-      - /api/comments/**      # 评论列表（游客可读）
+      # 仅放行公开浏览端点（blog 自身 SaTokenConfig 对 GET articles/columns/search 游客放行）；
+      # 过宽放行（如 /api/article/**）会导致 browse-history/my/stats 等登录接口经网关不透传 X-Login-Id
+      - /api/article/articles/**   # 文章列表/详情/评论分页（游客可读）
+      - /api/article/columns/**    # 专栏列表/详情（游客可读）
+      - /api/article/search        # 全文搜索（游客可读）
+      - /api/comments/articles/**/comments  # 评论分页（游客可读，RESTful 子资源）
       - /api/system/public/** # 系统公开接口
       - /actuator/health      # 健康检查
       - /doc.html             # Knife4j 接口文档

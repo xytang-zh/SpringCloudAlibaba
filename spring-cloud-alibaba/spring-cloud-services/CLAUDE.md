@@ -7,39 +7,40 @@
 
 ## 1. 聚合模块定位
 
-`spring-cloud-services` 是 **3 个业务微服务** 的 **Maven 聚合 POM**，本身不含代码，只通过 `<modules>` 声明子服务。其中 `spring-cloud-article`、`spring-cloud-comment` 为按个人博客需求文档新增的博客域服务，`spring-cloud-system` 为保留的 RBAC 核心服务。
+`spring-cloud-services` 是 **2 个业务微服务** 的 **Maven 聚合 POM**，本身不含代码，只通过 `<modules>` 声明子服务。其中 `spring-cloud-blog` 为博客业务域服务（由原 `spring-cloud-article` + `spring-cloud-comment` 合并，并迁入私信模块），`spring-cloud-system` 为平台能力服务（RBAC/文件/监控/通知）。
 
 | 维度 | 值 |
 |------|-----|
 | 父 POM | `com.xytang:spring-cloud-alibaba:1.0-SNAPSHOT` |
 | 当前 artifactId | `spring-cloud-services` |
 | packaging | `pom` |
-| 子服务数量 | 3 |
+| 子服务数量 | 2 |
 | 顶级包前缀 | `com.xytang.{服务名}` |
 
 ### 1.1 存储布局（各数据库职责）
 
-各业务服务的数据库按"专库专用"原则分配，与 `script/docker/docker-compose.yml` 及 Nacos 配置一致：
+各业务服务的数据库按"专库专用"原则分配，与 `script/docker/docker-compose.yml` 及 Nacos 配置一致；blog 服务通过 dynamic-datasource 双数据源访问 MySQL + PostgreSQL：
 
 | 数据 | 存储 | 归属服务 |
 |------|------|---------|
-| 文章 / 分类 / 标签 / 点赞收藏 / 计数 | MySQL `sca_system` | spring-cloud-article |
-| 评论（含二级回复 / 审核状态） | PostgreSQL `sca_comment` | spring-cloud-comment |
-| 操作日志 / 行为埋点 / 文章草稿箱 | MongoDB `sca_log`（`spring-cloud-common-mongo`） | auth / article |
+| 文章 / 互动 / 关注 / 消息 / 私信 | MySQL `spring-cloud-blog`（blog master 数据源） | spring-cloud-blog |
+| 评论（含二级回复 / 审核状态） | PostgreSQL `spring-cloud-blog`（blog comment 数据源，`@DS("comment")`） | spring-cloud-blog |
+| 操作日志 / 行为埋点 | MongoDB `spring-cloud-common`（日志就近写入、跨服务共享） | auth / system |
+| 文章草稿箱 / 浏览历史 | MongoDB `spring-cloud-blog` | spring-cloud-blog |
 
-> ES 全文检索（文章+评论）与 XXL-JOB 调度（ES 增量同步/阅读量回写/日志归档）**容器已就绪，代码待 TASK-01/02 接入**，落地后在此补充归属。
+> ES 全文检索（文章索引 blog_article + 评论索引 blog_comment）与 XXL-JOB 调度（ES 增量同步/阅读量回写/评论数回写/日志归档）由 blog 服务承载（执行器 `blog` 10011）。
+> 建库/建表/种子由 docker-initdb 统一管理（`script/sql/`），各服务已停用 Flyway。
 
 ---
 
-## 2. 子服务清单（3 个）
+## 2. 子服务清单（2 个）
 
 | # | 服务 | 端口 | 类型 | 顶级包 | 启动类                              |
 |---|------|------|------|--------|----------------------------------|
 | 1 | `spring-cloud-system` | 8082 | 业务 | `com.xytang.system` | `SpringCloudSystemApplication`   |
-| 2 | `spring-cloud-article` | 8093 | 业务 | `com.xytang.article` | `SpringCloudArticleApplication`  |
-| 3 | `spring-cloud-comment` | 8094 | 业务 | `com.xytang.comment` | `SpringCloudCommentApplication`  |
+| 2 | `spring-cloud-blog` | 8093 | 业务 | `com.xytang.blog` | `SpringCloudBlogApplication`    |
 
-> Dubbo 端口：system 20882、article 20893、comment 20894。XXL-JOB 执行器端口：system 10000、article 10011、comment 10012。
+> Dubbo 端口：system 20882、blog 20893。XXL-JOB 执行器端口：system 10000、blog 10011。WebSocket：system `/ws/monitor`、blog `/ws/chat`。
 
 ---
 
@@ -79,8 +80,8 @@ spring-cloud-{服务名}/
     │       ├── bootstrap.yml                         Nacos 引导
     │       ├── mapper/                                MyBatis XML
     │       │   └── {Biz}Mapper.xml
-    │       ├── i18n/                                  国际化
-    │       └── db/migration/                         Flyway 脚本
+    │       └── i18n/                                  国际化
+    │       （无 db/migration/：建表由 docker-initdb 统一管理，服务已停用 Flyway）
     │           └── V1.0.0__init_{service}_tables.sql
     └── test/
         └── java/com/xytang/{服务名}/
@@ -146,95 +147,53 @@ sys_dict_type, sys_dict_data, sys_config, sys_notice, sys_notice_read
 
 ---
 
-### 4.2 spring-cloud-article（博客文章服务）
+### 4.2 spring-cloud-blog（博客业务域服务）
 
 #### 4.2.1 服务定位
 
-博客内容域核心服务：文章 CRUD、分类/标签、Markdown 渲染、点赞/收藏、阅读量。
+博客业务域服务：由原 `spring-cloud-article`（文章域）+ `spring-cloud-comment`（评论域）合并，并迁入 system 的私信模块。承载文章/分类/标签/互动（MySQL）、评论/审核/敏感词（PostgreSQL）、私信 WebSocket（MySQL）、全文检索（ES 双索引）与定时任务（XXL-JOB）。
 
 #### 4.2.2 核心功能
 
 | 模块 | 功能 |
 |------|------|
-| 文章模块 | 发布/编辑/删除、草稿/待审核/已发布/已驳回状态流转、slug 唯一标识、置顶、封面图 |
-| 分类模块 | 分类 CRUD、排序、URL 别名 |
-| 标签模块 | 标签 CRUD、URL 别名、文章-标签关联 |
+| 文章模块 | 发布/编辑/删除、草稿（MongoDB）/待审核/已发布/已驳回状态流转、slug 唯一标识、置顶、封面图 |
+| 分类/标签模块 | 分类/标签 CRUD、排序、URL 别名、文章-标签关联 |
 | Markdown 模块 | Markdown→HTML 渲染（commonmark-java）、XSS 过滤（Jsoup） |
-| 互动模块 | 点赞/取消（幂等）、收藏/取消、阅读量计数 |
+| 互动模块 | 点赞/取消（幂等）、收藏/取消、阅读量计数（Redis 计数 + 定时回写） |
+| 评论模块 | 发表评论/二级回复（PG）、审核状态机（PENDING→APPROVED/REJECTED）、敏感词过滤、评论点赞、IP/UA 反垃圾 |
+| 私信模块 | 会话/消息管理、关注规则校验、未读数、WebSocket `/ws/chat` 实时推送 + 游标增量兜底 |
+| 全文检索 | 文章索引 `blog_article` + 评论索引 `blog_comment`，增量同步 + 定时补偿 |
 
 #### 4.2.3 技术栈
 
-- MyBatis-Plus 3.5.9（文章/分类/标签/点赞收藏表）
-- commonmark-java（计划，**父 POM 未声明**，落地时补充）
-- Jsoup 1.17.2（XSS 过滤）
-- Redis / Redisson 4.0.0（点赞去重 Set、阅读量计数、多级缓存）
-- Dubbo 3.3（暴露 `ArticleService`、调用 comment 聚合评论数）
+- dynamic-datasource 4.3.1 双数据源：`master`=MySQL `spring-cloud-blog`（文章/互动/关注/消息/私信）、`comment`=PostgreSQL `spring-cloud-blog`（评论，评论 Mapper `@DS("comment")`）
+- 建表由 docker-initdb 统一管理（`script/sql/`），本服务不含 db/migration 目录、不使用 Flyway（`BlogFlywayConfig` 已移除）
+- Redis：点赞去重 Set、阅读量计数、评论数计数（跨库一致性，评论审核通过 INCR + 定时回写 MySQL）
+- MongoDB（`spring-cloud-common-mongo`）：文章草稿箱
+- Dubbo 3.3（consumer 调 system：`NotificationRpcService`/`UserRpcService`/`SocialRpcService`，不再暴露 provider）
 - Sa-Token 1.44.0（`@SaCheckLogin` / 角色校验）
 
-#### 4.2.4 关键接口（RESTful 草案）
+#### 4.2.4 关键接口（RESTful）
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | `/articles` | 文章分页（?page=&size=&category=&tag=） |
-| GET | `/articles/{id}` | 文章详情（Markdown 原文 + HTML） |
+| GET | `/articles` | 文章分页（?page=&size=&sort=time\|hot） |
+| GET | `/articles/{id}` | 文章详情（Markdown 原文 + HTML，阅读量 +1） |
 | POST | `/articles` | 创建文章（AUTHOR/ADMIN 直接发布，USER 进 AUDIT） |
-| PUT | `/articles/{id}` | 更新文章 |
-| DELETE | `/articles/{id}` | 软删除 |
-| PATCH | `/articles/{id}/status` | 状态流转（草稿→发布→审核） |
-| POST | `/articles/{id}/like` | 点赞/取消（幂等） |
-| POST | `/articles/{id}/favorite` | 收藏/取消（幂等） |
-| GET | `/categories` | 分类列表 |
-| GET | `/tags` | 标签列表 |
+| PUT/DELETE | `/articles/{id}` | 更新/删除文章（仅作者） |
+| POST | `/articles/{id}/like`、`/favorite` | 点赞/收藏（幂等） |
+| GET | `/articles/{articleId}/comments` | 评论分页（游客可读，RESTful 子资源规避详情路径冲突） |
+| POST | `/comments`、`/comments/{id}/reply` | 发表评论/回复（需登录） |
+| POST | `/comments/{id}/audit` | 评论审核（管理员） |
+| GET/POST | `/chats/conversations`、`/chats/messages` | 私信会话/消息（`/api/blog/chats/**`） |
+| POST | `/comments/es-sync`、`/articles/es-sync` | 手动全量同步 ES 索引 |
 
 #### 4.2.5 数据模型
 
 ```
-t_article, t_category, t_tag, t_article_tag,
-t_like_record, t_favorite
-```
-
----
-
-### 4.3 spring-cloud-comment（博客评论服务）
-
-#### 4.3.1 服务定位
-
-博客内容域评论服务：评论发表、二级嵌套回复、评论审核、敏感词过滤。
-
-#### 4.3.2 核心功能
-
-| 模块 | 功能 |
-|------|------|
-| 评论模块 | 发表评论、二级嵌套回复、被回复者记录（@ 通知） |
-| 审核模块 | 状态机 PENDING→APPROVED/REJECTED/DELETED，管理员审核 |
-| 敏感词模块 | 发表时敏感词过滤（sensitive-word），过滤后存储 |
-| 安全模块 | XSS 过滤（Jsoup）、IP/UA 记录（反垃圾） |
-| 互动模块 | 评论点赞（幂等） |
-
-#### 4.3.3 技术栈
-
-- PostgreSQL 18（评论库 `sca_comment`，Flyway 迁移建表）
-- MyBatis-Plus 3.5.9 + dynamic-datasource（PG 数据源）
-- sensitive-word（计划，**父 POM 未声明**，落地时补充）
-- Jsoup 1.17.2（XSS 过滤）
-- Dubbo 3.3（暴露 `CommentService`、调用 article 校验文章存在）
-- Sa-Token 1.44.0（`@SaCheckLogin`）
-
-#### 4.3.4 关键接口（RESTful 草案）
-
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| GET | `/articles/{articleId}/comments` | 评论列表（按 parent_id 分组） |
-| POST | `/articles/{articleId}/comments` | 发表评论/回复 |
-| DELETE | `/comments/{id}` | 删除（本人或管理员） |
-| POST | `/comments/{id}/like` | 评论点赞/取消（幂等） |
-| GET | `/comments/pending` | 待审核评论（管理员） |
-| POST | `/comments/{id}/audit` | 审核（APPROVED/REJECTED） |
-
-#### 4.3.5 数据模型
-
-```
-t_comment（parent_id 一级评论、reply_to_id 被回复评论、status PENDING/APPROVED/REJECTED/DELETED）
+MySQL t_article, t_category, t_tag, t_article_tag, t_like_record, t_favorite, t_chat_conversation, t_chat_message
+PostgreSQL t_comment（parent_id 一级评论、reply_to_id 被回复评论、status PENDING/APPROVED/REJECTED/DELETED）
 ```
 
 ---
@@ -245,8 +204,11 @@ t_comment（parent_id 一级评论、reply_to_id 被回复评论、status PENDIN
 
 | 场景 | 调用方 | 被调方 | 方法 |
 |------|--------|--------|------|
-| 文章存在校验 | comment | article | `ArticleRpcService.existsById` |
-| 评论数聚合 | article | comment | `CommentRpcService.countByArticleId` |
+| 评论/点赞/关注通知 | blog | system | `NotificationRpcService.notify` |
+| 用户角色/权限 | 各服务 | system | `UserRpcService.getRoleCodes/getPermissionCodes` |
+| 私信关注校验/用户简要信息 | blog | system | `SocialRpcService.isFollowing/getBriefByIds` |
+
+> article↔comment 双向 RPC（`ArticleRpcService`/`CommentRpcService`）已随服务合并删除，评论数改走 Redis 计数。
 
 > Dubbo 接口定义在 `spring-cloud-common-dubbo` 模块（`com.xytang.common.dubbo`），由被调方实现 `*RpcProvider` 并用 `@DubboService` 暴露，调用方用 `@DubboReference` 注入。
 
@@ -516,8 +478,7 @@ management:
 | # | 服务 | 文档 |
 |---|------|------|
 | 1 | spring-cloud-system | [CLAUDE.md](./spring-cloud-system/CLAUDE.md) |
-| 2 | spring-cloud-article | [CLAUDE.md](./spring-cloud-article/CLAUDE.md) |
-| 3 | spring-cloud-comment | [CLAUDE.md](./spring-cloud-comment/CLAUDE.md) |
+| 2 | spring-cloud-blog | [CLAUDE.md](./spring-cloud-blog/CLAUDE.md) |
 
 ---
 
@@ -533,6 +494,6 @@ management:
 | Dubbo RPC 契约（article↔comment） | spring-cloud-common-dubbo |
 | Spring Cloud Gateway / 路由 / CORS / Sentinel 限流 | spring-cloud-gateway |
 | Sa-Token 登录 / 注册 / 验证码 | spring-cloud-auth |
-| MyBatis-Plus / RBAC 用户角色菜单 | spring-cloud-system |
-| 文章 / 分类 / 标签 / Markdown / 点赞收藏 | spring-cloud-article |
-| 评论 / 审核 / 敏感词 | spring-cloud-comment |
+| MyBatis-Plus / RBAC 用户角色菜单 / 文件 / 监控 | spring-cloud-system |
+| 文章 / 分类 / 标签 / Markdown / 点赞收藏 / 私信（MySQL） | spring-cloud-blog |
+| 评论 / 审核 / 敏感词（PostgreSQL） | spring-cloud-blog |

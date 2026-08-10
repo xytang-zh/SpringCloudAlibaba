@@ -2,18 +2,18 @@ import { request } from '../index'
 import type { UserUpdateDTO, UserVO } from '@sca/types'
 import type { PageResult } from '@sca/types'
 
-/** 我的完整资料（需登录，含 bio/关注数/粉丝数） */
+/** 我的完整资料（需登录，含 bio/关注数/粉丝数；社交模块随 blog 服务承载） */
 export function getMyProfile() {
-  return request.get<UserVO>('/api/system/users/me/mine')
+  return request.get<UserVO>('/api/blog/users/me/mine')
 }
 
 /**
- * 关注/取消关注（需登录，幂等，返回操作后的关注状态）。
+ * 关注/取消关注（需登录，幂等，返回操作后的关注状态；社交模块随 blog 服务承载）。
  * @param id 目标用户 ID（雪花 ID，string）
  * @returns true=已关注 false=已取消关注
  */
 export function toggleFollow(id: string) {
-  return request.post<boolean>(`/api/system/users/${id}/follow`)
+  return request.post<boolean>(`/api/blog/users/${id}/follow`)
 }
 
 /**
@@ -24,7 +24,7 @@ export function toggleFollow(id: string) {
  * @returns 分页用户列表
  */
 export function followers(userId: string, page = 1, size = 10) {
-  return request.get<PageResult<UserVO>>(`/api/system/users/${userId}/followers`, {
+  return request.get<PageResult<UserVO>>(`/api/blog/users/${userId}/followers`, {
     params: { page, size }
   })
 }
@@ -37,7 +37,7 @@ export function followers(userId: string, page = 1, size = 10) {
  * @returns 分页用户列表
  */
 export function following(userId: string, page = 1, size = 10) {
-  return request.get<PageResult<UserVO>>(`/api/system/users/${userId}/following`, {
+  return request.get<PageResult<UserVO>>(`/api/blog/users/${userId}/following`, {
     params: { page, size }
   })
 }

@@ -33,14 +33,13 @@ spring-cloud-alibaba/
 │   ├── spring-cloud-common-mybatis     MyBatis-Plus 配置/分页/数据权限/dynamic-datasource
 │   ├── spring-cloud-common-redis        Redis 工具/序列化/Redisson 分布式锁/Caffeine 多级缓存
 │   ├── spring-cloud-common-satoken     Sa-Token 配置/StpInterface 实现
-│   ├── spring-cloud-common-dubbo       Dubbo RPC 契约（article↔comment）
+│   ├── spring-cloud-common-dubbo       Dubbo RPC 契约（system↔blog：User/Notification/Social）
 │   └── spring-cloud-common-mongo       MongoDB 自动装配/三集合文档/日志写入器
 ├── spring-cloud-gateway/                网关服务（端口 8080）
 ├── spring-cloud-auth/                   认证中心（端口 8081）
-├── spring-cloud-services/               业务服务聚合（3 个微服务，packaging=pom）
+├── spring-cloud-services/               业务服务聚合（2 个微服务，packaging=pom）
 │   ├── spring-cloud-system              系统管理/RBAC 核心（8082）
-│   ├── spring-cloud-article             博客文章/互动（8093）
-│   └── spring-cloud-comment             博客评论/审核（8094）
+│   └── spring-cloud-blog                博客业务域：文章/评论/私信（8093）
 ```
 
 > ⚠️ `spring-cloud-test/` 与 `spring-cloud-common/spring-cloud-common-test/` 已废弃，从父 POM `<modules>` 中删除。
@@ -81,8 +80,8 @@ spring-cloud-alibaba/
 
 | 技术 | 计划版本 | 用途 | 落地时机 |
 |------|---------|------|---------|
-| commonmark-java | 0.21.x | Markdown → HTML 渲染 | `spring-cloud-article` 落地时 |
-| sensitive-word | 0.x | 评论敏感词过滤 | `spring-cloud-comment` 落地时 |
+| commonmark-java | 0.21.x | Markdown → HTML 渲染 | `spring-cloud-blog` 落地时 |
+| sensitive-word | 0.x | 评论敏感词过滤 | `spring-cloud-blog` 落地时 |
 | Nacos | 2.4+ | 注册配置中心 | 基础设施部署 |
 | Sentinel | 1.8.8+ | 限流/熔断 | Spring Cloud Alibaba 自带 |
 | Seata | 2.2+ | 分布式事务 | 同上 |
@@ -313,9 +312,8 @@ com.xytang
 |------|----------|-----------|-----------|---------------|
 | spring-cloud-gateway | 8080 | - | - | - |
 | spring-cloud-auth | 8081 | 20881 | - | 9999 |
-| spring-cloud-system | 8082 | 20882 | - | 10000 |
-| spring-cloud-article | 8093 | 20893 | - | 10011 |
-| spring-cloud-comment | 8094 | 20894 | - | 10012 |
+| spring-cloud-system | 8082 | 20882 | /ws/monitor | 10000 |
+| spring-cloud-blog | 8093 | 20893 | /ws/chat | 10011 |
 
 > **XXL-JOB Admin** 独立部署，端口 8099（避免与 Gateway 8080 冲突）。
 
@@ -425,12 +423,13 @@ GET /api/system/users?page=1&size=10&orderBy=createTime DESC&keyword=admin
 
 | 场景 | 调用方 | 被调方 | 方法 |
 |------|--------|--------|------|
-| 文章存在校验 | comment | article | `ArticleRpcService.existsById` |
-| 评论数聚合 | article | comment | `CommentRpcService.countByArticleId` |
+| 评论/点赞/关注通知 | blog | system | `NotificationRpcService.notify` |
+| 用户角色/权限 | 各服务 | system | `UserRpcService.getRoleCodes/getPermissionCodes` |
+| 私信关注校验/用户简要信息 | blog | system | `SocialRpcService.isFollowing/getBriefByIds` |
 
 > **RPC 接口定义**：跨服务 RPC 契约（接口 + 可序列化 DTO）统一放在 `spring-cloud-common-dubbo` 模块（`com.xytang.common.dubbo`），**禁止**在单个服务内私定义跨服务接口。被调方实现后用 `@DubboService` 暴露，调用方用 `@DubboReference` 注入（Dubbo 3.3.6 不支持构造器参数注入，采用字段注入——Dubbo 官方惯例，非 `@Autowired`）。
 >
-> **协议与端口**：Triple 协议（`tri`），端口见 §7 端口分配表（article 20893 / comment 20894）。注册中心复用 Nacos（`dubbo.registry.address=nacos://${NACOS_ADDR:127.0.0.1:8848}`）。
+> **协议与端口**：Triple 协议（`tri`），端口见 §7 端口分配表（blog 20893）。注册中心复用 Nacos（`dubbo.registry.address=nacos://${NACOS_ADDR:127.0.0.1:8848}`）。
 >
 > **配置要点**：`dubbo.protocol.name=tri`、`dubbo.protocol.port={端口}`、`dubbo.consumer.check=false`（启动不因被调方未起而失败）、`dubbo.consumer.timeout=3000`。启动类需加 `@EnableDubbo`。
 >
@@ -486,7 +485,7 @@ spring:
 **配置单一数据源**：`sca-dev` 命名空间全部配置的 SQL 快照在 `script/sql/mysql/03-nacos-config.sql`（含命名空间 `tenant_info` 与 11 个 dataId：1 shared + 5 服务级 + 5 环境级）。首次部署时由 `docker-entrypoint-initdb.d` 自动导入；已初始化环境手动重放：
 
 ```bash
-docker exec -i sca-mysql mysql -uroot -proot < script/sql/mysql/03-nacos-config.sql
+docker exec -i blog-mysql mysql -uroot -proot < script/sql/mysql/03-nacos-config.sql
 ```
 
 > SQL 幂等（`ON DUPLICATE KEY UPDATE`），可重复执行。**修改配置后请同步更新该 SQL 快照**，保持单一数据源一致。
@@ -682,11 +681,12 @@ docker compose -f script/docker/docker-compose.yml up -d
 | MyBatis-Plus / 分页 / 数据权限 / dynamic-datasource | spring-cloud-common-mybatis |
 | Redis / RedisTemplate / Redisson 分布式锁 / Caffeine 多级缓存 | spring-cloud-common-redis |
 | Sa-Token 登录鉴权 / StpInterface | spring-cloud-common-satoken |
-| Dubbo RPC 契约（article↔comment） | spring-cloud-common-dubbo |
-| MongoDB（操作日志/行为埋点/文章草稿箱） | spring-cloud-common-mongo |
-| Elasticsearch 全文检索 / XXL-JOB 调度 | 待 TASK-01/02 落地后补充归属 |
+| Dubbo RPC 契约（system↔blog：User/Notification/Social） | spring-cloud-common-dubbo |
+| MongoDB（操作日志/文章草稿箱） | spring-cloud-common-mongo |
+| Elasticsearch 全文检索（文章+评论索引）/ XXL-JOB 调度 | spring-cloud-blog |
 | Spring Cloud Gateway / 路由 / CORS / Sentinel 限流 | spring-cloud-gateway |
 | Sa-Token 登录 / 注册 / 验证码 | spring-cloud-auth |
-| MyBatis-Plus / RBAC 用户角色菜单 | spring-cloud-system |
-| 文章 / 分类 / 标签 / Markdown / 点赞收藏 | spring-cloud-article |
-| 评论 / 审核 / 敏感词 | spring-cloud-comment |
+| MyBatis-Plus / RBAC 用户角色菜单 / 文件 / 监控 | spring-cloud-system |
+| 文章 / 分类 / 标签 / Markdown / 点赞收藏（MySQL） | spring-cloud-blog |
+| 评论 / 审核 / 敏感词（PostgreSQL） | spring-cloud-blog |
+| 私信 / WebSocket /ws/chat（MySQL） | spring-cloud-blog |

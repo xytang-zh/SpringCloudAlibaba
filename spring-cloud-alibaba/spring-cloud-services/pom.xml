@@ -14,12 +14,11 @@
     <packaging>pom</packaging>
 
     <name>spring-cloud-services</name>
-    <description>业务服务聚合（8 个微服务）</description>
+    <description>业务服务聚合（2 个微服务）</description>
 
     <modules>
         <module>spring-cloud-system</module>
-        <module>spring-cloud-article</module>
-        <module>spring-cloud-comment</module>
+        <module>spring-cloud-blog</module>
     </modules>
 
 </project>

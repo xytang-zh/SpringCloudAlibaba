@@ -54,7 +54,7 @@ spring-cloud-common-dubbo/
 
 | 关系 | 模块 |
 |------|------|
-| 被依赖 | `spring-cloud-article`、`spring-cloud-comment`（及其他需要 RPC 的业务服务） |
+| 被依赖 | `spring-cloud-blog`（及其他需要 RPC 的业务服务） |
 | 依赖 | `spring-cloud-common-core`（提供异常/响应等基础类型） |
 
 ---
