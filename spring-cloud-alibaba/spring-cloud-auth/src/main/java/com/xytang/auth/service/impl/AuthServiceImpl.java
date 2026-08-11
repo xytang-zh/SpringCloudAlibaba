@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.xytang.auth.constant.AuthConstants;
 import com.xytang.auth.dto.LoginDTO;
 import com.xytang.auth.dto.PasswordUpdateDTO;
+import com.xytang.auth.dto.RefreshTokenDTO;
 import com.xytang.auth.dto.RegisterDTO;
 import com.xytang.auth.entity.AuthUser;
 import com.xytang.auth.enums.DeviceTypeEnum;
@@ -25,6 +26,7 @@ import com.xytang.common.core.response.BizCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.NonTransientDataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -32,13 +34,15 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import cn.hutool.core.util.RandomUtil;
 
 /**
- * 认证服务实现：登录/注销/当前用户/修改密码/踢人下线。
+ * 认证服务实现：登录/注销/当前用户/修改密码/踢人下线/Refresh Token 刷新。
  */
 @Service
 @RequiredArgsConstructor
@@ -58,16 +62,13 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public LoginVO login(LoginDTO dto, String ip, String userAgent) {
-        // 1. 校验文字验证码（忽略大小写、一次性消费；失败不查账号，防枚举）
         if (!captchaService.verify(dto.getCaptchaKey(), dto.getCaptchaCode())) {
             log.warn("文字验证码无效或已过期，captchaKey={}", dto.getCaptchaKey());
             throw new AuthException(BizCode.AUTH_CAPTCHA_ERROR);
         }
 
-        // 2. 检查账号锁定
         loginRiskService.assertNotLocked(dto.getAccount());
 
-        // 3. 查询用户
         AuthUser user = authUserMapper.selectOne(new LambdaQueryWrapper<AuthUser>()
                 .eq(AuthUser::getUsername, dto.getAccount())
                 .last("LIMIT 1"));
@@ -77,21 +78,18 @@ public class AuthServiceImpl implements AuthService {
             throw new AuthException(BizCode.AUTH_PASSWORD_ERROR, "账号或密码错误");
         }
 
-        // 4. 校验密码（统一返回"账号或密码错误"，不区分账号与密码错误）
         if (!passwordEncoder.matches(dto.getPassword(), user.getPassword())) {
             loginRiskService.recordFailure(dto.getAccount());
             log.warn("Argon2id 密码校验不匹配，username={}", dto.getAccount());
             throw new AuthException(BizCode.AUTH_PASSWORD_ERROR, "账号或密码错误");
         }
 
-        // 5. 校验状态（被禁用/删除）
         if (user.getStatus() == null
                 || UserStatus.NORMAL != user.getStatus()) {
             log.warn("用户已被禁用，username={}, status={}", dto.getAccount(), user.getStatus());
             throw new AuthException(BizCode.AUTH_USER_DISABLED);
         }
 
-        // 6. 登录成功：清失败计数 + 签发会话
         loginRiskService.clearFailure(dto.getAccount());
         long timeout = Boolean.TRUE.equals(dto.getRememberMe())
                 ? AuthConstants.REMEMBER_ME_TIMEOUT_SECONDS
@@ -107,7 +105,6 @@ public class AuthServiceImpl implements AuthService {
             throw new AuthException(BizCode.PARAM_ERROR, "两次输入的密码不一致");
         }
 
-        // 1. 账号查重（并发场景由唯一索引 + DuplicateKeyException 兜底）
         AuthUser exists = authUserMapper.selectOne(new LambdaQueryWrapper<AuthUser>()
                 .eq(AuthUser::getUsername, dto.getAccount())
                 .last("LIMIT 1"));
@@ -115,7 +112,6 @@ public class AuthServiceImpl implements AuthService {
             throw new AuthException(BizCode.AUTH_USER_EXISTED, "账号已存在");
         }
 
-        // 2. 插入用户（Argon2id 加密，默认 user 角色，单角色 role_id 直接落库）
         Long defaultRoleId = authUserMapper.selectUserRoleId();
         AuthUser user = new AuthUser();
         user.setUsername(dto.getAccount());
@@ -126,11 +122,9 @@ public class AuthServiceImpl implements AuthService {
         try {
             authUserMapper.insert(user);
         } catch (DuplicateKeyException e) {
-            // 并发注册唯一索引兜底：同样视为账号已存在
             throw new AuthException(BizCode.AUTH_USER_EXISTED, "账号已存在");
         }
 
-        // 3. 注册成功自动登录
         List<String> roleCodes = authUserMapper.selectRoleCodesByUserId(user.getId());
         return doLogin(user, AuthConstants.LOGIN_TOKEN_TIMEOUT_SECONDS, LoginTypeEnum.LOGIN,
                 ip, userAgent, roleCodes, List.of());
@@ -156,20 +150,28 @@ public class AuthServiceImpl implements AuthService {
                 .setIsLastingCookie(Boolean.TRUE);
         StpUtil.login(user.getId(), param);
 
-        // 更新登录信息（last_login_time / last_login_ip）；超管已落库，统一更新
         AuthUser update = new AuthUser();
         update.setId(user.getId());
         update.setLastLoginTime(LocalDateTime.now());
         update.setLastLoginIp(ip);
         authUserMapper.updateById(update);
 
-        // 生成 Refresh Token（7d 有效，一次性消费）
         String refreshToken = RandomUtil.randomString(REFRESH_TOKEN_LENGTH);
-        stringRedisTemplate.opsForValue().set(
-                AuthConstants.REFRESH_TOKEN_PREFIX + refreshToken,
-                String.valueOf(user.getId()),
-                AuthConstants.REMEMBER_ME_TIMEOUT_SECONDS,
-                TimeUnit.SECONDS);
+        String refreshKey = AuthConstants.REFRESH_TOKEN_PREFIX + refreshToken;
+        String userRefreshKey = AuthConstants.USER_REFRESH_TOKENS_PREFIX + user.getId();
+        try {
+            stringRedisTemplate.opsForValue().set(
+                    refreshKey,
+                    String.valueOf(user.getId()),
+                    AuthConstants.REMEMBER_ME_TIMEOUT_SECONDS,
+                    TimeUnit.SECONDS);
+            stringRedisTemplate.opsForSet().add(userRefreshKey, refreshKey);
+            stringRedisTemplate.expire(userRefreshKey,
+                    AuthConstants.REMEMBER_ME_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (NonTransientDataAccessException re) {
+            log.warn("[Auth] Refresh Token Redis 写入失败，降级继续（无 refresh，强制登录生命周期=accessToken），"
+                    + "userId={}, cause={}", user.getId(), re.getMessage());
+        }
 
         return LoginVO.builder()
                 .tokenName(StpUtil.getTokenName())
@@ -190,7 +192,9 @@ public class AuthServiceImpl implements AuthService {
         if (!StpUtil.isLogin()) {
             return;
         }
+        Long userId = StpUtil.getLoginIdAsLong();
         StpUtil.logout();
+        cleanupAllRefreshTokensForUser(userId);
     }
 
     @Override
@@ -208,7 +212,6 @@ public class AuthServiceImpl implements AuthService {
                         .name(code)
                         .build())
                 .collect(Collectors.toList());
-        // 超级管理员（角色含 super_admin）权限点返回全权限通配符，其余角色权限由 StpInterface 按菜单 perms 提供
         List<String> perms = roleCodes.contains(CommonConstants.SUPER_ADMIN_ROLE_CODE)
                 ? List.of(CommonConstants.SUPER_ADMIN_PERMS)
                 : List.of();
@@ -249,8 +252,8 @@ public class AuthServiceImpl implements AuthService {
         update.setId(user.getId());
         update.setPassword(passwordEncoder.encode(dto.getNewPassword()));
         authUserMapper.updateById(update);
-        // 修改成功后销毁当前会话，要求重新登录
         StpUtil.logout();
+        cleanupAllRefreshTokensForUser(userId);
     }
 
     @Override
@@ -260,14 +263,93 @@ public class AuthServiceImpl implements AuthService {
             throw new AuthException(BizCode.PARAM_ERROR, "禁止踢自己下线");
         }
         StpUtil.kickout(userId);
+        cleanupAllRefreshTokensForUser(userId);
         log.info("[Auth] kickout: targetUserId={} operator={}", userId, currentUserId);
+    }
+
+    @Override
+    public LoginVO refreshToken(RefreshTokenDTO dto, String ip, String userAgent) {
+        String incoming = dto.getRefreshToken();
+        String refreshKey = AuthConstants.REFRESH_TOKEN_PREFIX + incoming;
+
+        Object userIdRaw;
+        try {
+            userIdRaw = stringRedisTemplate.opsForValue().getAndDelete(refreshKey);
+        } catch (NonTransientDataAccessException re) {
+            log.warn("[Auth] refreshToken Redis getAndDelete 失败，降级强制重登录，cause={}", re.getMessage());
+            throw new AuthException(BizCode.AUTH_REFRESH_TOKEN_INVALID);
+        }
+
+        if (userIdRaw == null || !StringUtils.hasText(userIdRaw.toString())) {
+            log.warn("[Auth] refreshToken 不存在或已过期，拒绝刷新");
+            throw new AuthException(BizCode.AUTH_REFRESH_TOKEN_INVALID);
+        }
+        Long userId;
+        try {
+            userId = Long.parseLong(userIdRaw.toString());
+        } catch (NumberFormatException nfe) {
+            log.warn("[Auth] refreshToken 存储值非法 userIdRaw={}", userIdRaw);
+            throw new AuthException(BizCode.AUTH_REFRESH_TOKEN_INVALID);
+        }
+
+        String userRefreshKey = AuthConstants.USER_REFRESH_TOKENS_PREFIX + userId;
+        try {
+            stringRedisTemplate.opsForSet().remove(userRefreshKey, refreshKey);
+        } catch (NonTransientDataAccessException re) {
+            log.warn("[Auth] refreshToken 反向映射解绑失败（非致命），userId={}, cause={}", userId, re.getMessage());
+        }
+
+        AuthUser user = authUserMapper.selectById(userId);
+        if (user == null) {
+            log.warn("[Auth] refreshToken 用户不存在，userId={}", userId);
+            throw new AuthException(BizCode.AUTH_REFRESH_TOKEN_INVALID);
+        }
+        if (user.getStatus() == null || UserStatus.NORMAL != user.getStatus()) {
+            log.warn("[Auth] refreshToken 用户已禁用，userId={}, status={}", userId, user.getStatus());
+            cleanupAllRefreshTokensForUser(userId);
+            throw new AuthException(BizCode.AUTH_REFRESH_TOKEN_INVALID);
+        }
+
+        List<String> roleCodes = authUserMapper.selectRoleCodesByUserId(userId);
+        List<String> perms = roleCodes.contains(CommonConstants.SUPER_ADMIN_ROLE_CODE)
+                ? List.of(CommonConstants.SUPER_ADMIN_PERMS)
+                : List.of();
+        return doLogin(user, AuthConstants.LOGIN_TOKEN_TIMEOUT_SECONDS, LoginTypeEnum.LOGIN,
+                ip, userAgent, roleCodes, perms);
+    }
+
+    /**
+     * 销毁指定用户的全部 Refresh Token：
+     * <ol>
+     *   <li>从反向映射 Set 取出所有 refreshKey（auth:oauth2:refresh:xxx）；</li>
+     *   <li>批量 delete 所有 refreshKey；</li>
+     *   <li>删除反向映射 Set 本身。</li>
+     * </ol>
+     * 任何 Redis 访问异常降级为记录日志（避免会话清理失败中断 logout 主流程）。
+     *
+     * @param userId 用户 ID（非登录态 kickout(userId) 调用场景也有效）
+     */
+    private void cleanupAllRefreshTokensForUser(Long userId) {
+        if (userId == null) {
+            return;
+        }
+        String userRefreshKey = AuthConstants.USER_REFRESH_TOKENS_PREFIX + userId;
+        try {
+            Set<String> refreshKeys = stringRedisTemplate.opsForSet().members(userRefreshKey);
+            if (refreshKeys != null && !refreshKeys.isEmpty()) {
+                stringRedisTemplate.delete(new ArrayList<>(refreshKeys));
+            }
+            stringRedisTemplate.delete(userRefreshKey);
+        } catch (NonTransientDataAccessException re) {
+            log.warn("[Auth] 清理用户 Refresh Token 集合失败，userId={}, cause={}", userId, re.getMessage());
+        }
     }
 
     private String maskEmail(String email) {
         if (!StringUtils.hasText(email) || !email.contains("@")) {
             return email;
         }
-        int at = email.indexOf('@');
+        int at = email.indexOf("@");
         String prefix = email.substring(0, at);
         String maskedPrefix = prefix.isEmpty() ? ""
                 : prefix.charAt(0) + "*".repeat(Math.max(0, prefix.length() - 1));

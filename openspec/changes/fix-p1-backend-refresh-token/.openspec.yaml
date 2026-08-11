@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-08-11
+goal: C-P1-03 Refresh Token 刷新端点完整落地；解除 B-P0-03 前端 Token 刷新机制的 Blocked 阻塞
+skip_specs: true
+description: 后端 Auth 服务新增 POST /auth/refresh 接口，refreshToken 一次性消费 rotate + 反向映射批量 logout 清理
+specs: [project-audit-issues]

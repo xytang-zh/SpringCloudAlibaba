@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.xytang.auth.dto.KickoutDTO;
 import com.xytang.auth.dto.LoginDTO;
 import com.xytang.auth.dto.PasswordUpdateDTO;
+import com.xytang.auth.dto.RefreshTokenDTO;
 import com.xytang.auth.dto.RegisterDTO;
 import com.xytang.auth.service.AuthService;
 import com.xytang.auth.service.CaptchaService;
@@ -26,7 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 认证中心控制器：验证码/登录/注册/登出/用户信息。
+ * 认证中心控制器：验证码/登录/注册/登出/用户信息/刷新令牌。
  */
 @Tag(name = "认证中心")
 @RestController
@@ -64,6 +65,15 @@ public class AuthController {
         String ip = resolveIp(request);
         String ua = request.getHeader("User-Agent");
         return R.ok(authService.register(dto, ip, ua));
+    }
+
+    @Operation(summary = "使用 Refresh Token 刷新访问令牌（一次性消费 + Rotate）")
+    @OperationLog(module = "auth", operation = "AUTH_REFRESH")
+    @PostMapping("/auth/refresh")
+    public R<LoginVO> refresh(@RequestBody @Valid RefreshTokenDTO dto, HttpServletRequest request) {
+        String ip = resolveIp(request);
+        String ua = request.getHeader("User-Agent");
+        return R.ok(authService.refreshToken(dto, ip, ua));
     }
 
     @Operation(summary = "登出")

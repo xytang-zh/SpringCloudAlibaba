@@ -32,6 +32,8 @@ public final class AuthConstants {
     public static final String SSO_CLIENT_PREFIX = "auth:sso:client:";
     /** Refresh Token Key 前缀：auth:oauth2:refresh:{token} */
     public static final String REFRESH_TOKEN_PREFIX = "auth:oauth2:refresh:";
+    /** 用户 Refresh Token 反向映射 Set 前缀：auth:oauth2:user_refresh:{userId} */
+    public static final String USER_REFRESH_TOKENS_PREFIX = "auth:oauth2:user_refresh:";
 
     /**
      * 超级管理员全权限通配符（Sa-Token 权限码）。
