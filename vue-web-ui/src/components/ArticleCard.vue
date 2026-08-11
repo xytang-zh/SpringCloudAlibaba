@@ -120,7 +120,7 @@ const browseTimeText = computed(() => {
           {{ authorLabel.charAt(0) }}
         </n-avatar>
       </n-button>
-      <n-button text size="small" class="text-gray-700 hover:text-brand-pressed" @click.stop="goAuthor">
+      <n-button text size="small" class="text-text2 hover:text-brand-pressed" @click.stop="goAuthor">
         {{ authorLabel }}
       </n-button>
     </div>
@@ -128,7 +128,7 @@ const browseTimeText = computed(() => {
     <!-- 标题 + 内容区：点击新标签页打开详情；flex-1 撑满可变空间，保证同列卡片底部对齐 -->
     <div class="px-5 py-3 cursor-pointer flex-1" @click="goDetail">
       <h3
-        class="text-lg font-bold text-gray-900 hover:text-brand-pressed transition-colors line-clamp-1"
+        class="text-lg font-bold text-text1 hover:text-brand-pressed transition-colors line-clamp-1"
         :title="article.title"
       >
         {{ article.title }}
@@ -139,7 +139,7 @@ const browseTimeText = computed(() => {
     </div>
 
     <!-- 互动区：阅读/时间/评论展示，点赞/收藏可直接操作 -->
-    <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-gray-400 px-5 pb-4 pt-1">
+    <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-text3 px-5 pb-4 pt-1">
       <div class="flex items-center gap-1">
         <n-icon :component="TimeOutline" />
         <n-text depth="3">{{ formatTime(article.publishTime) }}</n-text>

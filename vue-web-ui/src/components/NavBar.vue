@@ -1,10 +1,10 @@
 <template>
-  <header class="h-14 bg-white rounded-lg border border-gray-200 shadow-sm sticky top-2.5 z-20">
+  <header class="h-14 bg-card rounded-lg border border-neutral shadow-card sticky top-2.5 z-20">
     <!-- grid 三列（1fr/auto/1fr）：左右各占 1fr 对称，搜索框在整页真实水平居中 -->
     <div class="max-w-[1440px] mx-auto h-full px-4 grid grid-cols-[1fr_auto_1fr] items-center gap-x-4">
       <!-- 左列：Blog 文本（左对齐，点击回首页） -->
       <div class="justify-self-start">
-        <n-button text class="text-xl font-bold text-gray-800 shrink-0 hover:text-indigo-600 !p-0" @click="goHome">
+        <n-button text class="text-xl font-bold text-text1 shrink-0 hover:text-brand-pressed !p-0" @click="goHome">
           Blog
         </n-button>
       </div>
@@ -14,7 +14,7 @@
         <n-input v-model:value="keyword" placeholder="搜索你感兴趣的内容…" size="small" round clearable class="search-input"
           @keyup.enter="goSearch">
           <template #prefix>
-            <n-icon :component="Search" class="text-gray-400" />
+            <n-icon :component="Search" class="text-text3" />
           </template>
         </n-input>
       </div>
@@ -163,7 +163,7 @@ const nicknameText = computed(
 function statCell(label: string, value: number | undefined) {
   return h('div', { class: 'flex-1' }, [
     h('div', { class: 'section-title' }, String(value ?? 0)),
-    h('div', { class: 'text-xs text-gray-500' }, label)
+    h('div', { class: 'text-xs text-text3' }, label)
   ])
 }
 
@@ -183,7 +183,7 @@ const dropdownOptions = computed(() => [
             default: () => (nicknameText.value.charAt(0) || 'U')
           }),
           h('div', { class: 'min-w-0' }, [
-            h('div', { class: 'text-sm font-medium text-gray-800 truncate' }, nicknameText.value)
+            h('div', { class: 'text-sm font-medium text-text1 truncate' }, nicknameText.value)
           ])
         ]),
         h('div', { class: 'flex items-center justify-between mt-3 text-center' }, [
@@ -222,17 +222,15 @@ async function handleLogout() {
 </script>
 
 <style scoped>
-/* 顶栏图标按钮 hover：品牌色图标 + 浅品牌底（与全站 indigo 主题一致） */
 .nav-icon-btn:hover :deep(.n-button__icon) {
-  color: var(--brand-pressed, #4f46e5);
+  color: var(--color-brand-pressed);
 }
 
 .nav-actions .n-button--quaternary:hover {
-  background: var(--brand-bg, #eef2ff);
+  background: var(--color-brand-bg);
 }
 
-/* 搜索框聚焦时边框品牌色（Naive UI 已处理，此处兜底 hover 提亮） */
 .search-input:hover :deep(.n-input__border) {
-  border-color: var(--brand-hover, #818cf8);
+  border-color: var(--color-brand-hover);
 }
 </style>

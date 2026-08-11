@@ -276,16 +276,15 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  /* 品牌渐变（indigo→violet），与全站 indigo 主色同系 */
-  background: linear-gradient(135deg, #6366f1 0%, #7c3aed 100%);
+  background: linear-gradient(135deg, var(--color-login-gradient-start) 0%, var(--color-login-gradient-end) 100%);
 }
 .login-card {
   width: 420px;
   max-width: calc(100vw - 32px);
   padding: 40px;
-  background: #fff;
-  border-radius: 12px; /* --radius-lg */
-  box-shadow: 0 4px 16px rgba(24, 24, 27, 0.12); /* --shadow-pop */
+  background: var(--color-card);
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(24, 24, 27, 0.12);
 }
 .login-title {
   text-align: center;
@@ -294,12 +293,12 @@ onMounted(() => {
 .login-title h1 {
   margin: 0;
   font-size: 28px;
-  color: #18181b; /* --text-1 */
+  color: var(--color-text1);
 }
 .login-title p {
   margin: 6px 0 0;
   font-size: 13px;
-  color: #71717a; /* --text-3 */
+  color: var(--color-text3);
 }
 .login-switch {
   margin-top: 16px;

@@ -164,8 +164,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
-/* 未读消息：覆盖 n-card 背景为浅品牌底（brand-bg indigo-50），已读保持白底 */
 .message-item--unread {
-  --n-color: #eef2ff;
+  --n-color: var(--color-brand-bg);
 }
 </style>

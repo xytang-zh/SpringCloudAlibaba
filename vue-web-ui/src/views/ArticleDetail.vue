@@ -224,7 +224,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
   max-height: calc(100vh - 112px);
   overflow-y: auto;
   padding-right: 0.5rem;
-  border-right: 1px solid #f4f4f5;
+  border-right: 1px solid var(--color-border-light);
   padding-top: 1rem;
 }
 
@@ -234,13 +234,13 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 }
 .content-col__inner {
   max-width: 760px;
-  margin: 0 auto; /* 正文列限宽居中（用户确认），目录/评论列自适应 */
+  margin: 0 auto;
 }
 .article-title {
   font-size: 1.9rem;
   font-weight: 700;
   line-height: 1.35;
-  color: #18181b;
+  color: var(--color-text1);
   margin: 0.25rem 0 1rem;
 }
 .article-meta {
@@ -249,42 +249,41 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
   gap: 0.6rem;
   padding-bottom: 1.25rem;
   margin-bottom: 1.5rem;
-  border-bottom: 1px solid #f4f4f5;
+  border-bottom: 1px solid var(--color-border-light);
   flex-wrap: wrap;
 }
 .article-meta__avatar {
-  background: #6366f1; /* 品牌主色 indigo-500，与全站一致 */
+  background: var(--color-brand);
   color: #fff;
   font-weight: 600;
 }
 .article-meta__author {
   font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
   font-size: 0.8rem;
-  color: #6366f1; /* 品牌主色 */
+  color: var(--color-brand);
   font-weight: 600;
 }
 .article-meta__divider {
-  color: #d4d4d8;
+  color: var(--color-text3);
 }
 .article-meta__tag {
   font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
   font-size: 0.75rem;
-  color: #71717a;
+  color: var(--color-text3);
 }
 .article-actions {
   display: flex;
   gap: 0.75rem;
   margin-top: 2.5rem;
   padding-top: 1.5rem;
-  border-top: 1px solid #f4f4f5;
+  border-top: 1px solid var(--color-border-light);
 }
 .article-actions__btn {
   min-width: 7rem;
 }
-/* 点赞/收藏激活态：品牌主色图标 + 黄色文字（未点击灰色，点击后黄色） */
 .article-actions__btn--active {
-  color: #f59e0b; /* 点赞态黄色 amber-500 */
-  border-color: #f59e0b;
+  color: var(--color-like);
+  border-color: var(--color-like);
 }
 
 .toc-toggle {
@@ -292,7 +291,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
   left: 1.25rem;
   bottom: 1.5rem;
   z-index: 30;
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35); /* 品牌主色投影，n-button 外观由主题接管 */
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
 }
 
 .comment-col {
@@ -306,7 +305,6 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
   padding-left: 0.5rem;
 }
 
-/* 窄屏（<1024px）：左栏改为覆盖层，默认隐藏 */
 @media (max-width: 1023px) {
   .detail-layout {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
@@ -322,7 +320,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
     bottom: 0;
     width: 240px;
     z-index: 25;
-    background: #fff;
+    background: var(--color-card);
     box-shadow: 0 0 24px rgba(0, 0, 0, 0.12);
     transform: translateX(-100%);
     transition: transform 0.2s ease;

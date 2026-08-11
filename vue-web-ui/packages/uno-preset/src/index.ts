@@ -3,61 +3,103 @@
  * @description 全站视觉设计 token 的唯一来源：色板、字体、间距、圆角、阴影、断点。
  * 应用层 uno.config.ts 通过 presets: [unoPreset()] 引入，页面原子类可直接引用 token 名
  * （如 text-brand / bg-brand-bg / rounded-lg / shadow-card / shadow-hover）。
+ *
+ * 双通道导出：
+ * 1. UnoCSS theme 原子类通道：text-like / bg-danger-deep / text-brand ...
+ * 2. CSS var 通道：:root { --color-like: #f59e0b; ... }，供 scoped style / linear-gradient 引用
  */
 import type { Preset, PresetTheme } from 'unocss'
 
-/** 设计 token 命名空间（theme.colors.py 扩展 UnoCSS 默认色板，不影响 tailwind 内置色） */
 export const designTokens = {
   colors: {
-    // 品牌主色（indigo 系）：primaryColor 与 Naive UI themeOverrides 保持一致
     brand: {
-      DEFAULT: '#6366f1', // 主色 indigo-500 / Naive UI primaryColor
-      hover: '#818cf8',   // hover 高亮 indigo-400 / primaryColorHover
-      pressed: '#4f46e5', // 按下 indigo-600 / primaryColorPressed
-      bg: '#eef2ff'       // 浅色强调底 indigo-50（选中菜单/激活 tab）
+      DEFAULT: '#6366f1',
+      hover: '#818cf8',
+      pressed: '#4f46e5',
+      bg: '#eef2ff'
     },
-    // 功能色：与 Naive UI common 段一一对应
-    success: '#18a058', // 成功/正常
-    warning: '#f0a020', // 警告/待审
-    error: '#d03050',   // 错误/删除
-    info: '#2080f0'     // 信息
+    success: '#18a058',
+    warning: '#f0a020',
+    error: '#d03050',
+    info: '#2080f0',
+    like: '#f59e0b',
+    'danger-deep': '#ef4444',
+    'login-gradient-start': '#6366f1',
+    'login-gradient-end': '#7c3aed',
+    'stat-card-bg': '#f0fdfa',
+    text1: '#18181b',
+    text2: '#3f3f46',
+    text3: '#71717a',
+    neutral: {
+      text1: '#18181b',
+      text2: '#3f3f46',
+      text3: '#71717a',
+      border: '#e4e4e7',
+      'border-light': '#f4f4f5',
+      page: '#fafafa',
+      card: '#ffffff'
+    },
+    page: '#fafafa',
+    card: '#ffffff'
   },
-  // 文本/边框/背景语义色（Neutral 系）
-  neutral: {
-    text1: '#18181b',   // 一级文本（标题）
-    text2: '#3f3f46',   // 二级文本
-    text3: '#71717a',   // 三级文本（次要）
-    border: '#e4e4e7',  // 边框
-    'border-light': '#f4f4f5', // 分割线
-    page: '#fafafa',    // 页面底色
-    card: '#ffffff'     // 卡片底色
-  },
-  // 圆角刻度：rounded-sm/md/lg/full 覆盖 UnoCSS 默认值
   borderRadius: {
-    sm: '6px',      // 小圆角（tag/输入框）
-    md: '8px',      // 中圆角（按钮/选择器）
-    lg: '12px',     // 大圆角（卡片/弹窗）
-    full: '9999px'  // 圆形（头像/胶囊按钮）
+    sm: '6px',
+    md: '8px',
+    lg: '12px',
+    full: '9999px'
   },
-  // 阴影刻度：shadow-card/hover/pop
   boxShadow: {
-    card: '0 1px 2px rgba(24,24,27,.04)',   // 卡片静态阴影
-    hover: '0 4px 12px rgba(24,24,27,.08)', // 卡片 hover 阴影
-    pop: '0 4px 16px rgba(24,24,27,.12)'    // 弹窗/下拉阴影
+    card: '0 1px 2px rgba(24,24,27,.04)',
+    hover: '0 4px 12px rgba(24,24,27,.08)',
+    pop: '0 4px 16px rgba(24,24,27,.12)'
   },
-  // 间距基准：4px 刻度（UnoCSS space/p/m 默认即 4px 基准，此处显式声明保证一致性）
   spacing: {
     base: '4px'
   }
 } as const
 
-/**
- * 常用组合类 shortcuts：业务页面高频复用的样式组合，避免重复堆原子类。
- * - card：白底圆角卡片 + 静态阴影（列表行/统计卡通用）
- * - card-hover：卡片 hover 提升（上浮 1px + hover 阴影）
- * - page-title：页面标题（一级）
- * - section-title：区块标题（二级）
- */
+function buildColorVarsCSS(): string {
+  const c = designTokens.colors
+  return [
+    ':root {',
+    '  --color-success: #18a058;',
+    '  --color-warning: #f0a020;',
+    '  --color-error: #d03050;',
+    '  --color-info: #2080f0;',
+    `  --color-brand: ${c.brand.DEFAULT};`,
+    `  --color-brand-hover: ${c.brand.hover};`,
+    `  --color-brand-pressed: ${c.brand.pressed};`,
+    `  --color-brand-bg: ${c.brand.bg};`,
+    `  --color-text1: ${c.text1};`,
+    `  --color-text2: ${c.text2};`,
+    `  --color-text3: ${c.text3};`,
+    `  --color-neutral-text1: ${c.neutral.text1};`,
+    `  --color-neutral-text2: ${c.neutral.text2};`,
+    `  --color-neutral-text3: ${c.neutral.text3};`,
+    `  --color-neutral-border: ${c.neutral.border};`,
+    `  --color-neutral-border-light: ${c.neutral['border-light']};`,
+    `  --color-neutral-page: ${c.neutral.page};`,
+    `  --color-neutral-card: ${c.neutral.card};`,
+    `  --color-border: ${c.neutral.border};`,
+    `  --color-border-light: ${c.neutral['border-light']};`,
+    `  --color-page: ${c.neutral.page};`,
+    `  --color-card: ${c.neutral.card};`,
+    `  --color-like: ${c.like};`,
+    `  --color-danger-deep: ${c['danger-deep']};`,
+    `  --color-login-gradient-start: ${c['login-gradient-start']};`,
+    `  --color-login-gradient-end: ${c['login-gradient-end']};`,
+    `  --color-stat-card-bg: ${c['stat-card-bg']};`,
+    '}'
+  ].join('\n')
+}
+
+const preflight: Preset['preflights'] = [
+  {
+    layer: 'base',
+    getCSS: () => buildColorVarsCSS()
+  }
+]
+
 const shortcuts: Record<string, string> = {
   card: 'bg-card rounded-lg border border-neutral border-solid shadow-card',
   'card-hover': 'transition-all duration-200 hover:shadow-hover hover:-translate-y-0.5',
@@ -65,9 +107,6 @@ const shortcuts: Record<string, string> = {
   'section-title': 'text-base font-semibold text-text2'
 }
 
-/**
- * 自定义规则规则：text-ellipsis-2 两行省略（正文摘要等场景）。
- */
 const rules: Preset<Record<string, unknown>>['rules'] = [
   [
     /^text-ellipsis-(\d+)$/,
@@ -81,14 +120,11 @@ const rules: Preset<Record<string, unknown>>['rules'] = [
   ]
 ]
 
-/**
- * 项目自定义 UnoCSS 预设：合并设计 token 到 theme，并注入 shortcuts/rules。
- * 应用层用法：presets: [presetUno(), presetAttributify(), unoPreset()]（unoPreset 放最后以覆盖默认值）
- */
 export function unoPreset(): Preset<PresetTheme> {
   return {
     name: '@sca/uno-preset',
     theme: designTokens as unknown as PresetTheme,
+    preflights: preflight,
     shortcuts,
     rules
   }

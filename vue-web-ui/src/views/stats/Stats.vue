@@ -37,18 +37,18 @@ const rangeOptions = [
 
 /** 用户统计卡片配置 */
 const summaryCards = [
-  { key: 'userCount', label: '用户总数', color: 'text-indigo-600' },
-  { key: 'onlineCount', label: '当前在线', color: 'text-green-600' },
-  { key: 'newArticleCount', label: '新增文章', color: 'text-amber-600' }
+  { key: 'userCount', label: '用户总数', color: 'text-brand-pressed' },
+  { key: 'onlineCount', label: '当前在线', color: 'text-success' },
+  { key: 'newArticleCount', label: '新增文章', color: 'text-like' }
 ] as const
 
 /** 文章统计卡片配置 */
 const articleCards = [
-  { key: 'totalArticles', label: '文章总数', color: 'text-indigo-600' },
-  { key: 'publishedArticles', label: '已发布', color: 'text-green-600' },
-  { key: 'draftArticles', label: '草稿', color: 'text-gray-600' },
-  { key: 'totalLikes', label: '总点赞', color: 'text-rose-600' },
-  { key: 'totalFavorites', label: '总收藏', color: 'text-sky-600' }
+  { key: 'totalArticles', label: '文章总数', color: 'text-brand-pressed' },
+  { key: 'publishedArticles', label: '已发布', color: 'text-success' },
+  { key: 'draftArticles', label: '草稿', color: 'text-text2' },
+  { key: 'totalLikes', label: '总点赞', color: 'text-like' },
+  { key: 'totalFavorites', label: '总收藏', color: 'text-brand' }
 ] as const
 
 /** 时间范围切换：更新 range 并重新拉取用户统计；加载失败保持占位 0 不阻断页面 */

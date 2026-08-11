@@ -52,31 +52,26 @@ function scrollTo(id: string) {
 </template>
 
 <style scoped>
-/* 目录容器：相对定位，供左侧竖线对齐 */
 .toc-nav {
   position: relative;
 }
-/* 目录标题：等宽字体 + 全大写 + 宽字距的标注风格 */
 .toc-nav__title {
   font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
   font-size: 0.75rem;
   letter-spacing: 0.15em;
-  color: #a1a1aa;
+  color: var(--color-text3);
   text-transform: uppercase;
   margin-bottom: 0.75rem;
 }
-/* 目录列表：去除默认列表样式 */
 .toc-nav__list {
   list-style: none;
   padding: 0;
   margin: 0;
 }
-/* 目录项：左侧竖线作为层级/激活指示 */
 .toc-nav__item {
   position: relative;
-  border-left: 1px solid #e4e4e7;
+  border-left: 1px solid var(--color-border);
 }
-/* 目录链接：基线对齐的序号 + 文本 */
 .toc-nav__link {
   display: flex;
   align-items: baseline;
@@ -85,40 +80,33 @@ function scrollTo(id: string) {
   text-align: left;
   padding: 0.4rem 0.9rem;
   font-size: 0.875rem;
-  color: #71717a;
+  color: var(--color-text3);
   cursor: pointer;
   transition: color 0.2s;
 }
-/* 悬停：品牌主色（indigo-500） */
 .toc-nav__link:hover {
-  color: #6366f1;
+  color: var(--color-brand);
 }
-/* 序号：等宽字体，弱化显示 */
 .toc-nav__index {
   font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
   font-size: 0.75rem;
-  color: #a1a1aa;
+  color: var(--color-text3);
   flex-shrink: 0;
 }
-/* 子级（h3）：右移缩进区分层级 */
 .toc-nav__item--sub .toc-nav__link {
   padding-left: 2.1rem;
 }
-/* 子级（h3）：不显示序号 */
 .toc-nav__item--sub .toc-nav__index {
   display: none;
 }
-/* 激活项：左侧竖线品牌主色 */
 .toc-nav__item--active {
-  border-left-color: #6366f1;
+  border-left-color: var(--color-brand);
 }
-/* 激活项：文本品牌主色加粗 */
 .toc-nav__item--active .toc-nav__link {
-  color: #6366f1;
+  color: var(--color-brand);
   font-weight: 600;
 }
-/* 激活项：序号品牌主色 */
 .toc-nav__item--active .toc-nav__index {
-  color: #6366f1;
+  color: var(--color-brand);
 }
 </style>

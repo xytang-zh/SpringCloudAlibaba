@@ -424,7 +424,7 @@ onMounted(() => load())
 .comment-panel__title {
   font-size: 1rem;
   font-weight: 600;
-  color: #1f2329;
+  color: var(--color-text1);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -432,8 +432,8 @@ onMounted(() => load())
 .comment-panel__count {
   font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
   font-size: 0.75rem;
-  color: #a1a1aa;
-  background: #f4f4f5;
+  color: var(--color-text3);
+  background: var(--color-border-light);
   border-radius: 999px;
   padding: 0.05rem 0.5rem;
 }
@@ -448,13 +448,13 @@ onMounted(() => load())
   gap: 1rem;
 }
 .comment-panel__empty {
-  color: #a1a1aa;
+  color: var(--color-text3);
   font-size: 0.875rem;
   text-align: center;
   padding: 2rem 0;
 }
 .comment-item {
-  border-top: 1px solid #f4f4f5;
+  border-top: 1px solid var(--color-border-light);
   padding-top: 1rem;
 }
 .comment-item__meta {
@@ -465,35 +465,33 @@ onMounted(() => load())
 .comment-item__nick {
   font-size: 0.875rem;
   font-weight: 600;
-  color: #1f2329;
+  color: var(--color-text1);
 }
 .comment-item__time {
   font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
   font-size: 0.75rem;
-  color: #a1a1aa;
+  color: var(--color-text3);
 }
 .comment-item__content {
   font-size: 0.9rem;
-  color: #3f3f46;
+  color: var(--color-text2);
   line-height: 1.7;
   margin: 0.5rem 0;
   white-space: pre-wrap;
   word-break: break-word;
 }
-/* 操作栏（点赞/回复/删除）统一按钮：图标 + 文字，悬浮变色 */
-/* 评论操作按钮：n-button text 经本类仅修饰颜色（布局/内边距由 n-button 接管） */
 .bar-btn {
-  color: #8a8f99;
+  color: var(--color-text3);
   font-size: 0.8rem;
 }
 .bar-btn:hover {
-  color: #6366f1; /* 品牌主色 indigo-500 */
+  color: var(--color-brand);
 }
 .bar-btn--active {
-  color: #f59e0b; /* 点赞态黄色 amber-500 */
+  color: var(--color-like);
 }
 .bar-btn--danger:hover {
-  color: #ef4444;
+  color: var(--color-danger-deep);
   background: #fef2f2;
 }
 .comment-item__reply-editor {
@@ -508,11 +506,11 @@ onMounted(() => load())
 .comment-item__replies {
   margin: 0.75rem 0 0;
   padding: 0.25rem 0 0.25rem 1rem;
-  border-left: 2px solid #e4e4e7;
+  border-left: 2px solid var(--color-border);
 }
 .reply-item {
   padding: 0.6rem 0 0.6rem 0.75rem;
-  border-top: 1px dashed #f4f4f5;
+  border-top: 1px dashed var(--color-border-light);
 }
 .reply-item:first-child {
   border-top: none;
@@ -525,21 +523,21 @@ onMounted(() => load())
 .reply-item__nick {
   font-size: 0.8rem;
   font-weight: 600;
-  color: #1f2329;
+  color: var(--color-text1);
 }
 .reply-item__at {
   font-size: 0.75rem;
-  color: #a1a1aa;
+  color: var(--color-text3);
   margin: 0 0.2rem;
 }
 .reply-item__time {
   font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
   font-size: 0.7rem;
-  color: #a1a1aa;
+  color: var(--color-text3);
 }
 .reply-item__content {
   font-size: 0.85rem;
-  color: #3f3f46;
+  color: var(--color-text2);
   line-height: 1.6;
   margin: 0.4rem 0;
   white-space: pre-wrap;

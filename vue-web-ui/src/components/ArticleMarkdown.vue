@@ -144,14 +144,14 @@ watch(
 
 <style scoped>
 .md-body {
-  --md-text: #1f2329;
-  --md-muted: #6b7280;
-  --md-border: #e4e4e7;
-  --md-teal: #6366f1; /* 品牌主色 indigo-500，与全站一致 */
-  --md-teal-bg: #eef2ff; /* 品牌浅底 indigo-50 */
+  --md-text: var(--color-text1);
+  --md-muted: var(--color-text3);
+  --md-border: var(--color-border);
+  --md-teal: var(--color-brand);
+  --md-teal-bg: var(--color-brand-bg);
   --md-code-bg: #1e1e2e;
   --md-code-text: #cdd6f4;
-  --md-link: #2563eb;
+  --md-link: var(--color-brand);
   color: var(--md-text);
   font-size: 16px;
   line-height: 1.8;
@@ -250,11 +250,11 @@ watch(
   padding: 0.5em 0.9em;
 }
 .md-body :deep(th) {
-  background: #fafaf9;
+  background: var(--color-page);
   font-weight: 600;
 }
 .md-body :deep(tr:nth-child(2n)) {
-  background: #fafaf9;
+  background: var(--color-page);
 }
 .md-body :deep(img) {
   max-width: 100%;
