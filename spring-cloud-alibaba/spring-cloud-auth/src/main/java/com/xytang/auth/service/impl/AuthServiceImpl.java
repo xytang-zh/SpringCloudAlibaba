@@ -22,9 +22,12 @@ import com.xytang.common.core.constant.CommonConstants;
 import com.xytang.common.core.exception.AuthException;
 import com.xytang.common.core.exception.UserNotFoundException;
 import com.xytang.common.core.response.BizCode;
+import com.xytang.common.dubbo.UserRpcService;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.dubbo.config.annotation.DubboReference;
+import org.apache.dubbo.rpc.RpcException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.NonTransientDataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -35,6 +38,7 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -53,6 +57,14 @@ public class AuthServiceImpl implements AuthService {
     private static final int PHONE_HEAD_LEN = 3;
     private static final int PHONE_TAIL_LEN = 4;
     private static final int REFRESH_TOKEN_LENGTH = 64;
+    private static final long DEFAULT_ROLE_CACHE_TTL_MS = 3600_000L;
+
+    @DubboReference(version = "1.0.0", check = false, timeout = 3000, retries = 0)
+    @SuppressWarnings("SpringJavaAutowiredFieldsWarningInspection")
+    private UserRpcService userRpcService;
+
+    private volatile Long cachedDefaultRoleId;
+    private volatile long defaultRoleIdCacheUntil;
 
     private final AuthUserMapper authUserMapper;
     private final CaptchaService captchaService;
@@ -94,7 +106,7 @@ public class AuthServiceImpl implements AuthService {
         long timeout = Boolean.TRUE.equals(dto.getRememberMe())
                 ? AuthConstants.REMEMBER_ME_TIMEOUT_SECONDS
                 : AuthConstants.LOGIN_TOKEN_TIMEOUT_SECONDS;
-        List<String> roleCodes = authUserMapper.selectRoleCodesByUserId(user.getId());
+        List<String> roleCodes = getRoleCodesSafe(user.getId());
         return doLogin(user, timeout, LoginTypeEnum.LOGIN, ip, userAgent, roleCodes, List.of());
     }
 
@@ -112,7 +124,7 @@ public class AuthServiceImpl implements AuthService {
             throw new AuthException(BizCode.AUTH_USER_EXISTED, "账号已存在");
         }
 
-        Long defaultRoleId = authUserMapper.selectUserRoleId();
+        Long defaultRoleId = getDefaultUserRoleIdWithCache();
         AuthUser user = new AuthUser();
         user.setUsername(dto.getAccount());
         user.setPassword(passwordEncoder.encode(dto.getPassword()));
@@ -125,7 +137,7 @@ public class AuthServiceImpl implements AuthService {
             throw new AuthException(BizCode.AUTH_USER_EXISTED, "账号已存在");
         }
 
-        List<String> roleCodes = authUserMapper.selectRoleCodesByUserId(user.getId());
+        List<String> roleCodes = getRoleCodesSafe(user.getId());
         return doLogin(user, AuthConstants.LOGIN_TOKEN_TIMEOUT_SECONDS, LoginTypeEnum.LOGIN,
                 ip, userAgent, roleCodes, List.of());
     }
@@ -205,7 +217,7 @@ public class AuthServiceImpl implements AuthService {
             log.warn("当前登录用户在 system_user 表不存在，userId={}", userId);
             throw new UserNotFoundException();
         }
-        List<String> roleCodes = authUserMapper.selectRoleCodesByUserId(userId);
+        List<String> roleCodes = getRoleCodesSafe(userId);
         List<UserInfoVO.RoleBriefVO> roles = roleCodes.stream()
                 .map(code -> UserInfoVO.RoleBriefVO.builder()
                         .code(code)
@@ -310,7 +322,7 @@ public class AuthServiceImpl implements AuthService {
             throw new AuthException(BizCode.AUTH_REFRESH_TOKEN_INVALID);
         }
 
-        List<String> roleCodes = authUserMapper.selectRoleCodesByUserId(userId);
+        List<String> roleCodes = getRoleCodesSafe(userId);
         List<String> perms = roleCodes.contains(CommonConstants.SUPER_ADMIN_ROLE_CODE)
                 ? List.of(CommonConstants.SUPER_ADMIN_PERMS)
                 : List.of();
@@ -342,6 +354,36 @@ public class AuthServiceImpl implements AuthService {
             stringRedisTemplate.delete(userRefreshKey);
         } catch (NonTransientDataAccessException re) {
             log.warn("[Auth] 清理用户 Refresh Token 集合失败，userId={}, cause={}", userId, re.getMessage());
+        }
+    }
+
+    private Long getDefaultUserRoleIdWithCache() {
+        long now = System.currentTimeMillis();
+        if (cachedDefaultRoleId != null && now < defaultRoleIdCacheUntil) {
+            return cachedDefaultRoleId;
+        }
+        Long roleId;
+        try {
+            roleId = userRpcService.getDefaultUserRoleId();
+        } catch (RpcException e) {
+            log.warn("获取默认注册角色ID RPC失败，降级提示系统繁忙", e);
+            throw new AuthException(BizCode.RPC_ERROR, "系统繁忙，注册暂不可用，请稍后重试");
+        }
+        if (roleId == null) {
+            roleId = CommonConstants.USER_ROLE_ID;
+        }
+        cachedDefaultRoleId = roleId;
+        defaultRoleIdCacheUntil = now + DEFAULT_ROLE_CACHE_TTL_MS;
+        return roleId;
+    }
+
+    private List<String> getRoleCodesSafe(Long userId) {
+        try {
+            List<String> result = userRpcService.getRoleCodes(userId);
+            return result != null ? result : Collections.emptyList();
+        } catch (RpcException e) {
+            log.warn("查询用户角色RPC失败，降级为空角色，userId={}", userId, e);
+            return Collections.emptyList();
         }
     }
 

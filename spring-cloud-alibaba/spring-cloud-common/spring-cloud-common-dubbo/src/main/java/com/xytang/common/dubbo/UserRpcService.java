@@ -25,4 +25,16 @@ public interface UserRpcService {
      * @return 权限点列表，无权限时返回空列表
      */
     List<String> getPermissionCodes(Long userId);
+
+    /**
+     * 查询默认注册角色（「user」）的 ID。
+     *
+     * <p>默认方法空实现，避免未升级 Consumer 编译失败；System Provider 侧 override 真实逻辑。
+     *
+     * @return 默认角色 ID；未配置时返回 {@code null}
+     */
+    @SuppressWarnings("unused")
+    default Long getDefaultUserRoleId() {
+        return null;
+    }
 }

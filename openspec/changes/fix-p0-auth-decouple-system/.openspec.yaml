@@ -1,0 +1,7 @@
+schema: spec-driven
+created: 2026-08-12
+goal: C-P0-01：Auth 服务去直连 System 库，跨库 JOIN 改为 Dubbo RPC 调用，专库专用闭环
+skip_specs: true
+description: "[C-P0-01] AuthUserMapper 两条跨库 SQL 直连 system_user/system_role 表 → 改为 UserRpcService Dubbo 调用 + 兜底模板 + version=1.0.0，删除 auth pom 对 system 服务依赖"
+specs:
+  - project-audit-issues

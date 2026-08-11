@@ -105,6 +105,10 @@
         </dependency>
         <dependency>
             <groupId>com.xytang</groupId>
+            <artifactId>spring-cloud-common-dubbo</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.xytang</groupId>
             <artifactId>spring-cloud-common-mybatis</artifactId>
         </dependency>
         <!-- MongoDB 写入封装（登录/登出行为埋点） -->

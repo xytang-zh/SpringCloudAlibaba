@@ -13,6 +13,7 @@ import com.xytang.auth.vo.LoginVO;
 import com.xytang.common.core.constant.CommonConstants;
 import com.xytang.common.core.exception.AuthException;
 import com.xytang.common.core.response.BizCode;
+import com.xytang.common.dubbo.UserRpcService;
 import com.xytang.common.mongo.writer.MongoLogWriter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +33,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -81,6 +83,9 @@ class AuthServiceImplTest {
     private AuthUserMapper authUserMapper;
 
     @Mock
+    private UserRpcService userRpcService;
+
+    @Mock
     private CaptchaService captchaService;
 
     @Mock
@@ -112,6 +117,8 @@ class AuthServiceImplTest {
         when(stringRedisTemplate.opsForValue()).thenReturn(valueOps);
         when(stringRedisTemplate.opsForSet()).thenReturn(setOps);
         when(stringRedisTemplate.expire(anyString(), anyLong(), any(TimeUnit.class))).thenReturn(Boolean.TRUE);
+
+        ReflectionTestUtils.setField(authService, "userRpcService", userRpcService);
     }
 
     @AfterEach
@@ -215,7 +222,7 @@ class AuthServiceImplTest {
         when(captchaService.verify(CAPTCHA_KEY, CAPTCHA_CODE)).thenReturn(true);
         when(authUserMapper.selectOne(any())).thenReturn(root);
         when(passwordEncoder.matches(dto.getPassword(), root.getPassword())).thenReturn(true);
-        when(authUserMapper.selectRoleCodesByUserId(ROOT_USER_ID)).thenReturn(List.of("super_admin"));
+        when(userRpcService.getRoleCodes(ROOT_USER_ID)).thenReturn(List.of(CommonConstants.SUPER_ADMIN_ROLE_CODE));
         when(stringRedisTemplate.opsForValue()).thenReturn(mock(ValueOperations.class));
 
         LoginVO vo = authService.login(dto, "127.0.0.1", "Mozilla/5.0");
@@ -254,7 +261,7 @@ class AuthServiceImplTest {
         RegisterDTO dto = buildRegisterDto();
 
         when(authUserMapper.selectOne(any())).thenReturn(null);
-        when(authUserMapper.selectUserRoleId()).thenReturn(USER_ROLE_ID);
+        when(userRpcService.getDefaultUserRoleId()).thenReturn(USER_ROLE_ID);
         when(passwordEncoder.encode(dto.getPassword())).thenReturn("hashed");
         when(stringRedisTemplate.opsForValue()).thenReturn(mock(ValueOperations.class));
         // 模拟 MyBatis-Plus 插入后回填雪花 ID

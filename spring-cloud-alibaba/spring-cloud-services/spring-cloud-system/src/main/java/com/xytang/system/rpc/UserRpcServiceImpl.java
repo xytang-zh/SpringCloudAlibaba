@@ -1,7 +1,9 @@
 package com.xytang.system.rpc;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.xytang.common.core.constant.CommonConstants;
 import com.xytang.common.dubbo.UserRpcService;
+import com.xytang.system.entity.Role;
 import com.xytang.system.mapper.MenuMapper;
 import com.xytang.system.mapper.RoleMapper;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +19,7 @@ import java.util.List;
  * 「角色等级继承 → 角色关联菜单按钮 perms」（role_menu → system_menu menu_type=3），
  * 超级管理员（角色含 super_admin）返回全权限通配符。
  */
-@DubboService
+@DubboService(version = "1.0.0")
 @RequiredArgsConstructor
 public class UserRpcServiceImpl implements UserRpcService {
 
@@ -44,10 +46,18 @@ public class UserRpcServiceImpl implements UserRpcService {
     @Override
     public List<String> getPermissionCodes(Long userId) {
         List<String> roleCodes = roleMapper.selectRoleCodesByUserId(userId);
-        // 超级管理员（角色含 super_admin）返回全权限通配符，不依赖具体菜单 perms
         if (roleCodes.contains(CommonConstants.SUPER_ADMIN_ROLE_CODE)) {
             return List.of(CommonConstants.SUPER_ADMIN_PERMS);
         }
         return menuMapper.selectPermsByUserId(userId);
+    }
+
+    @Override
+    public Long getDefaultUserRoleId() {
+        Role role = roleMapper.selectOne(new LambdaQueryWrapper<Role>()
+                .eq(Role::getRoleCode, "user")
+                .eq(Role::getDeleted, 0)
+                .last("LIMIT 1"));
+        return role != null ? role.getId() : null;
     }
 }
