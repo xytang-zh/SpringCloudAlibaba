@@ -76,7 +76,7 @@
 | C-P1-01 | 🟠 P1 | Follow 列表分页 N+1 查询（每页 10 条产生 20 条 COUNT SQL） | 0.5d | ⏳ 待处理 | | | | | ⬜ |
 | C-P1-02 | 🟠 P1 | 网关 TraceId/Path/Log 过滤器非全局，新路由易遗漏 | 0.5d | ⏳ 待处理 | | | | | ⬜ |
 | C-P1-03 | 🟠 P1 | 缺少 Refresh Token 刷新端点，登录生成 refreshToken 但无消费 | 1d | ✅ 已修复待验 | 1.1 | Trae | ae4c9b6 | fix-p1-backend-refresh-token | ⬜ |
-| C-P1-04 | 🟠 P1 | Redis 操作 5 处无异常捕获，缓存故障导致雪崩 500 | 1d | ⏳ 待处理 | | | | | ⬜ |
+| C-P1-04 | 🟠 P1 | Redis 操作 5 处无异常捕获，缓存故障导致雪崩 500 | 1d | ✅ 已修复待验 | 1.0 | Trae | 12f4ae0 | fix-p1-backend-redis-operator | ⬜ |
 | C-P1-05 | 🟠 P1 | MenuController.myMenus 绕过 Sa-Token，直接信任 X-Login-Id Header | 0.2d | ⏳ 待处理 | | | | | ⬜ |
 | C-P1-06 | 🟠 P1 | 全局异常处理器缺少 6 类关键异常（Rpc/DupKey/404/405 等） | 0.5d | ⏳ 待处理 | | | | | ⬜ |
 | C-P2-01 | 🟡 P2 | 网关白名单路径与下游 Controller 映射不匹配（3 处 404） | 0.3d | ⏳ 待处理 | | | | | ⬜ |
