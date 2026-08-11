@@ -36,7 +36,7 @@
 | [B-P0-01](spec.md#b-p0-01) | 🔴 P0 | 动态路由兜底直接重定向 / 导致首次注册时序竞争 | 0.3d | ⏳ 待处理 | | | | | ⬜ |
 | B-P0-02 | 🔴 P0 | 菜单拉取失败时子路由不存在导致重定向死循环 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
 | B-P0-03 | 🔴 P0 | Token 刷新机制完全缺失，过期后只能重登录 | 1d | ⏳ 待处理 | | | | | ⬜ |
-| [B-P0-04](spec.md#b-p0-04) | 🔴 P0 | 用户管理删除操作 NPopconfirm 逻辑错误，易误删 | 0.2d | ✅ 已修复待验 | 0.3 | Trae | WIP (待提交) | fix-p0-security-permissions | ⬜ |
+| [B-P0-04](spec.md#b-p0-04) | 🔴 P0 | 用户管理删除操作 NPopconfirm 逻辑错误，易误删 | 0.2d | ✅ 已修复待验 | 0.3 | Trae | 5d95f08 | fix-p0-security-permissions | ⬜ |
 | [B-P0-05](spec.md#b-p0-05) | 🔴 P0 | request.ts 跳登录用 window.location 硬跳转，丢失 SPA 状态 | 0.3d | ⏳ 待处理 | | | | | ⬜ |
 | B-P1-01 | 🟠 P1 | 登录表单未集成 Naive UI rules 校验，全手动 if 判断 | 0.5d | ⏳ 待处理 | | | | | ⬜ |
 | B-P1-02 | 🟠 P1 | 文章详情页作者信息缺失（头像占位 + 不跳转） | 0.3d | ⏳ 待处理 | | | | | ⬜ |
@@ -72,7 +72,7 @@
 | [C-P0-01](spec.md#c-p0-01) | 🔴 P0 | Auth 服务直连 System 库跨库 JOIN，破坏专库专用原则 | 2d | ⏳ 待处理 | | | | | ⬜ |
 | C-P0-02 | 🔴 P0 | 缓存一致性严重缺失（权限 + 文章列表），变更后 30 分钟不一致 | 1d | ⏳ 待处理 | | | | | ⬜ |
 | C-P0-03 | 🔴 P0 | Dubbo 调用 4 处无兜底，RPC 失败中断主流程 | 0.5d | ⏳ 待处理 | | | | | ⬜ |
-| C-P0-04 | 🔴 P0 | 管理接口缺少权限注解（Role/Menu/kickout）存在越权漏洞 | 0.5d | ✅ 已修复待验 | 0.5 | Trae | WIP (待提交) | fix-p0-security-permissions | ⬜ |
+| C-P0-04 | 🔴 P0 | 管理接口缺少权限注解（Role/Menu/kickout）存在越权漏洞 | 0.5d | ✅ 已修复待验 | 0.5 | Trae | 5d95f08 | fix-p0-security-permissions | ⬜ |
 | C-P1-01 | 🟠 P1 | Follow 列表分页 N+1 查询（每页 10 条产生 20 条 COUNT SQL） | 0.5d | ⏳ 待处理 | | | | | ⬜ |
 | C-P1-02 | 🟠 P1 | 网关 TraceId/Path/Log 过滤器非全局，新路由易遗漏 | 0.5d | ⏳ 待处理 | | | | | ⬜ |
 | C-P1-03 | 🟠 P1 | 缺少 Refresh Token 刷新端点，登录生成 refreshToken 但无消费 | 1d | ⏳ 待处理 | | | | | ⬜ |
