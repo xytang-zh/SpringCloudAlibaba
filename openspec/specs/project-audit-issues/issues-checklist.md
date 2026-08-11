@@ -69,7 +69,7 @@
 
 | 编号 | 优先级 | 问题标题（点击跳转） | 预计工时 | 状态 | 实际工时 | 认领人 | 关联 PR / Commit | 解决版本 | 验收通过 |
 |------|--------|---------------------|----------|------|----------|--------|------------------|----------|----------|
-| [C-P0-01](spec.md#c-p0-01) | 🔴 P0 | Auth 服务直连 System 库跨库 JOIN，破坏专库专用原则 | 2d | 🔄 处理中 | | Trae | | fix-p0-auth-decouple-system | ⬜ |
+| [C-P0-01](spec.md#c-p0-01) | 🔴 P0 | Auth 服务直连 System 库跨库 JOIN，破坏专库专用原则 | 2d | ✅ 已修复待验 | ~2d | Trae | 0e5af88 | fix-p0-auth-decouple-system | ⬜ |
 | [C-P0-02](spec.md#c-p0-02) | 🔴 P0 | 缓存一致性严重缺失（权限 + 文章列表），变更后 30 分钟不一致 | 1d | ✅ 已修复待验 | 1.2 | Trae | f92de0a | fix-p0-cache-dubbo | ⬜ |
 | [C-P0-03](spec.md#c-p0-03) | 🔴 P0 | Dubbo 调用 4 处无兜底，RPC 失败中断主流程 + notifyFollowed RuntimeException 过宽 | 0.5d | ✅ 已修复待验 | 0.5 | Trae | f92de0a | fix-p0-cache-dubbo | ⬜ |
 | C-P0-04 | 🔴 P0 | 管理接口缺少权限注解（Role/Menu/kickout）存在越权漏洞 | 0.5d | ✅ 已修复待验 | 0.5 | Trae | 5d95f08 | fix-p0-security-permissions | ⬜ |
