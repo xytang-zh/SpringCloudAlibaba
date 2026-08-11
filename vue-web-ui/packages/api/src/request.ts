@@ -4,8 +4,9 @@ import axios, {
   type AxiosResponse,
   type InternalAxiosRequestConfig
 } from 'axios'
-import { getToken, setToken, clearToken } from '@sca/utils'
+import { getToken, setToken, getRefreshToken, setRefreshToken, clearToken } from '@sca/utils'
 import type { R } from '@sca/types'
+import * as authApi from './services/auth'
 
 /** 业务成功状态码（与后端 R<T> 契约对齐） */
 const SUCCESS_CODE = 200
@@ -21,6 +22,91 @@ const LOGIN_REQUIRED_CODES = [
   29001, // 网关 Token 缺失
   29002 // 网关 Token 无效
 ]
+
+/** 「可刷新」登录态失效码子集合：命中可尝试 refresh（其他码属不可恢复，直接跳登录） */
+const REFRESHABLE_CODES = [21007, 21009, 29001, 29002]
+
+/** 刷新队列中待回放请求：记录原始 config 与 Promise 回调 */
+interface PendingRequest {
+  resolve: (value: AxiosResponse) => void
+  reject: (reason: unknown) => void
+  config: InternalAxiosRequestConfig
+}
+
+/** 并发刷新锁：同一进程同时只发起 1 次 refresh，其余请求挂到 pendingQueue */
+let isRefreshing = false
+/** 当前刷新 Promise（刷新中供并发请求 await，刷新完成后置 null） */
+let refreshPromise: Promise<any> | null = null
+/** 刷新等待队列：回放 resolve / 失败统一 reject */
+let pendingQueue: PendingRequest[] = []
+
+/** 释放刷新锁并清空队列（刷新完成/失败通用清理） */
+function resetRefreshLock() {
+  isRefreshing = false
+  refreshPromise = null
+  pendingQueue = []
+}
+
+/**
+ * 判断当前 401 / 登录态失效是否可以尝试 Refresh Token 刷新。
+ * D1 三条件 AND 全部满足：
+ *   ① 请求不是匿名接口（skipAuth=false，需要鉴权 → 401 才值得刷新）；
+ *   ② 本地存储有 refreshToken；
+ *   ③ 错误类型属于「可刷新」：HTTP 401 兜底 OR 业务码 ∈ REFRESHABLE_CODES；
+ *      并且排除 21005/21006/21008/21010（禁用/锁定/被踢/refresh 自身失效 → 不可恢复）。
+ */
+function shouldTryRefresh(config: RequestConfig, r: R<unknown> | undefined, status: number | undefined): boolean {
+  if (config.skipAuth) return false
+  if (!getRefreshToken()) return false
+  const unrecoverable = r && typeof r.code === 'number' && [21005, 21006, 21008, 21010].includes(r.code)
+  if (unrecoverable) return false
+  if (status === 401) return true
+  if (r && typeof r.code === 'number' && REFRESHABLE_CODES.includes(r.code)) return true
+  return false
+}
+
+/**
+ * 刷新成功后回放队列：用最新 accessToken 重放每一条 401 挂起请求，resolve 原 Promise。
+ */
+function replayPendingRequests() {
+  const newToken = getToken()
+  pendingQueue.forEach(({ config, resolve, reject }) => {
+    const headers = { ...(config.headers || {}) }
+    if (newToken) headers.Authorization = newToken
+    instance({ ...config, headers }).then(resolve).catch(reject)
+  })
+}
+
+/**
+ * 刷新失败，队列统一 reject，并仅调用一次 clearToken / redirectToLogin（避免刷屏）。
+ */
+function failPendingRequestsAndRedirect(error: unknown) {
+  pendingQueue.forEach(({ reject }) => reject(error))
+  clearToken()
+  redirectToLogin()
+}
+
+/** 执行 refresh：仅在 !isRefreshing 时发起，返回 Promise 让并发调用方同 Promise 挂起。 */
+function doRefresh(): Promise<any> {
+  if (refreshPromise) return refreshPromise
+  isRefreshing = true
+  refreshPromise = authApi
+    .refresh({ refreshToken: getRefreshToken() })
+    .then((loginVo) => {
+      const bearer = loginVo?.tokenValue?.startsWith('Bearer ') ? loginVo.tokenValue : `Bearer ${loginVo?.tokenValue ?? ''}`
+      setToken(bearer)
+      if (loginVo?.refreshToken) setRefreshToken(loginVo.refreshToken)
+      replayPendingRequests()
+      resetRefreshLock()
+      return loginVo
+    })
+    .catch((err) => {
+      failPendingRequestsAndRedirect(err)
+      resetRefreshLock()
+      throw err
+    })
+  return refreshPromise
+}
 
 /**
  * 请求配置扩展项（透传给 axios 原配置）。
@@ -76,9 +162,23 @@ instance.interceptors.response.use(
   (error) => {
     const status = error.response?.status
     const r = error.response?.data as R<unknown> | undefined
-    const skip = (error.config as RequestConfig)?.skipErrorHandler
+    const config = (error.config ?? {}) as RequestConfig
+    const skip = config.skipErrorHandler
 
     if (!skip) {
+      if (shouldTryRefresh(config, r, status)) {
+        if (!isRefreshing) {
+          doRefresh().catch(() => {
+            // redirect 已在 failPendingRequestsAndRedirect 内触发，避免双次
+          })
+        }
+        // 返回 Promise，挂到队列：刷新成功后重放 config，失败 reject
+        return new Promise<AxiosResponse>((resolve, reject) => {
+          pendingQueue.push({ resolve, reject, config: error.config as InternalAxiosRequestConfig })
+        })
+          .then((rawResp: AxiosResponse) => rawResp)
+      }
+
       if (r && typeof r.code === 'number') {
         handleBizError(r)
         // 登录态失效：清空令牌并跳转登录页（带 redirect 回跳），

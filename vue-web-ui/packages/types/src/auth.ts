@@ -92,3 +92,9 @@ export interface PasswordUpdateDTO {
   /** 确认新密码，须与新密码一致 */
   confirmPassword: string
 }
+
+/** Refresh Token 刷新入参（一次性消费，rotate） */
+export interface RefreshTokenDTO {
+  /** 登录返回的 refreshToken（32-128 位，7 天有效，一次性） */
+  refreshToken: string
+}

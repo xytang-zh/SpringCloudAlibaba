@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-08-12
+goal: B-P0-03 前端 Token 刷新队列完整落地；依赖 C-P1-03 已交付 ae4c9b6
+skip_specs: true
+description: 前端 @sca/api request.ts 拦截器新增 401 → refresh 逻辑：并发 isRefreshing 合并刷新 + 失败通过 registerRedirectHandler 跳登录
+specs: [project-audit-issues]

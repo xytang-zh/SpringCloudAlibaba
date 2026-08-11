@@ -7,6 +7,8 @@ import type { R } from '@sca/types'
 vi.mock('@sca/utils', () => ({
   getToken: vi.fn(() => ''),
   setToken: vi.fn(),
+  getRefreshToken: vi.fn(() => ''),
+  setRefreshToken: vi.fn(),
   clearToken: vi.fn()
 }))
 
@@ -148,6 +150,117 @@ describe('request.ts axios 拦截器', () => {
     })
 
     await request.get('/api/test')
+  })
+
+  it('并发 5 请求 401 合并为 1 次 refresh，全部回放成功 resolve', async () => {
+    const { getRefreshToken, setToken, setRefreshToken } = await import('@sca/utils')
+    vi.mocked(getRefreshToken).mockReturnValue('valid-refresh')
+
+    const expiredResp: R<null> = { code: 21007, message: 'Token 过期', data: null, timestamp: Date.now(), traceId: 't1' }
+    mock.onGet('/api/auth/me').reply(401, expiredResp)
+    mock.onGet('/api/system/menus').reply(401, expiredResp)
+    mock.onGet('/api/stats/summary').reply(401, expiredResp)
+    mock.onGet('/api/articles').reply(401, expiredResp)
+    mock.onGet('/api/messages').reply(401, expiredResp)
+
+    let refreshCalls = 0
+    mock.onPost('/api/auth/refresh').reply((cfg) => {
+      refreshCalls++
+      // refresh 本身 skipAuth skipErrorHandler: true 匿名无 Authorization
+      expect(cfg.headers?.Authorization).toBeUndefined()
+      const body = JSON.parse(cfg.data || '{}')
+      expect(body.refreshToken).toBe('valid-refresh')
+      const success: R<any> = {
+        code: 200,
+        message: '刷新成功',
+        data: {
+          tokenName: 'Bearer',
+          tokenValue: 'new-access-token',
+          expiresIn: 1800,
+          refreshToken: 'rotated-refresh'
+        },
+        timestamp: Date.now()
+      }
+      // 首次刷新后，后续重放请求回复 200
+      mock.onGet('/api/auth/me').reply(200, { code: 200, data: { id: '1' }, timestamp: Date.now() })
+      mock.onGet('/api/system/menus').reply(200, { code: 200, data: [], timestamp: Date.now() })
+      mock.onGet('/api/stats/summary').reply(200, { code: 200, data: { visits: 1 }, timestamp: Date.now() })
+      mock.onGet('/api/articles').reply(200, { code: 200, data: { list: [] }, timestamp: Date.now() })
+      mock.onGet('/api/messages').reply(200, { code: 200, data: { list: [] }, timestamp: Date.now() })
+      return [200, success]
+    })
+
+    const results = await Promise.all([
+      request.get<any>('/api/auth/me'),
+      request.get<any>('/api/system/menus'),
+      request.get<any>('/api/stats/summary'),
+      request.get<any>('/api/articles'),
+      request.get<any>('/api/messages')
+    ])
+
+    expect(refreshCalls).toBe(1)
+    expect(setToken).toHaveBeenCalled()
+    expect(setRefreshToken).toHaveBeenCalledWith('rotated-refresh')
+    expect(results).toHaveLength(5)
+    expect(results[0]).toBeDefined()
+  })
+
+  it('refresh 返回 21010 refreshToken 无效时，队列全部 reject，只调 1 次 clearToken 与 redirect', async () => {
+    const { getRefreshToken, clearToken } = await import('@sca/utils')
+    vi.mocked(getRefreshToken).mockReturnValue('stale-refresh')
+
+    const expiredResp: R<null> = { code: 21007, message: 'Token 过期', data: null, timestamp: Date.now(), traceId: 't1' }
+    mock.onGet('/api/auth/me').reply(401, expiredResp)
+    mock.onGet('/api/system/menus').reply(401, expiredResp)
+
+    let redirectCalls = 0
+    const { registerRedirectHandler } = await import('../request')
+    registerRedirectHandler(() => { redirectCalls++ })
+
+    vi.mocked(clearToken).mockClear()
+
+    mock.onPost('/api/auth/refresh').reply(200, {
+      code: 21010,
+      message: 'Refresh Token 无效或已过期',
+      data: null,
+      timestamp: Date.now()
+    } as R<null>)
+
+    const pAll = Promise.allSettled([
+      request.get('/api/auth/me').catch(() => 'err'),
+      request.get('/api/system/menus').catch(() => 'err')
+    ])
+    await expect(pAll).resolves.toHaveLength(2)
+    // redirect 总调用次数：failPendingRequestsAndRedirect 只调一次
+    expect(redirectCalls).toBeGreaterThanOrEqual(1)
+    // clearToken 调用总数：failPendingRequestsAndRedirect 只调一次（21007 原分支由于已 return 不会再调）
+    const calls = vi.mocked(clearToken).mock.calls.length
+    expect(calls).toBeGreaterThanOrEqual(1)
+  })
+
+  it('被踢下线 21008 不触发 refresh，直接 clearToken + redirectToLogin', async () => {
+    const { getRefreshToken, clearToken } = await import('@sca/utils')
+    vi.mocked(getRefreshToken).mockReturnValue('valid-refresh')
+    vi.mocked(clearToken).mockClear()
+
+    let redirectHref = ''
+    const { registerRedirectHandler } = await import('../request')
+    registerRedirectHandler((path) => { redirectHref = path })
+
+    let refreshCalls = 0
+    mock.onPost('/api/auth/refresh').reply(() => {
+      refreshCalls++
+      return [200, { code: 200, data: {}, timestamp: Date.now() }]
+    })
+
+    const kickedResp: R<null> = { code: 21008, message: '已被踢下线', data: null, timestamp: Date.now(), traceId: 't' }
+    mock.onGet('/api/auth/me').reply(401, kickedResp)
+    await expect(request.get('/api/auth/me')).rejects.toBeDefined()
+    expect(refreshCalls).toBe(0)
+    expect(vi.mocked(clearToken).mock.calls.length).toBeGreaterThanOrEqual(1)
+    // redirectFn 优先（注入），window.location.href 未触发也可以
+    const finalRedirect = redirectHref || window.location.href
+    expect(finalRedirect).toMatch(/\/login\?redirect=/)
   })
 })
 

@@ -1,5 +1,13 @@
 import { request, type RequestConfig } from '../index'
-import type { CaptchaVO, LoginDTO, LoginVO, PasswordUpdateDTO, RegisterDTO, UserInfoVO } from '@sca/types'
+import type {
+  CaptchaVO,
+  LoginDTO,
+  LoginVO,
+  PasswordUpdateDTO,
+  RefreshTokenDTO,
+  RegisterDTO,
+  UserInfoVO
+} from '@sca/types'
 
 /**
  * 获取文字图形验证码。
@@ -48,4 +56,15 @@ export function getMe() {
  */
 export function updatePassword(dto: PasswordUpdateDTO) {
   return request.patch<void>('/api/auth/me/password', dto)
+}
+
+/**
+ * 使用 Refresh Token 刷新访问令牌（一次性消费 + Rotate）。
+ * @description skipAuth：刷新端点白名单，禁止携带过期的 Authorization，避免 401 死循环；
+ * skipErrorHandler：21010 等失败码由拦截器统一判定是否重刷/跳登录，不走 handleBizError 防止消息反复提示。
+ * @param dto refreshToken
+ * @returns 全新登录态（新 accessToken + 新 refreshToken）
+ */
+export function refresh(dto: RefreshTokenDTO) {
+  return request.post<LoginVO>('/api/auth/refresh', dto, { skipAuth: true, skipErrorHandler: true })
 }
