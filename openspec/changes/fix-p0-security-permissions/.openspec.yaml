@@ -1,0 +1,8 @@
+schema: spec-driven
+created: 2026-08-11
+goal: C-P0-04：普通用户调 Role/Menu/kickout 接口必返 403 NotPermission；B-P0-04：UserList 危险操作二次确认 + 超管删除禁用
+skip_specs: true
+description: "[C-P0-04] Role/Menu/kickout 接口补 Sa-Token 权限注解 + [B-P0-04] UserList 操作列完整化 & 危险操作二次确认"
+specs:
+  - project-audit-issues
+

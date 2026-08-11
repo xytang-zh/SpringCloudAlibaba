@@ -1,5 +1,6 @@
 package com.xytang.auth.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.xytang.auth.dto.KickoutDTO;
 import com.xytang.auth.dto.LoginDTO;
 import com.xytang.auth.dto.PasswordUpdateDTO;
@@ -89,6 +90,7 @@ public class AuthController {
 
     @Operation(summary = "踢人下线（预埋：US2 完善 SLO 通知）")
     @PostMapping("/kickout")
+    @SaCheckPermission("system:user:manage")
     public R<Void> kickout(@RequestBody @Valid KickoutDTO dto) {
         authService.kickout(dto.getUserId());
         return R.ok("已将用户踢下线", null);

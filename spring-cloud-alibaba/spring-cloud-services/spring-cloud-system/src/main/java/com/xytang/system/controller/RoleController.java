@@ -1,5 +1,6 @@
 package com.xytang.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.xytang.common.core.response.R;
 import com.xytang.system.entity.Role;
 import com.xytang.system.service.RoleService;
@@ -35,6 +36,7 @@ public class RoleController {
      */
     @Operation(summary = "角色列表")
     @GetMapping
+    @SaCheckPermission("system:role:manage")
     public R<List<Role>> list() {
         return R.ok(roleService.list());
     }
@@ -47,6 +49,7 @@ public class RoleController {
      */
     @Operation(summary = "角色详情")
     @GetMapping("/{id}")
+    @SaCheckPermission("system:role:manage")
     public R<Role> get(@PathVariable Long id) {
         return R.ok(roleService.getById(id));
     }
@@ -59,6 +62,7 @@ public class RoleController {
      */
     @Operation(summary = "新增角色")
     @PostMapping
+    @SaCheckPermission("system:role:manage")
     public R<Boolean> create(@RequestBody Role role) {
         return R.ok(roleService.save(role));
     }
@@ -72,6 +76,7 @@ public class RoleController {
      */
     @Operation(summary = "修改角色")
     @PutMapping("/{id}")
+    @SaCheckPermission("system:role:manage")
     public R<Boolean> update(@PathVariable Long id, @RequestBody Role role) {
         role.setId(id);
         return R.ok(roleService.updateById(role));
@@ -85,6 +90,7 @@ public class RoleController {
      */
     @Operation(summary = "删除角色")
     @DeleteMapping("/{id}")
+    @SaCheckPermission("system:role:manage")
     public R<Boolean> delete(@PathVariable Long id) {
         return R.ok(roleService.removeById(id));
     }

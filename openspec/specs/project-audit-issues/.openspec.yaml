@@ -1,0 +1,21 @@
+schema: spec-driven
+created: 2026-08-11
+title: 项目全面排查问题汇总与修复跟踪
+summary: 2026-08-11 全量代码排查（前端样式/前端功能/后端链路）发现的 65 项问题的系统化归档，含详细修复方案、验收标准与修复路线图
+status: in_progress
+owner: project-dev-team
+baseline_commit: 2bd0d94
+issue_count: 65
+estimated_person_days: 14
+priority_distribution:
+  P0: 13
+  P1: 27
+  P2: 25
+module_distribution:
+  frontend_style: 15
+  frontend_function: 27
+  backend_infrastructure: 23
+documents:
+  - spec.md
+  - issues-checklist.md
+  - tasks.md

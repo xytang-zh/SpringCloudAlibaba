@@ -16,6 +16,8 @@ const { message } = createDiscreteApi(['message'])
 const users = ref<UserVO[]>([])
 /** 加载中标识 */
 const loading = ref(false)
+/** 行级写操作 loading 防双击：key=userId, value=动作名 delete/kick/reset/unlock */
+const actionLoading = ref<Record<string, string>>({})
 /** 查询条件：账号/昵称模糊 + 状态过滤（状态为枚举字符码，如 NORMAL/DISABLE） */
 const query = reactive({ username: '', nickname: '', status: null as string | null })
 /** 表格分页状态（远程分页） */
@@ -211,22 +213,45 @@ function onPageChange(page: number) {
 
 /** 删除用户（软删除），确认后刷新列表 */
 async function handleDelete(user: UserVO) {
-  await userApi.deleteUser(user.id)
-  message.success(`已删除 ${user.nickname ?? user.username}`)
-  load()
+  if (actionLoading.value[user.id]) return
+  actionLoading.value[user.id] = 'delete'
+  try {
+    await userApi.deleteUser(user.id)
+    message.success(`已删除 ${user.nickname ?? user.username}`)
+    load()
+  } finally {
+    actionLoading.value[user.id] = ''
+  }
 }
 
 /** 解锁用户：清除登录风控锁定，恢复可登录 */
 async function handleUnlock(user: UserVO) {
-  await userApi.unlockUser(user.id)
-  message.success(`已解锁 ${user.nickname ?? user.username}`)
-  load()
+  if (actionLoading.value[user.id]) return
+  actionLoading.value[user.id] = 'unlock'
+  try {
+    await userApi.unlockUser(user.id)
+    message.success(`已解锁 ${user.nickname ?? user.username}`)
+    load()
+  } finally {
+    actionLoading.value[user.id] = ''
+  }
 }
 
 /** 踢用户下线 */
 async function kick(user: UserVO) {
-  await userApi.kickOffline(user.id)
-  message.success(`已将 ${user.nickname ?? user.username} 踢下线`)
+  if (actionLoading.value[user.id]) return
+  actionLoading.value[user.id] = 'kick'
+  try {
+    await userApi.kickOffline(user.id)
+    message.success(`已将 ${user.nickname ?? user.username} 踢下线`)
+  } finally {
+    actionLoading.value[user.id] = ''
+  }
+}
+
+/** 重置密码确认后开弹窗（由 NPopconfirm onPositiveClick 调用，已过二次确认） */
+function onResetConfirmed(user: UserVO) {
+  openReset(user)
 }
 
 /** 时间格式化：ISO 时间转 "YYYY-MM-DD HH:mm"，缺省显示 "-" */
@@ -281,26 +306,85 @@ const columns: DataTableColumns<UserVO> = [
   {
     title: '操作',
     key: 'actions',
-    width: 240,
+    width: 400,
     render: (row) => {
-      const btn = (label: string, onClick: () => void, type: 'default' | 'error' = 'default') =>
-        h(NButton, { size: 'tiny', quaternary: true, type, onClick }, { default: () => label })
-      const actions = [
+      const isSuperAdmin = row.roleCode === 'super_admin'
+      const isActing = (action: string) => actionLoading.value[row.id] === action
+      const btn = (
+        label: string,
+        onClick: () => void,
+        type: 'default' | 'error' = 'default',
+        disabled = false,
+        loading = false,
+        title?: string
+      ) =>
+        h(
+          NButton,
+          {
+            size: 'tiny',
+            quaternary: true,
+            type,
+            disabled,
+            loading,
+            onClick,
+            title
+          },
+          { default: () => label }
+        )
+      const actions: ReturnType<typeof h>[] = [
         btn('修改', () => openEdit(row)),
-        btn('重置密码', () => openReset(row)),
         h(
           NPopconfirm,
-          { onPositiveClick: () => handleDelete(row) },
+          { onPositiveClick: () => onResetConfirmed(row) },
           {
-            trigger: () => btn('删除', () => {}, 'error'),
-            default: () => `确认删除用户 ${row.nickname ?? row.username}？`
+            trigger: () => btn('重置密码', () => {}, 'default', false, isActing('reset')),
+            default: () => `确认重置用户 ${row.nickname ?? row.username} 的密码？`
           }
         )
       ]
       if (isLocked(row)) {
-        actions.push(btn('解锁', () => handleUnlock(row)))
+        actions.push(
+          h(
+            NPopconfirm,
+            { onPositiveClick: () => handleUnlock(row) },
+            {
+              trigger: () => btn('解锁', () => {}, 'default', false, isActing('unlock')),
+              default: () => `确认解锁用户 ${row.nickname ?? row.username}？解除风控锁定后可重新登录`
+            }
+          )
+        )
       }
-      actions.push(btn('踢下线', () => kick(row)))
+      actions.push(
+        h(
+          NPopconfirm,
+          { onPositiveClick: () => kick(row) },
+          {
+            trigger: () => btn('踢下线', () => {}, 'default', false, isActing('kick')),
+            default: () => `确认将 ${row.nickname ?? row.username} 踢下线？该用户将在下次请求时被要求重新登录`
+          }
+        )
+      )
+      actions.push(
+        h(
+          NPopconfirm,
+          { onPositiveClick: () => handleDelete(row) },
+          {
+            trigger: () =>
+              btn(
+                '删除（永久）',
+                () => {},
+                'error',
+                isSuperAdmin,
+                isActing('delete'),
+                isSuperAdmin ? '超级管理员不可删除，请先降级角色' : '删除后无法恢复'
+              ),
+            default: () =>
+              isSuperAdmin
+                ? '⚠️ 超级管理员不可删除，请先将其角色降级为普通账号后再操作'
+                : `⚠️ 确认永久删除用户 ${row.nickname ?? row.username}？此操作不可回退`
+          }
+        )
+      )
       return h('div', { class: 'flex gap-1 flex-wrap' }, actions)
     }
   }

@@ -1,17 +1,14 @@
 package com.xytang.system.controller;
 
-import com.xytang.common.core.constant.HeaderConstants;
-import com.xytang.common.core.exception.AuthException;
-import com.xytang.common.core.response.BizCode;
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.stp.StpUtil;
 import com.xytang.common.core.response.R;
 import com.xytang.system.entity.Menu;
 import com.xytang.system.service.MenuService;
 import com.xytang.system.vo.MenuVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,6 +38,7 @@ public class MenuController {
      */
     @Operation(summary = "菜单树")
     @GetMapping("/tree")
+    @SaCheckPermission("system:menu:manage")
     public R<List<Menu>> tree() {
         return R.ok(menuService.tree());
     }
@@ -48,19 +46,15 @@ public class MenuController {
     /**
      * 当前登录用户菜单树（经角色过滤）。
      *
-     * <p>从网关透传的 {@code X-Login-Id} 头识别当前用户；缺失时视为未登录。
+     * <p>从 Sa-Token 登录态识别当前用户；未登录时视为未授权。
      *
-     * @param request HTTP 请求（读取 X-Login-Id）
      * @return 该用户可见的菜单树（DIRECTORY 目录→MENU 叶子两级）
      */
     @Operation(summary = "我的菜单树")
     @GetMapping("/my")
-    public R<List<MenuVO>> myMenus(HttpServletRequest request) {
-        String loginId = request.getHeader(HeaderConstants.X_LOGIN_ID);
-        if (!StringUtils.hasText(loginId)) {
-            throw new AuthException(BizCode.AUTH_TOKEN_MISSING);
-        }
-        return R.ok(menuService.listMenusByUserId(Long.valueOf(loginId)));
+    public R<List<MenuVO>> myMenus() {
+        long loginId = StpUtil.getLoginIdAsLong();
+        return R.ok(menuService.listMenusByUserId(loginId));
     }
 
     /**
@@ -71,6 +65,7 @@ public class MenuController {
      */
     @Operation(summary = "新增菜单")
     @PostMapping
+    @SaCheckPermission("system:menu:manage")
     public R<Boolean> create(@RequestBody Menu menu) {
         return R.ok(menuService.save(menu));
     }
@@ -84,6 +79,7 @@ public class MenuController {
      */
     @Operation(summary = "修改菜单")
     @PutMapping("/{id}")
+    @SaCheckPermission("system:menu:manage")
     public R<Boolean> update(@PathVariable Long id, @RequestBody Menu menu) {
         menu.setId(id);
         return R.ok(menuService.updateById(menu));
@@ -97,6 +93,7 @@ public class MenuController {
      */
     @Operation(summary = "删除菜单")
     @DeleteMapping("/{id}")
+    @SaCheckPermission("system:menu:manage")
     public R<Boolean> delete(@PathVariable Long id) {
         return R.ok(menuService.removeById(id));
     }
