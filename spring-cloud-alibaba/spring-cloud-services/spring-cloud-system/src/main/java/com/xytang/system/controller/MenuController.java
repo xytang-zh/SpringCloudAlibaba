@@ -1,5 +1,6 @@
 package com.xytang.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.xytang.common.core.response.R;
@@ -54,6 +55,7 @@ public class MenuController {
      */
     @Operation(summary = "我的菜单树")
     @GetMapping("/my")
+    @SaCheckLogin
     public R<List<MenuVO>> myMenus() {
         long loginId = StpUtil.getLoginIdAsLong();
         return R.ok(menuService.listMenusByUserId(loginId));

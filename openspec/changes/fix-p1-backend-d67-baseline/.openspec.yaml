@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-08-12
+goal: C-P1-05 Menu 鉴权 Sa-Token 对齐 + C-P1-06 GlobalException 补 6 类关键异常
+skip_specs: true
+description: MenuController.myMenus 补 @SaCheckLogin 禁止绕过 Sa-Token；GlobalExceptionHandler 补 RpcException/DuplicateKeyException/NoResourceFoundException 404/HttpRequestMethodNotSupportedException 405/HttpMessageNotReadableException 5 类 catch，删除 catch Exception.class 兜底
+specs: [project-audit-issues]

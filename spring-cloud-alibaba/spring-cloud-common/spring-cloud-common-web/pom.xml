@@ -45,6 +45,12 @@
             <groupId>cn.dev33</groupId>
             <artifactId>sa-token-core</artifactId>
         </dependency>
+        <!-- Dubbo RPC 异常映射（不传递给子模块，子模块自行引入 dubbo） -->
+        <dependency>
+            <groupId>org.apache.dubbo</groupId>
+            <artifactId>dubbo</artifactId>
+            <optional>true</optional>
+        </dependency>
 
         <!-- ===== 安全与工具 ===== -->
         <dependency>

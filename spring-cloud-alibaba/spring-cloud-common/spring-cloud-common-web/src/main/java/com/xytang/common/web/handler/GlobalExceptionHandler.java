@@ -8,14 +8,19 @@ import com.xytang.common.core.response.BizCode;
 import com.xytang.common.core.response.R;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.dubbo.rpc.RpcException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.stream.Collectors;
 
@@ -24,6 +29,9 @@ import java.util.stream.Collectors;
  *
  * <p>异常 → 业务码 → HTTP 状态码映射；message 始终为用户友好文案，
  * 开发详情仅通过日志输出，不写入响应体。
+ *
+ * <p>catch 顺序严格遵循「先小后大」：400 组参数相关 → 401/403 权限 → 404/405 路径方法 → 409 冲突 → 500 RPC。
+ * 禁止 {@code catch(Exception|Throwable)}（后端红线 3），未覆盖的代码级 Bug 直接由 Tomcat 默认 500 页暴露便于修复。
  */
 @RestControllerAdvice
 @Slf4j
@@ -45,7 +53,7 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * 请求体参数校验失败（@Valid @RequestBody DTO），拼接字段错误明细后返回 400。
+     * 请求体参数校验失败（{@code @Valid @RequestBody} DTO），拼接字段错误明细后返回 400。
      *
      * @param e   处理方法参数校验异常
      * @param req 当前请求（用于日志定位）
@@ -63,7 +71,7 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * 表单绑定校验失败（非 @RequestBody 场景），处理逻辑同参数校验。
+     * 表单绑定校验失败（非 {@code @RequestBody} 场景），处理逻辑同参数校验。
      *
      * @param e   表单绑定异常
      * @param req 当前请求（用于日志定位）
@@ -81,7 +89,24 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * 缺少必要请求参数（@RequestParam 未传）。
+     * 请求体 JSON 解析失败（空 body / 格式错误 / 字段类型不匹配），统一归 400。
+     *
+     * @param e   消息不可读异常
+     * @param req 当前请求（用于日志定位）
+     * @return 400 参数错误响应
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<R<Void>> handleMessageNotReadable(HttpMessageNotReadableException e,
+                                                              HttpServletRequest req) {
+        String cause = e.getMostSpecificCause() != null ? e.getMostSpecificCause().getMessage() : e.getMessage();
+        log.warn("[RequestBodyParse] {} {} -> cause={}", req.getMethod(), req.getRequestURI(), cause);
+        String message = BizCode.PARAM_ERROR.getUserMessage() + "：请求体格式错误";
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(R.fail(BizCode.PARAM_ERROR, message));
+    }
+
+    /**
+     * 缺少必要请求参数（{@code @RequestParam} 未传）。
      *
      * @param e   缺少参数异常
      * @param req 当前请求（用于日志定位）
@@ -127,7 +152,7 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Sa-Token 角色/权限校验失败（@SaCheckRole / @SaCheckPermission）：统一返回 403 与"无权限操作"。
+     * Sa-Token 角色/权限校验失败（{@code @SaCheckRole / @SaCheckPermission}）：统一返回 403 与"无权限操作"。
      *
      * @param e   角色/权限异常（NotRoleException / NotPermissionException）
      * @param req 当前请求（用于日志定位）
@@ -141,16 +166,66 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * 未预期异常兜底：记录完整堆栈（含方法/URI），对外只返回通用系统错误，避免泄露内部信息。
+     * 请求方法不支持（如用 GET 调 POST 接口），返回 405 并提示允许的方法。
      *
-     * @param e   未预期异常
+     * @param e   方法不支持异常
      * @param req 当前请求（用于日志定位）
-     * @return 500 系统错误响应
+     * @return 405 方法不允许响应
      */
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<R<Void>> handleUnknown(Exception e, HttpServletRequest req) {
-        log.error("[UnknownException] {} {} ", req.getMethod(), req.getRequestURI(), e);
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<R<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException e,
+                                                             HttpServletRequest req) {
+        log.warn("[405 MethodNotAllowed] {} {} -> method={}", req.getMethod(), req.getRequestURI(),
+                e.getMethod());
+        String message = BizCode.METHOD_NOT_ALLOWED.getUserMessage() + "：" + e.getMethod();
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+            .body(R.fail(BizCode.METHOD_NOT_ALLOWED, message));
+    }
+
+    /**
+     * 静态资源/接口路径不存在（Spring MVC 6.x+ 抛此异常替代直接 404）。
+     *
+     * @param e   资源不存在异常
+     * @param req 当前请求（用于日志定位）
+     * @return 404 资源不存在响应
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<R<Void>> handleNoResource(NoResourceFoundException e, HttpServletRequest req) {
+        log.warn("[404 NoResource] {} {} -> path={}", req.getMethod(), req.getRequestURI(),
+                e.getResourcePath());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+            .body(R.fail(BizCode.CONTENT_NOT_FOUND));
+    }
+
+    /**
+     * 数据库唯一约束冲突（用户名/手机号/邮箱重复、关注重复等），返回 409 资源已存在。
+     *
+     * <p>Service 层已自行 catch 细化场景者优先；此处作为兜底统一 409。
+     *
+     * @param e   重复键异常
+     * @param req 当前请求（用于日志定位）
+     * @return 409 资源冲突响应
+     */
+    @ExceptionHandler(DuplicateKeyException.class)
+    public ResponseEntity<R<Void>> handleDuplicateKey(DuplicateKeyException e, HttpServletRequest req) {
+        String cause = e.getMostSpecificCause() != null ? e.getMostSpecificCause().getMessage() : e.getMessage();
+        log.warn("[DB:DuplicateKey] {} {} -> cause={}", req.getMethod(), req.getRequestURI(), cause);
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(R.fail(BizCode.AUTH_USER_EXISTED));
+    }
+
+    /**
+     * Dubbo RPC 调用失败（超时/断连/反序列化/下游不可用），统一返回 500 降级。
+     *
+     * @param e   Dubbo RPC 异常
+     * @param req 当前请求（用于日志定位）
+     * @return 500 系统繁忙响应
+     */
+    @ExceptionHandler(RpcException.class)
+    public ResponseEntity<R<Void>> handleRpc(RpcException e, HttpServletRequest req) {
+        log.error("[DubboRpc] {} {} -> code={} msg={}", req.getMethod(), req.getRequestURI(),
+                e.getCode(), e.getMessage(), e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-            .body(R.fail(BizCode.SYS_ERROR));
+            .body(R.fail(BizCode.RPC_ERROR));
     }
 }
