@@ -293,6 +293,48 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         log.info("[User] kickout: targetUserId={} operator={}", id, StpUtil.getLoginIdAsLong());
     }
 
+    /**
+     * 启动时兜底收敛超级管理员（root）账号：保存或更新 root 记录，密码重置为 Abcd1234（Argon2id 加密）、
+     * 状态置为正常、角色置为 super_admin，清除 Redis 登录风控标记，并在控制台输出账号与明文密码。
+     *
+     * <p>由 {@code ApplicationRunner} 在服务启动完成后调用，保证学习环境每次启动后
+     * {@code root / Abcd1234} 凭据确定可登录。重复执行安全（幂等）。</p>
+     */
+    @Override
+    public void resetSuperAdmin() {
+        final String rootUsername = "root";
+        final String plainPassword = "Abcd1234";
+
+        // 用"含逻辑删除"查询兜底：root 正常受 guardLastSuperAdmin 保护不会被逻辑删除，
+        // 但数据库可能被手工改坏（学习场景），需恢复 deleted=0，避免唯一索引冲突或无法登录
+        User user = baseMapper.selectLatestByUsername(rootUsername);
+        if (user == null) {
+            user = new User();
+            user.setUsername(rootUsername);
+            user.setNickname("超级管理员");
+            user.setEmail("root@example.com");
+        }
+        if (user.getDeleted() != null && user.getDeleted() == CommonConstants.DEL_FLAG_DELETED) {
+            // @TableLogic 会对 update 追加 deleted=0 条件，先物理恢复再更新，否则更新已删除记录会命中 0 行
+            baseMapper.restoreDeletedByUsername(rootUsername);
+        }
+        user.setPassword(passwordEncoder.encode(plainPassword));
+        user.setStatus(UserStatus.NORMAL);
+        user.setRoleId(CommonConstants.SUPER_ADMIN_ROLE_ID);
+        user.setFailCount(0);
+        user.setLockUntil(null);
+        user.setDeleted(CommonConstants.DEL_FLAG_NOT_DELETED);
+        saveOrUpdate(user);
+
+        // 同步清除 auth 登录风控的 Redis 锁定标记与失败计数（key 与 spring-cloud-auth 对齐）
+        stringRedisTemplate.delete(LOGIN_LOCK_PREFIX + rootUsername);
+        stringRedisTemplate.delete(LOGIN_FAIL_PREFIX + rootUsername);
+
+        // 学习向授权例外：项目所有者明确要求启动时输出 root 账号与明文密码，
+        // 供学习者直接从控制台取用；违反默认"日志禁打密码"红线，仅限本启动初始化方法。
+        log.info("[SuperAdmin] 已重置超级管理员凭据 -> 账号: {} | 明文密码: {}", rootUsername, plainPassword);
+    }
+
     // 保护超级管理员：禁止禁用/删除 super_admin 角色用户（role_id=1），避免失去唯一超管
     private void guardLastSuperAdmin(Long userId) {
         if (userId == null) {

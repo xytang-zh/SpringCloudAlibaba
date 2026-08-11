@@ -19,9 +19,9 @@ public final class MarkdownTextUtil {
     /** 行内代码 */
     private static final Pattern INLINE_CODE = Pattern.compile("`[^`]*`");
     /** 图片 [!alt](url) → 空 */
-    private static final Pattern IMAGE = Pattern.compile("!\\[[^\\]]*]\\([^)]*)");
+    private static final Pattern IMAGE = Pattern.compile("!\\[[^\\]]*]\\([^)]*\\)");
     /** 链接 [text](url) → text */
-    private static final Pattern LINK = Pattern.compile("\\[[^\\]]*]\\([^)]*)");
+    private static final Pattern LINK = Pattern.compile("\\[[^\\]]*]\\([^)]*\\)");
     /** 标题标记 # */
     private static final Pattern HEADING = Pattern.compile("^#{1,6}\\s+", Pattern.MULTILINE);
     /** 强调/删除线 * _ ~ 与引用 */

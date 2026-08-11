@@ -98,4 +98,14 @@ public interface UserService extends IService<User> {
      * @throws com.xytang.common.core.exception.UserNotFoundException 用户不存在
      */
     void kickout(Long id);
+
+    /**
+     * 启动时兜底收敛超级管理员（root）账号：按用户名 root 保存或更新记录，
+     * 密码重置为 Abcd1234（Argon2id 加密）、状态置为正常、角色置为 super_admin，
+     * 并清除 Redis 中的登录风控标记，最后在控制台输出账号与明文密码。
+     *
+     * <p>由 {@code ApplicationRunner} 在服务启动完成后调用，保证学习环境每次启动后
+     * {@code root / Abcd1234} 凭据确定可登录。</p>
+     */
+    void resetSuperAdmin();
 }

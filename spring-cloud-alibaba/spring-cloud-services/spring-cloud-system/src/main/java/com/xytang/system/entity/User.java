@@ -1,6 +1,7 @@
 package com.xytang.system.entity;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -48,7 +49,8 @@ public class User implements Serializable {
     private UserStatus status;
     /** 登录失败计数（用于触发锁定） */
     private Integer failCount;
-    /** 锁定截止时间（null 表示未锁定） */
+    /** 锁定截止时间（null 表示未锁定；ALWAYS 使 update 置 null 生效，MyBatis-Plus 默认忽略 null 字段） */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private LocalDateTime lockUntil;
     /** 最后登录时间 */
     private LocalDateTime lastLoginTime;
