@@ -19,6 +19,7 @@ import com.xytang.common.dubbo.UserBriefDTO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.dubbo.config.annotation.DubboReference;
+import org.apache.dubbo.rpc.RpcException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -100,7 +101,7 @@ public class FollowServiceImpl implements FollowService {
             dto.setTargetId(followerId);
             dto.setTargetTitle("");
             notificationService.notify(dto);
-        } catch (RuntimeException e) {
+        } catch (RpcException e) {
             log.warn("关注通知发送失败: {}", e.getMessage());
         }
     }
@@ -167,7 +168,13 @@ public class FollowServiceImpl implements FollowService {
      */
     @Override
     public UserVO getProfile(Long userId) {
-        List<UserBriefDTO> users = socialRpcService.getBriefByIds(List.of(userId));
+        List<UserBriefDTO> users;
+        try {
+            users = socialRpcService.getBriefByIds(List.of(userId));
+        } catch (RpcException e) {
+            log.warn("getProfile RPC 失败，降级为用户不存在，userId={}", userId, e);
+            users = List.of();
+        }
         if (users.isEmpty()) {
             throw new UserNotFoundException();
         }
@@ -192,7 +199,14 @@ public class FollowServiceImpl implements FollowService {
 
     // 强制目标用户存在：不存在直接抛 UserNotFoundException，避免后续关联数据悬挂
     private void requireUser(Long userId) {
-        if (socialRpcService.getBriefByIds(List.of(userId)).isEmpty()) {
+        boolean empty;
+        try {
+            empty = socialRpcService.getBriefByIds(List.of(userId)).isEmpty();
+        } catch (RpcException e) {
+            log.warn("requireUser RPC 失败，降级为用户不存在，userId={}", userId, e);
+            empty = true;
+        }
+        if (empty) {
             throw new UserNotFoundException();
         }
     }
@@ -202,9 +216,14 @@ public class FollowServiceImpl implements FollowService {
         if (ids.isEmpty()) {
             return List.of();
         }
-        return socialRpcService.getBriefByIds(ids).stream()
-                .map(this::toVO)
-                .collect(Collectors.toList());
+        try {
+            return socialRpcService.getBriefByIds(ids).stream()
+                    .map(this::toVO)
+                    .collect(Collectors.toList());
+        } catch (RpcException e) {
+            log.warn("resolveUsers RPC 失败，降级为空列表，ids={}", ids, e);
+            return List.of();
+        }
     }
 
     // 实体转 VO：顺带统计关注数/粉丝数（当前逐用户计数，用户量大时可改为聚合查询优化）

@@ -3,6 +3,7 @@ package com.xytang.system.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.xytang.common.core.response.R;
+import com.xytang.common.satoken.cache.PermissionCacheEvictor;
 import com.xytang.system.entity.Menu;
 import com.xytang.system.service.MenuService;
 import com.xytang.system.vo.MenuVO;
@@ -30,6 +31,7 @@ import java.util.List;
 public class MenuController {
 
     private final MenuService menuService;
+    private final PermissionCacheEvictor permissionCacheEvictor;
 
     /**
      * 查询菜单树（按父子层级组装，供前端渲染导航/权限配置）。
@@ -67,7 +69,9 @@ public class MenuController {
     @PostMapping
     @SaCheckPermission("system:menu:manage")
     public R<Boolean> create(@RequestBody Menu menu) {
-        return R.ok(menuService.save(menu));
+        Boolean result = menuService.save(menu);
+        permissionCacheEvictor.evictAllUsers();
+        return R.ok(result);
     }
 
     /**
@@ -82,7 +86,9 @@ public class MenuController {
     @SaCheckPermission("system:menu:manage")
     public R<Boolean> update(@PathVariable Long id, @RequestBody Menu menu) {
         menu.setId(id);
-        return R.ok(menuService.updateById(menu));
+        Boolean result = menuService.updateById(menu);
+        permissionCacheEvictor.evictAllUsers();
+        return R.ok(result);
     }
 
     /**
@@ -95,6 +101,8 @@ public class MenuController {
     @DeleteMapping("/{id}")
     @SaCheckPermission("system:menu:manage")
     public R<Boolean> delete(@PathVariable Long id) {
-        return R.ok(menuService.removeById(id));
+        Boolean result = menuService.removeById(id);
+        permissionCacheEvictor.evictAllUsers();
+        return R.ok(result);
     }
 }

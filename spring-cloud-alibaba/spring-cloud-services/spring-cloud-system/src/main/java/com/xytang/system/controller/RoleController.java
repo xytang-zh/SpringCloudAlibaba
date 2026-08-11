@@ -2,6 +2,7 @@ package com.xytang.system.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.xytang.common.core.response.R;
+import com.xytang.common.satoken.cache.PermissionCacheEvictor;
 import com.xytang.system.entity.Role;
 import com.xytang.system.service.RoleService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,6 +29,7 @@ import java.util.List;
 public class RoleController {
 
     private final RoleService roleService;
+    private final PermissionCacheEvictor permissionCacheEvictor;
 
     /**
      * 查询全部角色列表（供用户分配角色下拉使用）。
@@ -64,7 +66,9 @@ public class RoleController {
     @PostMapping
     @SaCheckPermission("system:role:manage")
     public R<Boolean> create(@RequestBody Role role) {
-        return R.ok(roleService.save(role));
+        Boolean result = roleService.save(role);
+        permissionCacheEvictor.evictAllUsers();
+        return R.ok(result);
     }
 
     /**
@@ -79,7 +83,9 @@ public class RoleController {
     @SaCheckPermission("system:role:manage")
     public R<Boolean> update(@PathVariable Long id, @RequestBody Role role) {
         role.setId(id);
-        return R.ok(roleService.updateById(role));
+        Boolean result = roleService.updateById(role);
+        permissionCacheEvictor.evictAllUsers();
+        return R.ok(result);
     }
 
     /**
@@ -92,6 +98,8 @@ public class RoleController {
     @DeleteMapping("/{id}")
     @SaCheckPermission("system:role:manage")
     public R<Boolean> delete(@PathVariable Long id) {
-        return R.ok(roleService.removeById(id));
+        Boolean result = roleService.removeById(id);
+        permissionCacheEvictor.evictAllUsers();
+        return R.ok(result);
     }
 }

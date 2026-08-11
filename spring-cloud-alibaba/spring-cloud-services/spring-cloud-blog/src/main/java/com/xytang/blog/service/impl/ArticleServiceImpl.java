@@ -115,6 +115,11 @@ public class ArticleServiceImpl implements ArticleService {
         return vo;
     }
 
+    /** 全量清空本地 Caffeine 文章列表缓存（写操作后调用，避免热点维度过多逐一失效）。 */
+    private void evictArticleListCache() {
+        articleListCache.invalidateAll();
+    }
+
     /**
      * 查询文章详情（仅已发布可见，阅读量 +1，评论数经 Redis 计数聚合，
      * 登录时标注当前用户点赞/收藏态）。
@@ -244,6 +249,7 @@ public class ArticleServiceImpl implements ArticleService {
             articleMapper.insert(article);
             // 事务提交后同步 ES（发布即入索引）
             syncAfterCommit(article.getId());
+            evictArticleListCache();
             return toVO(article);
         }
         MongoLogWriter writer = mongoWriter();
@@ -299,6 +305,7 @@ public class ArticleServiceImpl implements ArticleService {
             article.setPublishTime(LocalDateTime.now());
             articleMapper.updateById(article);
             syncAfterCommit(article.getId());
+            evictArticleListCache();
             return toVO(article);
         }
         if (!published && Objects.equals(ArticleStatus.PUBLISHED, article.getStatus())) {
@@ -311,10 +318,12 @@ public class ArticleServiceImpl implements ArticleService {
             writer.saveArticleDraft(doc);
             articleMapper.deleteById(article.getId());
             syncAfterCommit(article.getId());
+            evictArticleListCache();
             return toDraftVO(doc);
         }
         articleMapper.updateById(article);
         syncAfterCommit(article.getId());
+        evictArticleListCache();
         return toVO(article);
     }
 
@@ -343,6 +352,7 @@ public class ArticleServiceImpl implements ArticleService {
             articleMapper.insert(article);
             writer.deleteArticleDraft(draft.getId());
             syncAfterCommit(article.getId());
+            evictArticleListCache();
             return toVO(article);
         }
         draft.setTitle(dto.getTitle());
@@ -522,6 +532,7 @@ public class ArticleServiceImpl implements ArticleService {
         articleMapper.deleteById(articleId);
         // 删除后从索引移除（syncArticle 查不到文章即删索引文档）
         syncAfterCommit(articleId);
+        evictArticleListCache();
     }
 
     /**
@@ -542,6 +553,7 @@ public class ArticleServiceImpl implements ArticleService {
         boolean nextFeatured = !isTrue(article.getIsFeatured());
         article.setIsFeatured(nextFeatured ? 1 : 0);
         articleMapper.updateById(article);
+        evictArticleListCache();
         log.info("[Article] toggleFeature: articleId={} next={} operator={}", articleId, nextFeatured, userId);
         return nextFeatured;
     }
@@ -566,6 +578,7 @@ public class ArticleServiceImpl implements ArticleService {
         articleMapper.updateById(article);
         // 隐藏状态影响公开可见性，事务提交后同步 ES 索引保持搜索结果一致
         syncAfterCommit(articleId);
+        evictArticleListCache();
         log.info("[Article] toggleHide: articleId={} next={} operator={}", articleId, nextHidden, userId);
         return nextHidden;
     }

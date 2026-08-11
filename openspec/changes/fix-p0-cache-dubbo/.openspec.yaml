@@ -1,0 +1,8 @@
+schema: spec-driven
+created: 2026-08-11
+goal: C-P0-02：角色/菜单/文章增删改 5 分钟内客户端缓存必见最新；C-P0-03：4 处 Dubbo RPC 失败后主流程降级返回 R.fail 不抛 500
+skip_specs: true
+description: "[C-P0-02] StpInterfaceImpl 权限缓存 30min 无失效 + ArticleServiceImpl 文章列表 Caffeine 缓存无清理机制 + [C-P0-03] Follow/Notification/Meta 服务 4 处 Dubbo @Reference 无 try-catch 兜底"
+specs:
+  - project-audit-issues
+

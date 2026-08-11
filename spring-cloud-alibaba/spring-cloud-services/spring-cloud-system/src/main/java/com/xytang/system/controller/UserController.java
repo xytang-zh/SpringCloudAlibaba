@@ -3,6 +3,7 @@ package com.xytang.system.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.xytang.common.core.response.PageResult;
 import com.xytang.common.core.response.R;
+import com.xytang.common.satoken.cache.PermissionCacheEvictor;
 import com.xytang.system.dto.UserCreateDTO;
 import com.xytang.system.dto.UserPageQuery;
 import com.xytang.system.dto.UserUpdateDTO;
@@ -13,6 +14,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.util.ObjectUtils;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
     private final UserService userService;
+    private final PermissionCacheEvictor permissionCacheEvictor;
 
     /**
      * 分页查询用户列表。
@@ -75,7 +78,9 @@ public class UserController {
     @PostMapping
     @SaCheckPermission("system:user:manage")
     public R<Long> create(@Valid @RequestBody UserCreateDTO dto) {
-        return R.ok(userService.create(dto));
+        Long userId = userService.create(dto);
+        permissionCacheEvictor.evictUser(userId);
+        return R.ok(userId);
     }
 
     /**
@@ -92,6 +97,9 @@ public class UserController {
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody UserUpdateDTO dto) {
         dto.setId(id);
         userService.update(dto);
+        if (!ObjectUtils.isEmpty(dto.getRoleId())) {
+            permissionCacheEvictor.evictUser(id);
+        }
         return R.ok();
     }
 
@@ -108,6 +116,7 @@ public class UserController {
     @SaCheckPermission("system:user:manage")
     public R<Void> resetPassword(@PathVariable Long id, @RequestParam String newPassword) {
         userService.resetPassword(id, newPassword);
+        permissionCacheEvictor.evictUser(id);
         return R.ok();
     }
 
@@ -124,6 +133,7 @@ public class UserController {
     @SaCheckPermission("system:user:manage")
     public R<Void> changeStatus(@PathVariable Long id, @RequestParam UserStatus status) {
         userService.changeStatus(id, status);
+        permissionCacheEvictor.evictUser(id);
         return R.ok();
     }
 
@@ -139,6 +149,7 @@ public class UserController {
     @SaCheckPermission("system:user:manage")
     public R<Void> unlock(@PathVariable Long id) {
         userService.unlock(id);
+        permissionCacheEvictor.evictUser(id);
         return R.ok();
     }
 
@@ -154,6 +165,7 @@ public class UserController {
     @SaCheckPermission("system:user:manage")
     public R<Void> delete(@PathVariable Long id) {
         userService.delete(id);
+        permissionCacheEvictor.evictUser(id);
         return R.ok();
     }
 
@@ -169,6 +181,7 @@ public class UserController {
     @SaCheckPermission("system:user:manage")
     public R<Void> kickout(@PathVariable Long id) {
         userService.kickout(id);
+        permissionCacheEvictor.evictUser(id);
         return R.ok();
     }
 }

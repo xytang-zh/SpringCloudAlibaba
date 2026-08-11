@@ -17,6 +17,7 @@ import com.xytang.common.dubbo.UserBriefDTO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.dubbo.config.annotation.DubboReference;
+import org.apache.dubbo.rpc.RpcException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -60,8 +61,13 @@ public class NotificationServiceImpl implements NotificationService {
         // 1. 触发方昵称未由调用方提供时补齐（调用方多为本服务事件方，避免其再查用户信息）
         String senderNickname = dto.getSenderNickname();
         if (!StringUtils.hasText(senderNickname)) {
-            List<UserBriefDTO> senders = socialRpcService.getBriefByIds(List.of(dto.getSenderId()));
-            senderNickname = senders.isEmpty() ? "" : senders.get(0).getNickname();
+            try {
+                List<UserBriefDTO> senders = socialRpcService.getBriefByIds(List.of(dto.getSenderId()));
+                senderNickname = senders.isEmpty() ? "" : senders.get(0).getNickname();
+            } catch (RpcException e) {
+                log.warn("notify 查询发送方昵称 RPC 失败，降级为空串，senderId={}", dto.getSenderId(), e);
+                senderNickname = "";
+            }
         }
         // 2. 落库（雪花 ID 由 MyBatis-Plus 主键策略生成）
         Message message = new Message();
@@ -114,9 +120,20 @@ public class NotificationServiceImpl implements NotificationService {
         List<Message> records = result.getRecords();
         // 批量查触发方用户信息（经 system Dubbo），避免逐条查询造成 N+1
         List<Long> senderIds = records.stream().map(Message::getSenderId).distinct().toList();
-        Map<Long, UserBriefDTO> senders = senderIds.isEmpty() ? Map.of()
-                : socialRpcService.getBriefByIds(senderIds).stream()
+        final Map<Long, UserBriefDTO> senders;
+        if (senderIds.isEmpty()) {
+            senders = Map.of();
+        } else {
+            Map<Long, UserBriefDTO> resolved;
+            try {
+                resolved = socialRpcService.getBriefByIds(senderIds).stream()
                         .collect(Collectors.toMap(UserBriefDTO::getId, Function.identity()));
+            } catch (RpcException e) {
+                log.warn("pageMessages 查询发送方信息 RPC 失败，降级为匿名展示，count={}", senderIds.size(), e);
+                resolved = Map.of();
+            }
+            senders = resolved;
+        }
         List<MessageVO> list = records.stream()
                 .map(message -> toVO(message, senders.get(message.getSenderId())))
                 .toList();
