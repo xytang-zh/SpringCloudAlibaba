@@ -56,7 +56,7 @@ vue-web-ui/
     └── uno-preset/              UnoCSS 预设（计划中）
 ```
 
-> ⚠️ `apps/` 目录已删除（原 `apps/admin`、`apps/portal` 已合并为根级 `src/` 单应用）。`packages/uno-preset`（UnoCSS 预设）为计划中，落地时补充。
+> ⚠️ `apps/` 目录已删除（原 `apps/admin`、`apps/portal` 已合并为根级 `src/` 单应用）。`packages/uno-preset`（UnoCSS 预设）已有代码（`src/index.ts`）。
 
 ---
 
@@ -444,31 +444,19 @@ export function deleteUser(id: string) {
 
 ---
 
-## 10. 前端必须实现的功能（按应用）
+## 10. 前端必须实现的功能（单应用）
 
-### 10.1 admin（一体化管理平台）
+> 公开浏览与登录后用户中心共存于同一应用（根级 `src/`），由同一路由体系管理。
 
 | 模块 | 功能 |
 |------|------|
-| 登录 | 登录、Token 续期、踢人下线提示 |
+| 公开浏览 | 文章列表（卡片流）、文章详情（Markdown 渲染）、全文搜索（高亮）、登录/注册 |
+| 用户中心（/home） | 个人资料、我的文章、草稿箱、撰写文章、我的收藏/点赞/评论/关注、浏览历史 |
 | 系统管理 | 用户/角色/菜单（RBAC，USER/AUTHOR/ADMIN） |
-| 博客管理 ★ | 文章审核（通过/驳回）、评论审核、博客数据统计面板（ECharts） |
-| 服务器监控 | 实时大盘（WebSocket）、历史曲线（1h/24h/7d）、告警列表 |
-| 消息中心 | 站内信、未读数（WebSocket 推送）、在线客服 |
-| 文件管理 | 分片上传、断点续传、预览（图片/PDF/Office） |
-| 日志查询 | 操作日志、登录日志、审计日志 |
-| 定时任务 | XXL-JOB Admin 跳转（iframe） |
-| 个人中心 | 修改密码、个人信息、登录日志 |
-
-### 10.2 portal（公开门户 / 博客前台）
-
-| 模块 | 功能 |
-|------|------|
-| 博客 ★ | 文章列表、文章详情（Markdown 渲染）、分类/标签、评论（嵌套回复）、点赞/收藏、搜索（高亮/建议） |
-| 新闻 | 栏目、新闻详情 |
-| 产品 | 产品介绍、规格 |
-| 友链/关于 | 简单页面 |
-| SEO | sitemap.xml、robots.txt、Meta、JSON-LD |
+| 博客管理 | 文章/评论管理、博客数据统计面板（ECharts） |
+| 服务器监控 | 实时大盘（WebSocket）、历史曲线、告警列表 |
+| 日志查询 | 操作日志 |
+| 个人中心 | 修改密码、个人信息 |
 
 ---
 
@@ -522,11 +510,10 @@ pnpm test
 
 ### 12.2 部署
 
-构建产物在 `apps/{app}/dist/`，部署到服务器 `/var/www/{app}/`：
+单应用构建产物在 `vue-web-ui/dist/`（`pnpm build` 生成），部署到服务器静态目录即可：
 
 ```bash
-rsync -avz --delete apps/admin/dist/ user@server:/var/www/admin/
-rsync -avz --delete apps/portal/dist/ user@server:/var/www/portal/
+rsync -avz --delete vue-web-ui/dist/ user@server:/var/www/sca-web/
 ```
 
 ### 12.3 Nginx 静态资源缓存

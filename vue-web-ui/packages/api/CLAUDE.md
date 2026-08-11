@@ -30,7 +30,9 @@
 
 ## 服务模块（`src/services/`）
 
-按后端服务分目录：`auth`、`system`、`article` ★、`comment` ★、`search`、`file`、`monitor`、`message`、`log`、`portal`
+按 API 领域拆分为 `services/*.ts`：`auth`、`user`、`role`、`menu`、`article`、`comment`、`browseHistory`、`search`、`file`、`monitor`、`log`、`message`、`enum`、`stats`
+
+> 备注：后端已合并为 auth/system/blog 3 个服务，`article`/`comment`/`search`/`monitor` 等 API 文件按业务域组织（不按后端服务目录一一对应），实际网关前缀见各文件内定义。
 
 ## 规范
 

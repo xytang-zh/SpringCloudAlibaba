@@ -1,77 +1,137 @@
-# 企业级一体化智能管理平台 · 项目总览
+# sca-fullstack-lab · 企业级一体化智能管理平台
 
-> 一份基于主流开源技术栈从 0 到 1 落地的学习型项目，按"学习路径"由浅入深组织。
-> 本文档面向 **软件开发新手**，但采用 **高级架构师** 的视角来设计，便于你在学习过程中建立完整的工程思维。
+> 一个从 0 到 1 落地的 **Spring Cloud Alibaba + Vue 3 前后端分离 Monorepo** 学习项目。
+> 用真实业务场景串起主流技术栈，代码带详细中文注释，适合想系统学习微服务与工程化实践的开发者。
 
 ---
 
-## 一、项目定位
+## 项目简介
 
-| 维度 | 说明 |
+本项目以「博客 + 用户中心 + 管理后台」为业务载体，实践一套完整的微服务架构：`网关 + 认证中心 + 业务服务` 三层拆分，Nacos 注册配置中心、Sa-Token 认证授权、多数据库（MySQL / PostgreSQL / MongoDB / Elasticsearch）协同、XXL-JOB 定时调度，前端采用 Vue 3 + Naive UI 单应用承载公开浏览与登录后用户中心。
+
+**学习目标**：让每个技术栈都用在「正确的位置」——架构干净、代码有注释、面试能讲清取舍。
+
+## 功能特性
+
+- **博客域**：文章 CRUD + Markdown 编辑（md-editor-v3）、标签分类、点赞/收藏/阅读量、评论嵌套回复、全文检索（Elasticsearch + ik 中文分词）
+- **用户中心**：登录/注册/验证码、个人主页、我的文章/草稿箱/收藏/点赞/评论/关注、浏览历史
+- **管理后台**：用户管理、角色菜单（RBAC）、文章/评论管理、数据统计、服务器监控、操作日志
+- **基础设施**：Nacos 注册配置中心、Sa-Token 单点会话、Redis 分布式缓存与锁、XXL-JOB 任务调度（ES 增量同步 / 阅读量回写 / 日志归档）
+- **工程化**：Checkstyle 阿里规范强校验、OpenSpec 规格驱动开发、全链路 TraceId、统一响应体 `R<T>`
+
+## 技术栈
+
+| 层次 | 技术 |
 |------|------|
-| **项目类型** | 前后端分离 + 微服务架构 + AI 增强的企业级一体化管理平台 |
-| **核心目标** | 通过"一体化管理平台"作为统一入口，实现 **单点登录（SSO）** + **多业务系统跳转免登** + **会话统一治理** |
-| **学习目标** | 把 SpringCloud Alibaba / Spring AI / Warm-Flow / 多数据库 / Netty 等主流技术栈串成一个真实可用的项目，覆盖架构师必备技能 |
-| **业务目标** | 系统管理、服务器监控、工作流审批、AI 知识问答、消息推送、全文检索等典型企业能力 |
+| 后端框架 | Spring Boot 3.5 · Spring Cloud 2025.0 · Spring Cloud Alibaba 2025.0.0.0 · JDK 21 |
+| 认证授权 | Sa-Token 1.44（登录/权限/踢人下线） |
+| ORM / 数据 | MyBatis-Plus 3.5.9 · dynamic-datasource 4.3.1 · ShardingSphere 5.5.2 |
+| 数据库 | MySQL · PostgreSQL 18 · MongoDB 8 · Elasticsearch 8.19.19（ik 分词） |
+| 中间件 | Nacos · Redis + Redisson + Caffeine · XXL-JOB 3.4.2 · MinIO · Sentinel |
+| 前端 | Vue 3.5 · TypeScript 5.5 · Vite 5 · Naive UI · Pinia · Vue Router · UnoCSS · ECharts · pnpm 9 |
+| 工程基建 | springdoc-openapi + Knife4j · Testcontainers · ArchUnit · WireMock · OpenSpec |
 
----
+> 完整版本基线见 [`CLAUDE.md`](./CLAUDE.md) §3 技术栈基线表（以后端父 POM `<properties>` 与前端 package.json 为准）。
 
-## 二、核心用户故事
+## 架构概览
 
-1. **管理员** 在浏览器打开 `https://portal.example.com`，跳转到统一登录中心，输入账号密码登录。
-2. 登录成功后回到"一体化管理平台"首页，看到服务器监控大盘、待办审批、AI 助手入口、各业务系统跳转卡片。
-3. 点击「工作流系统」卡片 → **不需要再次登录** → 直接进入工作流审批页面。
-4. 当管理员在另一个浏览器再次登录同一账号 → 系统检测到「同设备类型重复登录」→ **把前一浏览器踢下线**，前端弹窗"登录已失效，请重新登录"并自动跳回一体化登录中心。
-5. 工作流系统 Token 过期 → 前端拦截 401 → 自动跳回一体化登录中心做续期或重新登录。
+```
+                    ┌──────────────────────┐
+                    │  前端 Vue3 单应用      │  @sca/web · :5173
+                    │  (公开博客 + 用户中心)  │
+                    └──────────┬───────────┘
+                               │ /api/**  Authorization: Bearer
+                    ┌──────────▼───────────┐
+                    │ 网关 spring-cloud-    │  :8080  路由/鉴权/CORS/TraceId
+                    │ gateway               │
+                    └───┬───────┬──────────┘
+                        │       │
+               ┌────────▼──┐   ┌▼──────────────┐
+               │ 认证中心   │   │ 业务服务        │
+               │ auth :8081│   │ system :8082   │  RBAC/监控/日志归档
+               │ 登录/注册  │   │ blog   :8093   │  文章/评论/检索/任务
+               └───────────┘   └──────┬────────┘
+                                      │
+              MySQL ── 业务主库 │ PostgreSQL ── 评论库 │ MongoDB ── 日志/草稿
+              Elasticsearch ── 全文检索 │ Redis ── 缓存/锁 │ Nacos ── 注册配置
+```
 
----
+- **统一响应体** `R<T>`：`{code, message, data, timestamp, traceId}`，`code=200` 成功
+- **雪花 ID** 序列化为 String，前端一律用 `string` 类型接收（避免 JS 精度丢失）
+- **认证头透传**：`Authorization` 前端→网关；`X-Login-Id` / `X-Trace-Id` 网关→下游（不透传原始 Token）
 
-## 三、技术栈总览（详细选型见 `docs/02-技术栈选型.md`）
+## 快速开始
 
-| 层次 | 主要技术 |
-|------|----------|
-| **后端框架** | SpringBoot 3.5 / SpringCloud 2025.0 / SpringCloud Alibaba 2025.0 |
-| **微服务治理** | Nacos（注册/配置）、Sentinel（限流熔断）、Seata（分布式事务）、Dubbo 3（RPC） |
-| **认证授权** | Sa-Token 1.44（SSO 单点登录 / 踢人下线 / OAuth2） |
-| **AI 能力** | Spring AI 1.1（ChatClient / Advisor / VectorStore） + RAG + pgvector |
-| **工作流** | Warm-Flow 1.8.8（dromara 出品，7 张表核心模型） |
-| **ORM** | MyBatis-Plus 3.5（含代码生成、分页、多租户） |
-| **多数据源** | dynamic-datasource-spring-boot-starter（baomidou） |
-| **分库分表** | Apache ShardingSphere 5.5（按月分表 + 加密） |
-| **任务调度** | XXL-JOB 3.5.0（独立 Admin + 微服务执行器） |
-| **数据库** | MySQL 8（业务主库） + PostgreSQL 16（pgvector 向量库） + MongoDB 7（日志/对话） + TDengine 3（时序监控） + ElasticSearch 8（全文检索） + 人大金仓 KingbaseES V8 + 达梦 DM8（国产化适配） |
-| **缓存** | Redis 7 + Redisson 4（分布式锁） + Caffeine（本地缓存，多级缓存） |
-| **消息** | RabbitMQ 3.13（事件总线 / 异步任务） |
-| **实时通信** | Netty 4 + WebSocket（监控推送 / 站内信 / 在线客服） |
-| **API 文档** | springdoc-openapi（OpenAPI 3 规范） |
-| **低代码报表** | JimuReport 2.3.4（在线报表设计器 + 大屏 + 导出） |
-| **监控告警** | Prometheus 2.55 + Grafana 11（系统指标） + TDengine（业务监控） |
-| **开发方法论** | GitHub Spec-Kit（规格驱动开发 SDD：spec→plan→tasks→implement） |
-| **前端** | Vue 3.5 + TypeScript 5.5 + Vite 5 + Naive UI + UnoCSS + Pinia + Vue Router |
-| **运维** | Docker / Docker Compose / Nginx / GitHub Actions CI/CD |
+### 1. 启动基础设施
 
----
+```bash
+docker compose -f script/docker/docker-compose.yml up -d
+```
 
-## 四、文档导航（按学习顺序阅读）
+启动 MySQL / PostgreSQL / Redis / MongoDB / Elasticsearch / Nacos / MinIO / XXL-JOB-Admin 等（凭据见 `script/docker/.env`，数据卷在 `script/data/`）。
 
-| # | 文档 | 内容摘要 |
-|---|------|----------|
-| 01 | [项目概述](./docs/01-项目概述.md) | 项目背景、目标、整体架构图、模块关系 |
-| 02 | [技术栈选型](./docs/02-技术栈选型.md) | 每项技术的版本号、用途、为什么选、替换方案 |
-| 03 | [GitHub 调研](./docs/03-GitHub调研.md) | 参考的热门开源项目清单与功能借鉴点 |
-| 04 | [服务架构设计](./docs/04-服务架构设计.md) | 13 个微服务拆分、各服务职责、模块功能清单 |
-| 05 | [单点登录与会话管理](./docs/05-单点登录与会话管理.md) | SSO 三种模式、踢人下线、Token 续期、跨域跳转 |
-| 06 | [多数据库与多数据源](./docs/06-多数据库与多数据源.md) | 多数据库场景、动态切换、国产化适配、ShardingSphere 分表 |
-| 07 | [部署与 DevOps](./docs/07-部署与DevOps.md) | Docker、Nginx、CI/CD、Prometheus、Grafana、XXL-JOB-Admin、JimuReport 容器 |
-| 08 | [学习路径与实施步骤](./docs/08-学习路径与实施步骤.md) | 新手分阶段学习路线 + 13 周实施计划（含第 0 周 Spec-Kit SDD） |
-| 09 | [项目需求文档](./docs/09-项目需求文档.md) | **13 个服务逐个详述**：需求/模块/功能/技术栈/接口/数据模型 |
-| 10 | [IDEA 与工程结构](./docs/10-IDEA与工程结构.md) | **目录树 + IDEA 一次打开同时运行前后端的配置** |
+### 2. 启动后端
 
----
+```bash
+# 编译整个聚合工程（含 checkstyle 校验）
+mvn clean install -DskipTests
 
-## 五、一句话总结
+# 逐个启动服务（开发模式，需先配置 Nacos 各服务 dataId）
+mvn spring-boot:run -pl spring-cloud-gateway -Dspring-boot.run.profiles=dev
+mvn spring-boot:run -pl spring-cloud-auth -Dspring-boot.run.profiles=dev
+mvn spring-boot:run -pl spring-cloud-services/spring-cloud-system -Dspring-boot.run.profiles=dev
+mvn spring-boot:run -pl spring-cloud-services/spring-cloud-blog -Dspring-boot.run.profiles=dev
+```
 
-> 这个项目的本质是 **"用一整套主流技术栈串起一个真实业务系统"**。
-> 不追求生产级稳定性，但追求 **覆盖度** 与 **真实场景**——让你学完后能在简历上自信写："独立完成基于 SpringCloud Alibaba + Spring AI + Warm-Flow 的微服务架构设计与落地"。
+### 3. 启动前端
 
-下一步：打开 [`docs/01-项目概述.md`](./docs/01-项目概述.md) 开始吧。
+```bash
+cd vue-web-ui
+pnpm install
+pnpm dev        # http://localhost:5173
+```
+
+### 4. 常用命令
+
+| 操作 | 命令 |
+|------|------|
+| 后端编译 | `mvn clean install -DskipTests` |
+| 单模块测试 | `mvn clean test -pl spring-cloud-auth -am` |
+| 前端类型检查 | `pnpm typecheck` |
+| 前端构建 | `pnpm build` |
+| 基础设施启停 | `docker compose -f script/docker/docker-compose.yml up -d / down` |
+
+## 目录结构
+
+```
+sca-fullstack-lab/
+├── spring-cloud-alibaba/       后端聚合工程（网关 + 认证中心 + 2 业务服务 + 8 公共子模块）
+│   ├── spring-cloud-gateway/   网关（路由/鉴权/CORS）
+│   ├── spring-cloud-auth/      认证中心（登录/注册/验证码）
+│   ├── spring-cloud-services/  业务服务聚合
+│   │   ├── spring-cloud-system/  平台能力（RBAC/监控/日志归档）· :8082
+│   │   └── spring-cloud-blog/    博客域（文章/评论/检索/任务）· :8093
+│   └── spring-cloud-common/    公共能力下沉（core/web/mybatis/redis/satoken/dubbo/mongo/xxljob）
+├── vue-web-ui/                前端 Monorepo（单应用 @sca/web + 5 共享包）
+│   ├── src/                   应用代码（views/router/store/layouts/components）
+│   └── packages/              共享包（api/types/utils/ui/uno-preset）
+├── script/                    基础设施编排（docker-compose / SQL 初始化 / ES 镜像）
+├── openspec/                  规格与变更（specs + changes，OpenSpec 规格驱动开发）
+└── todolist/                  任务清单与总览
+```
+
+## 文档导航
+
+| 文档 | 内容 |
+|------|------|
+| [`CLAUDE.md`](./CLAUDE.md) | **仓库总纲**：技术栈基线、跨端契约、端口分配、代码规范红线、设计文档索引 |
+| [`spring-cloud-alibaba/CLAUDE.md`](./spring-cloud-alibaba/CLAUDE.md) | 后端聚合层：模块清单、技术栈→模块映射、RESTful 规范 |
+| [`vue-web-ui/CLAUDE.md`](./vue-web-ui/CLAUDE.md) | 前端：目录约定、组件规范、环境变量 |
+| [`script/CLAUDE.md`](./script/CLAUDE.md) | 基础设施：docker-compose、SQL 初始化、凭据说明 |
+| [`openspec/specs/`](./openspec/specs/) | 各能力域规格（Requirement），架构决策权威依据 |
+
+> 每个模块/服务/包目录下都有一份 `CLAUDE.md`，AI 助手与开发者可逐级导航定位到任意功能实现。
+
+## 许可
+
+[MIT](./LICENSE)

@@ -8,7 +8,7 @@
 
 ## 1. 项目定位
 
-本项目是 `sca-fullstack-lab`（企业级一体化智能管理平台）的 **后端聚合工程**，基于 **Spring Cloud Alibaba** 微服务体系，包含 1 个网关 + 1 个认证中心 + 3 个业务服务 + 7 个公共模块。
+本项目是 `sca-fullstack-lab`（企业级一体化智能管理平台）的 **后端聚合工程**，基于 **Spring Cloud Alibaba** 微服务体系，包含 1 个网关 + 1 个认证中心 + 2 个业务服务 + 8 个公共模块。
 
 - **顶层 groupId**：`com.xytang`
 - **顶层 artifactId**：`spring-cloud-alibaba`
@@ -27,14 +27,15 @@ spring-cloud-alibaba/
 ├── src/                                 仓库级共享资源
 │   ├── checkstyle.xml                   Checkstyle 规则（阿里规范 + 项目红线）
 │   └── checkstyle-suppressions.xml      规则抑制
-├── spring-cloud-common/                 公共模块（7 个子模块，packaging=pom）
+├── spring-cloud-common/                 公共模块（8 个子模块，packaging=pom）
 │   ├── spring-cloud-common-core         核心工具：异常/响应/常量/枚举/事件基类
 │   ├── spring-cloud-common-web          Web 通用：全局异常/Trace-Id/密码编码器/操作日志/springdoc+Knife4j
 │   ├── spring-cloud-common-mybatis     MyBatis-Plus 配置/分页/数据权限/dynamic-datasource
 │   ├── spring-cloud-common-redis        Redis 工具/序列化/Redisson 分布式锁/Caffeine 多级缓存
 │   ├── spring-cloud-common-satoken     Sa-Token 配置/StpInterface 实现
 │   ├── spring-cloud-common-dubbo       Dubbo RPC 契约（system↔blog：User/Notification/Social）
-│   └── spring-cloud-common-mongo       MongoDB 自动装配/三集合文档/日志写入器
+│   ├── spring-cloud-common-mongo       MongoDB 自动装配/集合文档/日志写入器
+│   └── spring-cloud-common-xxljob      XXL-JOB 执行器自动装配/配置属性/Job 日志工具
 ├── spring-cloud-gateway/                网关服务（端口 8080）
 ├── spring-cloud-auth/                   认证中心（端口 8081）
 ├── spring-cloud-services/               业务服务聚合（2 个微服务，packaging=pom）
@@ -270,12 +271,12 @@ com.xytang
   │   ├── redis       spring-cloud-common-redis
   │   ├── satoken     spring-cloud-common-satoken
   │   ├── dubbo       spring-cloud-common-dubbo
-  │   └── mongo       spring-cloud-common-mongo
+  │   ├── mongo       spring-cloud-common-mongo
+  │   └── xxljob      spring-cloud-common-xxljob
   ├── gateway         网关
   ├── auth            认证中心
   ├── system          系统管理
-  ├── article         博客文章
-  └── comment         博客评论
+  └── blog            博客业务域（原 article/comment 合并）
 ```
 
 > 命名风格：**全小写、单词之间无分隔符**（不用 `com.xy.tang` 或 `com.xytang.platform`）。
@@ -634,12 +635,12 @@ docker compose -f script/docker/docker-compose.yml up -d
 
 ### 15.1 一级子模块
 
-- [`spring-cloud-common/CLAUDE.md`](./spring-cloud-common/CLAUDE.md) — 公共模块聚合（7 个子模块）
+- [`spring-cloud-common/CLAUDE.md`](./spring-cloud-common/CLAUDE.md) — 公共模块聚合（8 个子模块）
 - [`spring-cloud-gateway/CLAUDE.md`](./spring-cloud-gateway/CLAUDE.md) — 网关
 - [`spring-cloud-auth/CLAUDE.md`](./spring-cloud-auth/CLAUDE.md) — 认证中心
 - [`spring-cloud-services/CLAUDE.md`](./spring-cloud-services/CLAUDE.md) — 业务服务聚合
 
-### 15.2 common 子模块（7 个）
+### 15.2 common 子模块（8 个）
 
 - [`spring-cloud-common-core/CLAUDE.md`](./spring-cloud-common/spring-cloud-common-core/CLAUDE.md) — 核心工具
 - [`spring-cloud-common-web/CLAUDE.md`](./spring-cloud-common/spring-cloud-common-web/CLAUDE.md) — Web 通用
@@ -647,7 +648,8 @@ docker compose -f script/docker/docker-compose.yml up -d
 - [`spring-cloud-common-redis/CLAUDE.md`](./spring-cloud-common/spring-cloud-common-redis/CLAUDE.md) — Redis 工具
 - [`spring-cloud-common-satoken/CLAUDE.md`](./spring-cloud-common/spring-cloud-common-satoken/CLAUDE.md) — Sa-Token 集成
 - [`spring-cloud-common-dubbo/CLAUDE.md`](./spring-cloud-common/spring-cloud-common-dubbo/CLAUDE.md) — Dubbo RPC 契约
-- [`spring-cloud-common-mongo/CLAUDE.md`](./spring-cloud-common/spring-cloud-common-mongo/CLAUDE.md) — MongoDB 工具（暂无独立 CLAUDE.md，见聚合文档）
+- [`spring-cloud-common-mongo/CLAUDE.md`](./spring-cloud-common/spring-cloud-common-mongo/CLAUDE.md) — MongoDB 自动装配/集合文档/日志写入器
+- [`spring-cloud-common-xxljob/CLAUDE.md`](./spring-cloud-common/spring-cloud-common-xxljob/CLAUDE.md) — XXL-JOB 执行器自动装配/配置属性/Job 日志工具
 
 > **AI 在任意子模块下工作时，必须先读取仓库根 `sca-fullstack-lab/CLAUDE.md`，再读取本文件，再读取对应子模块的 CLAUDE.md。**
 
@@ -683,6 +685,7 @@ docker compose -f script/docker/docker-compose.yml up -d
 | Sa-Token 登录鉴权 / StpInterface | spring-cloud-common-satoken |
 | Dubbo RPC 契约（system↔blog：User/Notification/Social） | spring-cloud-common-dubbo |
 | MongoDB（操作日志/文章草稿箱） | spring-cloud-common-mongo |
+| XXL-JOB 执行器自动装配 / XxlJobProperties | spring-cloud-common-xxljob |
 | Elasticsearch 全文检索（文章+评论索引）/ XXL-JOB 调度 | spring-cloud-blog |
 | Spring Cloud Gateway / 路由 / CORS / Sentinel 限流 | spring-cloud-gateway |
 | Sa-Token 登录 / 注册 / 验证码 | spring-cloud-auth |

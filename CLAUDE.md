@@ -11,8 +11,8 @@
 
 `sca-fullstack-lab`（企业级一体化智能管理平台）是一个 **前后端分离的 Monorepo**：
 
-- 后端：Spring Cloud Alibaba 微服务体系（1 个网关 + 1 个认证中心 + 3 个业务服务 + 7 个公共子模块）
-- 前端：Vue 3 + Vite + pnpm Monorepo（2 个独立部署应用 + 5 个共享包）
+- 后端：Spring Cloud Alibaba 微服务体系（1 个网关 + 1 个认证中心 + 2 个业务服务 + 8 个公共子模块）
+- 前端：Vue 3 + Vite + pnpm Monorepo（1 个根级应用 + 5 个共享包）
 
 | 维度 | 值 |
 |------|-----|
@@ -212,7 +212,7 @@ sca-fullstack-lab/
 - `spring-cloud-common/` — 公共能力下沉层（7 个子模块，含 `common-mongo`），详见 [`spring-cloud-common/CLAUDE.md`](./spring-cloud-alibaba/spring-cloud-common/CLAUDE.md)
 - `spring-cloud-gateway/` — 网关服务，详见 [`spring-cloud-gateway/CLAUDE.md`](./spring-cloud-alibaba/spring-cloud-gateway/CLAUDE.md)
 - `spring-cloud-auth/` — 认证中心，详见 [`spring-cloud-auth/CLAUDE.md`](./spring-cloud-alibaba/spring-cloud-auth/CLAUDE.md)
-- `spring-cloud-services/` — 业务服务聚合（3 个微服务：system/article/comment），详见 [`spring-cloud-services/CLAUDE.md`](./spring-cloud-alibaba/spring-cloud-services/CLAUDE.md)
+- `spring-cloud-services/` — 业务服务聚合（2 个微服务：system/blog，article 与 comment 已合并入 blog），详见 [`spring-cloud-services/CLAUDE.md`](./spring-cloud-alibaba/spring-cloud-services/CLAUDE.md)
 
 ### 6.2 前端 Monorepo
 
@@ -441,6 +441,6 @@ docker compose -f script/docker/docker-compose.yml down
 | [`openspec/specs/`](./openspec/specs/) | 各能力域的规格（Requirement）定义，架构决策的权威依据 |
 | [`openspec/changes/`](./openspec/changes/) | OpenSpec 变更（含 proposal/design/tasks），含已归档历史 |
 | [`todolist/`](./todolist/) | 任务清单与总览（技术栈调整后的不完善点修正） |
-| `技术栈调整.md` | 技术栈用途调整决策（推荐方案 A） |
 
+> 技术栈用途调整决策（推荐方案 A：文章留 MySQL、评论迁 PG、MongoDB 做日志/埋点/草稿箱、ES 检索、XXL-JOB 调度）已落位到 `openspec/specs/` 对应能力域规格（comment-postgres / mongodb-collections / xxl-job-integration / es-fulltext-search / project-structure）。
 > AI 在做架构决策前，建议先读 `openspec/specs/` 相关能力规格与 `todolist/` 任务上下文。
