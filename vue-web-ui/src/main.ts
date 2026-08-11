@@ -3,7 +3,7 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import router, { ensureDynamicRoutes } from './router'
 import { getToken } from '@sca/utils'
-import { registerMessageHandler } from '@sca/api'
+import { registerMessageHandler, registerRedirectHandler } from '@sca/api'
 import { createDiscreteApi } from 'naive-ui'
 import 'uno.css'
 import '@/assets/global.css'
@@ -18,6 +18,11 @@ registerMessageHandler((content, type = 'error') => {
   } else {
     message.error(content)
   }
+})
+
+/** B-P0-05 注入 SPA 跳转回调：会话过期登录跳转走 router.push，保留 Pinia/滚动/半填表单状态 */
+registerRedirectHandler((path) => {
+  router.push(path)
 })
 
 const app = createApp(App)

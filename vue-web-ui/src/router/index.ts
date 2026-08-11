@@ -58,11 +58,12 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/Login.vue'),
     meta: { title: '登录' }
   },
-  // ============ 兜底路由：未匹配路径重定向首页 ============
+  // ============ 兜底路由：未匹配路径渲染 404（B-P0-01：替代原 redirect '/' 造成死循环） ============
   {
     path: '/:pathMatch(.*)*',
     name: 'NotFound',
-    redirect: '/'
+    component: () => import('@/views/NotFound.vue'),
+    meta: { title: '页面未找到' }
   }
 ]
 
@@ -140,9 +141,35 @@ function buildDashboardChildren(menus: MenuVO[]): RouteRecordRaw[] {
 }
 
 /**
+ * /home/profile 兜底静态子路由：当 /menus/my 返回空列表或菜单拉取失败时，
+ * 保证「个人资料页」仍可访问，避免 /home/* 全部命中 NotFound（B-P0-02 防死循环兜底）。
+ * HomeProfileFallback 命名与正常 profile 路径的 name 区分，确保冲突时 addRoute 不覆盖。
+ */
+const profileFallbackRoute: RouteRecordRaw = {
+  path: 'profile',
+  name: 'HomeProfileFallback',
+  component: lazyServiceView('home/Profile'),
+  meta: {
+    title: '个人资料',
+    requiresAuth: true,
+    noCard: false
+  }
+}
+
+/**
+ * ensureDynamicRoutes 连续失败标记：首次失败后不再调 fetchMenus，防止循环打接口
+ *（B-P0-02：/menus/my 挂时反复刷新 → 调一次失败 → 兜底 → 成功 hasRoute 后清零）
+ */
+let _dynRouteFailOnce = false
+
+/**
  * 确保个人主页动态路由已注册（幂等）：
  * 未注册时拉取当前用户菜单树并 addRoute 注入 /home 父路由与其子路由。
  * 路由 name 用 HomeCenter，避开公开首页已占用的 Home。
+ *
+ * B-P0-02 兜底策略：
+ * 1. fetchMenus 抛错 / 返回空 / 构建 children 为空：强制挂 profileFallbackRoute
+ * 2. 成功后清零 _dynRouteFailOnce，下次再注册（hasRoute= true 会直接 return 幂等跳过）
  */
 export async function ensureDynamicRoutes() {
   if (router.hasRoute('HomeCenter')) {
@@ -150,14 +177,32 @@ export async function ensureDynamicRoutes() {
   }
   const { useUserStore } = await import('@/store/user')
   const userStore = useUserStore()
-  if (userStore.menus.length === 0) {
+  let children: RouteRecordRaw[] = []
+  let fetchOk = false
+  if (!_dynRouteFailOnce && userStore.menus.length === 0) {
     try {
       await userStore.fetchMenus()
+      fetchOk = true
     } catch (err) {
-      // 菜单拉取失败：不阻断导航，仍注册空的 /home 父路由，
-      // 由守卫按「登录态不可用」降级到登录页，避免导航中断
-      console.error('[router] 拉取个人主页菜单失败，注册空 /home 路由:', err)
+      // B-P0-02：菜单拉取失败标记 _dynRouteFailOnce 防循环；console.warn 留排查线索
+      _dynRouteFailOnce = true
+      console.warn('[router] 拉取个人主页菜单失败，降级到兜底子路由（profile 兜底）: menus_error=1 err=', err)
     }
+  } else if (userStore.menus.length > 0) {
+    // 菜单已在 store 中（Pinia 持久化或已拉过），直接使用
+    fetchOk = true
+  }
+  if (fetchOk) {
+    children = buildDashboardChildren(userStore.menus)
+    if (children.length === 0) {
+      console.warn('[router] 菜单拉取成功但为空（新用户/无角色），降级挂载 profile 兜底子路由')
+      children = [profileFallbackRoute]
+    }
+    // 成功路径清零失败标记（下次万一登出换角色可重新注册）
+    _dynRouteFailOnce = false
+  } else {
+    // fetchMenus 抛错 → 兜底挂 profile fallback 唯一子路由
+    children = [profileFallbackRoute]
   }
   router.addRoute({
     path: '/home',
@@ -165,7 +210,7 @@ export async function ensureDynamicRoutes() {
     component: () => import('@/layouts/DashboardLayout.vue'),
     meta: { requiresAuth: true },
     redirect: '/home/profile',
-    children: buildDashboardChildren(userStore.menus)
+    children
   })
 }
 
@@ -173,7 +218,8 @@ export async function ensureDynamicRoutes() {
  * 全局前置守卫：按「登录态 → 动态路由 → 角色」三级拦截。
  * - 进受保护页（requiresAuth）但无 Token → 跳登录页并携带 redirect 便于登录后回跳
  * - 进入个人主页（/home）时确保动态路由已注册（登录后首次进入才注册），
- *   未分配菜单的角色不会注册对应路由，直接输 URL 会命中兜底重定向
+ *   未分配菜单的角色不会注册对应路由，直接输 URL 会命中 NotFound 渲染（不再 redirect '/'
+ *   B-P0-01 兜底策略：守卫二次匹配 replace true，避免 redirectedFrom 与历史冲突）
  * - 公开页（首页/搜索/详情/作者主页/消息）无 requiresAuth，游客直接可达
  */
 router.beforeEach(async (to) => {
@@ -185,20 +231,20 @@ router.beforeEach(async (to) => {
   }
 
   // 2. 进入个人主页前确保动态路由已注册（登录后首次进入才注册）
-  //    注意：/home/* 未注册时会被兜底路由 redirect:'/' 抢先，守卫里 to.path 已是 '/'，
-  //    需用 to.redirectedFrom 还原原始目标路径，否则动态路由永远无法首次注册。
+  //    B-P0-01 守卫二次匹配：originalPath 优先取 redirectedFrom 还原（兜底路由不再 redirect 到 '/'）
   const originalPath = to.redirectedFrom?.path ?? to.path
+  const originalFullPath = to.redirectedFrom?.fullPath ?? to.fullPath
+  // /home 前缀且 /home 的父路由 HomeCenter 还没注册 → 先注册再 replace 重新匹配
   if (getToken() && originalPath.startsWith('/home') && !router.hasRoute('HomeCenter')) {
     try {
       await ensureDynamicRoutes()
     } catch (err) {
-      // 动态路由注册失败（预注册未覆盖的边界场景）：降级到登录页，
-      // 替代未捕获异常导致的导航中断（点击入口无反应）
-      console.error('[router] 动态路由注册失败，跳转登录页:', err)
-      return { path: '/login', query: { redirect: to.fullPath } }
+      // 极端兜底：ensureDynamicRoutes 内部异常（预注册未覆盖的边界），降级到登录页
+      console.error('[router] 动态路由注册失败，跳转登录页：', err)
+      return { path: '/login', query: { redirect: originalFullPath } }
     }
-    // 动态路由刚注册，重新导航一次让新路由生效（回到原始 /home/xxx 而非 '/'）
-    return to.redirectedFrom?.fullPath ?? to.fullPath
+    // replace true: 避免浏览器历史产生「/ → /home/xxx」两条（后退不再回到 NotFound/首页，防死循环）
+    return { path: originalPath, query: to.query, hash: to.hash, replace: true }
   }
 
   // 3. 角色拦截：带 meta.roles 的页面（存量静态路由）校验用户角色

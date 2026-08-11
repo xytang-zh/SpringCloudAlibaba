@@ -7,13 +7,13 @@
 </script>
 
 <template>
-  <div class="min-h-screen flex flex-col bg-gray-50 p-2.5 gap-2.5">
+  <div class="min-h-screen flex flex-col bg-page p-2.5 gap-2.5">
     <!-- 顶栏（全站统一，卡片化） -->
     <NavBar />
 
     <!-- 内容区（单栏占满，无左侧菜单；整体卡片承载页面内容，宽度撑满父容器） -->
     <main class="flex-1 min-w-0 flex flex-col">
-      <n-card class="w-full flex-1" :bordered="true">
+      <n-card class="w-full flex-1 card" :bordered="true">
         <router-view />
       </n-card>
     </main>

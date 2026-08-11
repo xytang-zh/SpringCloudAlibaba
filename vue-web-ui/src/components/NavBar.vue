@@ -162,7 +162,7 @@ const nicknameText = computed(
 /** 统计列渲染（缺失以 0 兜底） */
 function statCell(label: string, value: number | undefined) {
   return h('div', { class: 'flex-1' }, [
-    h('div', { class: 'text-base font-semibold text-gray-800' }, String(value ?? 0)),
+    h('div', { class: 'section-title' }, String(value ?? 0)),
     h('div', { class: 'text-xs text-gray-500' }, label)
   ])
 }
@@ -214,10 +214,10 @@ function handleDropdown(key: string) {
   }
 }
 
-/** 登出：清理登录态并整页刷新回博客首页（整页重载以重置角色菜单等前端状态） */
+/** 登出：清理登录态并返回博客首页（SPA 跳转保留 Pinia/滚动状态） */
 async function handleLogout() {
   await userStore.logout()
-  window.location.href = '/'
+  router.push('/')
 }
 </script>
 

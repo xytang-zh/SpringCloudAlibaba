@@ -1,5 +1,5 @@
 <template>
-  <div class="h-screen flex flex-col bg-gray-50 p-2.5 gap-2.5 overflow-hidden">
+  <div class="h-screen flex flex-col bg-page p-2.5 gap-2.5 overflow-hidden">
     <!-- 顶栏（全站统一：NavBar 组件已自带卡片样式，直接呈现，不再外包 n-card 避免双重边框/内边距） -->
     <NavBar class="shrink-0" />
 
@@ -7,14 +7,14 @@
     <div class="flex flex-1 min-h-0 gap-2.5">
       <!-- 左菜单卡片：n-card 承载侧栏（圆角/边框经主题统一，阴影走 shadow-card token） -->
       <n-card
-        class="w-52 shrink-0 min-h-0 flex flex-col overflow-hidden rounded-lg shadow-card"
+        class="w-52 shrink-0 min-h-0 flex flex-col overflow-hidden card"
         :bordered="true"
         :content-style="{ padding: '0', display: 'flex', flexDirection: 'column', flex: '1' }"
       >
         <div class="flex-1 overflow-y-auto py-2">
           <SideMenu :menus="userStore.menus" />
         </div>
-        <div class="shrink-0 px-4 py-3 border-t border-gray-100">
+        <div class="shrink-0 px-4 py-3 border-t border-neutral">
           <n-text depth="3" class="text-xs block mb-2 truncate">
             {{ userStore.userInfo?.nickname ?? userStore.userInfo?.username }}
           </n-text>
@@ -24,7 +24,7 @@
 
       <!-- 右内容卡片（面板级卡片：无边框、去默认内边距，由内部 main 统一控制留白） -->
       <n-card
-        class="flex-1 min-w-0 rounded-lg shadow-card"
+        class="flex-1 min-w-0 card"
         :bordered="false"
         :content-style="{ padding: '0', height: '100%' }"
       >
@@ -61,16 +61,16 @@
 import NavBar from '@/components/NavBar.vue'
 import SideMenu from '@/components/SideMenu.vue'
 import BreadcrumbBar from '@/components/BreadcrumbBar.vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
 
 const route = useRoute()
+const router = useRouter()
 const userStore = useUserStore()
 
 /** 退出登录并返回首页 */
 async function handleLogout() {
   await userStore.logout()
-  window.location.href = '/'
+  router.push('/')
 }
 </script>
-<style scoped lang="scss"></style>

@@ -1,0 +1,13 @@
+schema: spec-driven
+created: 2026-08-11
+goal: |
+  A-P0-01：公开布局统一，首页/搜索/详情/作者主页切换顶栏视觉无跳变；
+  A-P0-02：DashboardLayout 删除空 style 块，双卡片厚度与 PublicLayout 外层一致；
+  A-P0-04：uno-preset shortcuts（card/card-hover/page-title/section-title）全仓落地替换；
+  B-P0-01：兜底路由改 NotFound 渲染 + 守卫二次匹配 /home/*，5 条验收全过；
+  B-P0-02：菜单拉取失败降级 /home/profile，无死循环；
+  B-P0-05：会话过期登出跳转统一走 router.push SPA 化（保留 SPA 状态）
+skip_specs: true
+description: "[A-P0-01] DefaultLayout 死代码清理 + [A-P0-02] DashboardLayout 空 style + 双卡片厚度统一 + [A-P0-04] Shortcuts 4 组合类落地 + [B-P0-01] NotFound 守卫二次匹配 replace true + [B-P0-02] 菜单失败兜底 profile + [B-P0-05] request.ts redirectToLogin 回调注入 SPA 化"
+specs:
+  - project-audit-issues

@@ -104,6 +104,11 @@ instance.interceptors.response.use(
 /** 注册全局消息提示函数（由应用层注入 Naive UI 的 message，避免包内耦合 UI 库） */
 let messageFn: ((content: string, type?: 'info' | 'error' | 'warning') => void) | null = null
 
+/** 注册 SPA 跳转函数（由应用层注入 router.push，避免 @sca/api 直接依赖应用层 router）。
+ *  回调入参为目标完整 path（含 query+hash，如 `/login?redirect=%2Fhome%2Fprofile`）。
+ *  未注入时 fallback 为 window.location.href（兼容测试环境 / 未初始化场景）。 */
+let redirectFn: ((path: string) => void) | null = null
+
 /**
  * 注册全局消息提示处理器。
  * @param fn 应用层注入的提示函数（如 Naive UI 的 message）
@@ -112,6 +117,14 @@ export function registerMessageHandler(
   fn: (content: string, type?: 'info' | 'error' | 'warning') => void
 ) {
   messageFn = fn
+}
+
+/**
+ * 注册 SPA 跳转处理器（B-P0-05 会话过期跳转保留 SPA 状态）。
+ * @param fn 应用层注入的路由跳转函数，通常为 `(path) => router.push(path)`
+ */
+export function registerRedirectHandler(fn: (path: string) => void) {
+  redirectFn = fn
 }
 
 /** 统一输出提示：优先走注入的 message，未注入时降级到 console */
@@ -128,12 +141,22 @@ function handleBizError(r: R<unknown>) {
   handleMessage(r.message || '操作失败')
 }
 
-/** 跳转登录页：保留当前路径作为 redirect 参数，登录成功后回跳原页面 */
+/** 跳转登录页：保留当前路径作为 redirect 参数，登录成功后回跳原页面。
+ *  B-P0-05 优化：优先走应用层注入的 SPA 跳转（router.push），保留 Pinia/滚动状态/半填表单；
+ *  未注入回调时 fallback 为 window.location.href（兼容旧/测试环境）。 */
 function redirectToLogin() {
-  if (window.location.pathname !== '/login') {
-    const redirect = encodeURIComponent(window.location.pathname + window.location.search)
-    window.location.href = `/login?redirect=${redirect}`
+  if (window.location.pathname === '/login') return
+  const redirect = encodeURIComponent(window.location.pathname + window.location.search)
+  const target = `/login?redirect=${redirect}`
+  if (redirectFn) {
+    try {
+      redirectFn(target)
+      return
+    } catch (e) {
+      console.warn('[request] redirectFn 执行失败，降级为 window.location:', e)
+    }
   }
+  window.location.href = target
 }
 
 /**
