@@ -10,6 +10,7 @@ import com.xytang.common.core.exception.LastSuperAdminException;
 import com.xytang.common.core.exception.UserNotFoundException;
 import com.xytang.common.core.response.BizCode;
 import com.xytang.common.core.response.PageResult;
+import com.xytang.common.redis.util.RedisOperator;
 import com.xytang.system.dto.UserCreateDTO;
 import com.xytang.system.dto.UserPageQuery;
 import com.xytang.system.dto.UserUpdateDTO;
@@ -21,7 +22,6 @@ import com.xytang.system.service.UserService;
 import com.xytang.system.vo.UserVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,7 +55,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     private final RoleMapper roleMapper;
 
-    private final StringRedisTemplate stringRedisTemplate;
+    private final RedisOperator redisOperator;
 
     /**
      * 分页查询用户，支持关键字（用户名/昵称模糊）、状态、角色过滤，按创建时间倒序。
@@ -257,8 +257,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         user.setLockUntil(null);
         baseMapper.updateById(user);
         // 同步清除 auth 登录风控的 Redis 锁定标记与失败计数（key 与 spring-cloud-auth 对齐）
-        stringRedisTemplate.delete(LOGIN_LOCK_PREFIX + user.getUsername());
-        stringRedisTemplate.delete(LOGIN_FAIL_PREFIX + user.getUsername());
+        redisOperator.delete(LOGIN_LOCK_PREFIX + user.getUsername());
+        redisOperator.delete(LOGIN_FAIL_PREFIX + user.getUsername());
     }
 
     /**
@@ -327,8 +327,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         saveOrUpdate(user);
 
         // 同步清除 auth 登录风控的 Redis 锁定标记与失败计数（key 与 spring-cloud-auth 对齐）
-        stringRedisTemplate.delete(LOGIN_LOCK_PREFIX + rootUsername);
-        stringRedisTemplate.delete(LOGIN_FAIL_PREFIX + rootUsername);
+        redisOperator.delete(LOGIN_LOCK_PREFIX + rootUsername);
+        redisOperator.delete(LOGIN_FAIL_PREFIX + rootUsername);
 
         // 学习向授权例外：项目所有者明确要求启动时输出 root 账号与明文密码，
         // 供学习者直接从控制台取用；违反默认"日志禁打密码"红线，仅限本启动初始化方法。

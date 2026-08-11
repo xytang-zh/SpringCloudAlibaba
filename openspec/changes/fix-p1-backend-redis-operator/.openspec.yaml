@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-08-12
+goal: C-P1-04 Redis 操作 5 处无异常捕获雪崩风险统一封装；复用 Change B NonTransientDataAccessException 模板
+skip_specs: true
+description: common-core 新增 RedisOperator 工具（@Component，封装 String/String Hash/Set ZSet List & Callback 多类操作，统一 NonTransientDataAccessException 降级），5+调用点迁移
+specs: [project-audit-issues]

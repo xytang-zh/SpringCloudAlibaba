@@ -2,18 +2,12 @@ package com.xytang.blog.job;
 
 import com.xytang.blog.mapper.ArticleMapper;
 import com.xytang.common.redis.annotation.DistributedLock;
+import com.xytang.common.redis.util.RedisOperator;
 import com.xytang.common.xxljob.util.JobLogUtil;
 import com.xxl.job.core.handler.annotation.XxlJob;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.connection.RedisConnection;
-import org.springframework.data.redis.core.Cursor;
-import org.springframework.data.redis.core.RedisCallback;
-import org.springframework.data.redis.core.ScanOptions;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -35,8 +29,8 @@ public class ViewCountFlushJob {
     /** 单次 SCAN 游标批量大小 */
     private static final int SCAN_BATCH = 100;
 
-    private final StringRedisTemplate stringRedisTemplate;
     private final ArticleMapper articleMapper;
+    private final RedisOperator redisOperator;
 
     /**
      * 回写入口：SCAN 遍历计数 Key，逐篇带回写锁 flush 到 MySQL。
@@ -67,7 +61,7 @@ public class ViewCountFlushJob {
      */
     @DistributedLock(key = "'spring-cloud:article:views:flush:' + #key", waitTime = 3, leaseTime = 30)
     public boolean flushOne(String key) {
-        String rawDelta = stringRedisTemplate.opsForValue().getAndDelete(key);
+        String rawDelta = redisOperator.getAndDelete(key);
         if (rawDelta == null) {
             return false;
         }
@@ -88,30 +82,10 @@ public class ViewCountFlushJob {
     /**
      * 用 SCAN 遍历阅读量计数 Key（避免 KEYS 阻塞）。
      *
-     * @return 匹配前缀的 Key 列表
+     * @return 匹配前缀的 Key 列表；Redis 故障返回空列表跳过本次任务
      */
     private List<String> scanViewKeys() {
-        List<String> keys = new ArrayList<>();
-        stringRedisTemplate.execute((RedisCallback<Void>) connection -> {
-            collectKeys(connection, keys);
-            return null;
-        });
-        return keys;
-    }
-
-    /**
-     * 游标遍历并收集 Key。
-     *
-     * @param connection Redis 连接
-     * @param keys       收集目标
-     */
-    private void collectKeys(RedisConnection connection, List<String> keys) {
-        ScanOptions options = ScanOptions.scanOptions().match(VIEWS_KEY_PREFIX + "*").count(SCAN_BATCH).build();
-        try (Cursor<byte[]> cursor = connection.scan(options)) {
-            while (cursor.hasNext()) {
-                keys.add(new String(cursor.next()));
-            }
-        }
+        return redisOperator.scanKeys(VIEWS_KEY_PREFIX + "*", SCAN_BATCH);
     }
 
     /**

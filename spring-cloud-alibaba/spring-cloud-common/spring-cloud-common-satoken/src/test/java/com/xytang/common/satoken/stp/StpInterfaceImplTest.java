@@ -2,6 +2,7 @@ package com.xytang.common.satoken.stp;
 
 import com.xytang.common.core.constant.CommonConstants;
 import com.xytang.common.dubbo.UserRpcService;
+import com.xytang.common.redis.util.RedisOperator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
@@ -28,8 +29,9 @@ class StpInterfaceImplTest {
     private static final Long SUPER_ID = 9001L;
 
     private final StringRedisTemplate stringRedisTemplate = mock(StringRedisTemplate.class);
+    private final RedisOperator redisOperator = new RedisOperator(stringRedisTemplate);
     private final UserRpcService userRpcService = mock(UserRpcService.class);
-    private final StpInterfaceImpl stpInterface = new StpInterfaceImpl(stringRedisTemplate);
+    private final StpInterfaceImpl stpInterface = new StpInterfaceImpl(redisOperator);
 
     @BeforeEach
     void setUp() {

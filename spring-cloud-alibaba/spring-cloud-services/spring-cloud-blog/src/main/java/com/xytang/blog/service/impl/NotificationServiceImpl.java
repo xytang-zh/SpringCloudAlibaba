@@ -14,11 +14,11 @@ import com.xytang.common.core.response.PageResult;
 import com.xytang.common.dubbo.NotificationRpcDTO;
 import com.xytang.common.dubbo.SocialRpcService;
 import com.xytang.common.dubbo.UserBriefDTO;
+import com.xytang.common.redis.util.RedisOperator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.dubbo.config.annotation.DubboReference;
 import org.apache.dubbo.rpc.RpcException;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -45,7 +45,7 @@ public class NotificationServiceImpl implements NotificationService {
     private static final String UNREAD_KEY_PREFIX = "spring-cloud:blog:msg:unread:";
 
     private final MessageMapper messageMapper;
-    private final StringRedisTemplate stringRedisTemplate;
+    private final RedisOperator redisOperator;
 
     /** 用户简要信息 RPC（system 服务提供，跨服务获取触发方昵称/头像） */
     @DubboReference
@@ -80,8 +80,8 @@ public class NotificationServiceImpl implements NotificationService {
         message.setIsRead(false);
         message.setCreatedTime(LocalDateTime.now());
         messageMapper.insert(message);
-        // 3. 未读数 INCR（Key 不存在时从 0 加 1）
-        stringRedisTemplate.opsForValue().increment(unreadKey(dto.getReceiverId()));
+        // 3. 未读数 INCR（Key 不存在时从 0 加 1；Redis 故障降级 0，DB 回源最终一致）
+        redisOperator.increment(unreadKey(dto.getReceiverId()));
     }
 
     /**
@@ -92,14 +92,14 @@ public class NotificationServiceImpl implements NotificationService {
      */
     @Override
     public long getUnreadCount(Long userId) {
-        String cached = stringRedisTemplate.opsForValue().get(unreadKey(userId));
+        String cached = redisOperator.get(unreadKey(userId));
         if (cached != null) {
             return Long.parseLong(cached);
         }
         Long count = messageMapper.selectCount(new LambdaQueryWrapper<Message>()
                 .eq(Message::getReceiverId, userId)
                 .eq(Message::getIsRead, false));
-        stringRedisTemplate.opsForValue().set(unreadKey(userId), String.valueOf(count));
+        redisOperator.set(unreadKey(userId), String.valueOf(count));
         return count;
     }
 
@@ -155,10 +155,10 @@ public class NotificationServiceImpl implements NotificationService {
         if (!Boolean.TRUE.equals(message.getIsRead())) {
             message.setIsRead(true);
             messageMapper.updateById(message);
-            // 未读数 DECR，下限 0（避免并发下减为负数）
-            Long after = stringRedisTemplate.opsForValue().decrement(unreadKey(userId));
-            if (after != null && after < 0) {
-                stringRedisTemplate.opsForValue().set(unreadKey(userId), "0");
+            // 未读数 DECR，下限 0（避免并发下减为负数；Redis 故障降级 0 不减，最终 DB count 为准）
+            Long after = redisOperator.decrement(unreadKey(userId));
+            if (after < 0) {
+                redisOperator.set(unreadKey(userId), "0");
             }
         }
     }
@@ -175,7 +175,7 @@ public class NotificationServiceImpl implements NotificationService {
         messageMapper.update(update, new LambdaUpdateWrapper<Message>()
                 .eq(Message::getReceiverId, userId)
                 .eq(Message::getIsRead, false));
-        stringRedisTemplate.delete(unreadKey(userId));
+        redisOperator.delete(unreadKey(userId));
     }
 
     /**

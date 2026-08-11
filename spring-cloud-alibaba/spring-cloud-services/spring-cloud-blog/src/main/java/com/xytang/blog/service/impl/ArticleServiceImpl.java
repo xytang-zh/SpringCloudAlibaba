@@ -5,7 +5,6 @@ import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.github.benmanes.caffeine.cache.Cache;
 import com.xytang.blog.config.HotWeightProperties;
 import com.xytang.blog.dto.ArticleCreateDTO;
 import com.xytang.blog.dto.ArticlePageQuery;
@@ -27,6 +26,7 @@ import com.xytang.common.core.exception.PermissionException;
 import com.xytang.common.core.response.BizCode;
 import com.xytang.common.core.response.PageResult;
 import com.xytang.common.dubbo.NotificationRpcDTO;
+import com.xytang.common.redis.util.RedisOperator;
 import com.xytang.blog.service.NotificationService;
 import com.xytang.common.mongo.document.ArticleDraftDoc;
 import com.xytang.common.mongo.writer.MongoLogWriter;
@@ -35,7 +35,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.dubbo.rpc.RpcException;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -78,10 +77,10 @@ public class ArticleServiceImpl implements ArticleService {
     private final ArticleMapper articleMapper;
     private final LikeRecordMapper likeRecordMapper;
     private final FavoriteMapper favoriteMapper;
-    private final Cache<String, PageResult<ArticleVO>> articleListCache;
+    private final com.github.benmanes.caffeine.cache.Cache<String, PageResult<ArticleVO>> articleListCache;
     private final HotWeightProperties hotWeight;
     private final ObjectProvider<MongoLogWriter> mongoLogWriterProvider;
-    private final StringRedisTemplate stringRedisTemplate;
+    private final RedisOperator redisOperator;
     private final ArticleEsSyncService articleEsSyncService;
 
     /** 站内消息通知（本地服务，社交模块随 blog 承载），点赞/收藏成功后通知文章作者。 */
@@ -187,20 +186,19 @@ public class ArticleServiceImpl implements ArticleService {
      */
     private long incrementViews(Long articleId) {
         String key = VIEWS_KEY_PREFIX + articleId;
-        Long increment = stringRedisTemplate.opsForValue().increment(key);
-        // 首次创建（增量为 1）时设置 TTL，防止陈旧 Key 长期堆积
-        if (increment != null && increment <= 1L) {
+        long increment = redisOperator.increment(key);
+        if (increment <= 1L) {
             long ttl = VIEWS_TTL_SECONDS + (long) (Math.random() * VIEWS_TTL_SECONDS / VIEWS_TTL_JITTER_DENOMINATOR);
-            stringRedisTemplate.expire(key, ttl, java.util.concurrent.TimeUnit.SECONDS);
+            redisOperator.expire(key, ttl, java.util.concurrent.TimeUnit.SECONDS);
         }
-        return increment == null ? 0L : increment;
+        return increment;
     }
 
     // 评论数读 Redis 计数：命中直接返回；未命中回填 MySQL blog_article.comments 作为基线。
     // 评论创建/删除时由 comment 侧对同一 Key 做 INCR/DECR（跨库不事务，Redis 计数解耦 MySQL 与 PG）
     private long resolveCommentCount(Long articleId) {
         String key = COMMENT_COUNT_KEY_PREFIX + articleId;
-        String cached = stringRedisTemplate.opsForValue().get(key);
+        String cached = redisOperator.get(key);
         if (cached != null) {
             return Long.parseLong(cached);
         }
@@ -209,8 +207,7 @@ public class ArticleServiceImpl implements ArticleService {
         // 回填并设置 TTL（±10% 随机防雪崩），避免陈旧 Key 长期堆积
         long ttl = COMMENT_COUNT_TTL_SECONDS
                 + (long) (Math.random() * COMMENT_COUNT_TTL_SECONDS / VIEWS_TTL_JITTER_DENOMINATOR);
-        stringRedisTemplate.opsForValue()
-                .set(key, String.valueOf(fallback), ttl, java.util.concurrent.TimeUnit.SECONDS);
+        redisOperator.set(key, String.valueOf(fallback), ttl, java.util.concurrent.TimeUnit.SECONDS);
         return fallback;
     }
 

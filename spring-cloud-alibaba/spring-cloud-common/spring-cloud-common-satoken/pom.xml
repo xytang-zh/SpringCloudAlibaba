@@ -43,6 +43,10 @@
             <artifactId>spring-cloud-common-dubbo</artifactId>   <!-- RPC 接口契约（UserRpcService） -->
         </dependency>
         <dependency>
+            <groupId>com.xytang</groupId>
+            <artifactId>spring-cloud-common-redis</artifactId>   <!-- RedisOperator 异常降级 + 缓存配置 -->
+        </dependency>
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>   <!-- 依赖 MVC 上下文还原登录态，主调方已自带时隐式引入 -->
             <optional>true</optional>

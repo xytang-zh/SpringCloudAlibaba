@@ -6,10 +6,10 @@ import cn.hutool.json.JSONUtil;
 import com.xytang.common.core.constant.CacheKeyConstants;
 import com.xytang.common.core.constant.CommonConstants;
 import com.xytang.common.dubbo.UserRpcService;
+import com.xytang.common.redis.util.RedisOperator;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.dubbo.config.annotation.DubboReference;
 import org.apache.dubbo.rpc.RpcException;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -40,15 +40,15 @@ public class StpInterfaceImpl implements StpInterface {
     @DubboReference(check = false, timeout = 3000)
     private UserRpcService userRpcService;
 
-    private final StringRedisTemplate stringRedisTemplate;
+    private final RedisOperator redisOperator;
 
     /**
-     * 构造器注入 RedisTemplate（缓存角色/权限结果）。
+     * 构造器注入 RedisOperator（缓存角色/权限结果）。
      *
-     * @param stringRedisTemplate Redis 字符串模板
+     * @param redisOperator Redis 通用异常降级封装（Redis 故障读空，RPC 回源兜底）
      */
-    public StpInterfaceImpl(StringRedisTemplate stringRedisTemplate) {
-        this.stringRedisTemplate = stringRedisTemplate;
+    public StpInterfaceImpl(RedisOperator redisOperator) {
+        this.redisOperator = redisOperator;
     }
 
     /**
@@ -99,8 +99,8 @@ public class StpInterfaceImpl implements StpInterface {
      * @return 角色码或权限点列表
      */
     private List<String> getCachedOrRpc(String key, Long userId, boolean isPermission) {
-        // 1. 缓存命中直接返回
-        String cached = stringRedisTemplate.opsForValue().get(key);
+        // 1. 缓存命中直接返回（Redis 故障返回 null，走 RPC 回源）
+        String cached = redisOperator.get(key);
         if (cached != null) {
             return JSONUtil.toList(cached, String.class);
         }
@@ -115,7 +115,7 @@ public class StpInterfaceImpl implements StpInterface {
         }
         // 3. 回填缓存（TTL 30 分钟 ±10% 随机，防缓存雪崩与穿透）
         long ttl = CACHE_TTL_BASE + RandomUtil.randomLong(-CACHE_TTL_JITTER, CACHE_TTL_JITTER + 1);
-        stringRedisTemplate.opsForValue().set(key, JSONUtil.toJsonStr(result), Duration.ofSeconds(ttl));
+        redisOperator.set(key, JSONUtil.toJsonStr(result), Duration.ofSeconds(ttl));
         return result;
     }
 }

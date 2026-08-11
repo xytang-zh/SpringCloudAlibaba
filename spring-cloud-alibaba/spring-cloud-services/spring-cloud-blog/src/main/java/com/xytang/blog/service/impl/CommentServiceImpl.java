@@ -23,13 +23,13 @@ import com.xytang.common.core.exception.BizException;
 import com.xytang.common.core.response.BizCode;
 import com.xytang.common.core.response.PageResult;
 import com.xytang.common.dubbo.NotificationRpcDTO;
+import com.xytang.common.redis.util.RedisOperator;
 import com.xytang.blog.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import com.baomidou.dynamic.datasource.annotation.DS;
 import org.apache.dubbo.rpc.RpcException;
 import org.springframework.dao.DuplicateKeyException;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -67,8 +67,7 @@ public class CommentServiceImpl implements CommentService {
      * （ArticleMapper 走 master=MySQL 数据源，评论 Mapper 走 comment=PG 数据源，@DS 各自切换互不干扰）。</p>
      */
     private final ArticleMapper articleMapper;
-    /** Redis 模板（评论数计数：创建即 INCR，删除 DECR，供文章详情读取） */
-    private final StringRedisTemplate stringRedisTemplate;
+    private final RedisOperator redisOperator;
 
     /** 站内消息通知（本地服务，社交模块随 blog 承载），评论/回复成功后触发站内信。 */
     private final NotificationService notificationService;
@@ -326,17 +325,17 @@ public class CommentServiceImpl implements CommentService {
      */
     private void adjustCommentCount(Long articleId, int delta) {
         String key = COMMENT_COUNT_KEY_PREFIX + articleId;
-        if (Boolean.FALSE.equals(stringRedisTemplate.hasKey(key))) {
+        if (Boolean.FALSE.equals(redisOperator.hasKey(key))) {
             Article article = articleMapper.selectById(articleId);
             long base = article == null ? 0L : Math.max(article.getComments(), 0L);
             long ttl = COMMENT_COUNT_TTL_SECONDS
                     + (long) (Math.random() * COMMENT_COUNT_TTL_SECONDS / COMMENT_COUNT_TTL_JITTER_DENOMINATOR);
-            stringRedisTemplate.opsForValue().set(key, String.valueOf(base), ttl, TimeUnit.SECONDS);
+            redisOperator.set(key, String.valueOf(base), ttl, TimeUnit.SECONDS);
         }
         if (delta >= 0) {
-            stringRedisTemplate.opsForValue().increment(key);
+            redisOperator.increment(key);
         } else {
-            stringRedisTemplate.opsForValue().decrement(key);
+            redisOperator.decrement(key);
         }
     }
 
