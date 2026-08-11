@@ -35,7 +35,7 @@
 |------|--------|---------------------|----------|------|----------|--------|------------------|----------|----------|
 | [B-P0-01](spec.md#b-p0-01) | 🔴 P0 | 动态路由兜底直接重定向 / 导致首次注册时序竞争 | 0.3d | ✅ 已修复待验 | 0.4 | Trae | a963143 | fix-p0-frontend-layouts | ⬜ |
 | B-P0-02 | 🔴 P0 | 菜单拉取失败时子路由不存在导致重定向死循环 | 0.2d | ✅ 已修复待验 | 0.2 | Trae | a963143 | fix-p0-frontend-layouts | ⬜ |
-| B-P0-03 | 🔴 P0 | Token 刷新机制完全缺失，过期后只能重登录 | 1d | ⏳ 待处理（依赖解除：C-P1-03 ae4c9b6 已交付） | | | | | ⬜ |
+| B-P0-03 | 🔴 P0 | Token 刷新机制完全缺失，过期后只能重登录 | 1d | ✅ 已修复待验 | 1.0 | Trae | 3bbfc6a | fix-p0-frontend-token-refresh | ⬜ |
 | [B-P0-04](spec.md#b-p0-04) | 🔴 P0 | 用户管理删除操作 NPopconfirm 逻辑错误，易误删 | 0.2d | ✅ 已修复待验 | 0.3 | Trae | 5d95f08 | fix-p0-security-permissions | ⬜ |
 | [B-P0-05](spec.md#b-p0-05) | 🔴 P0 | request.ts 跳登录用 window.location 硬跳转，丢失 SPA 状态 | 0.3d | ✅ 已修复待验 | 0.3 | Trae | a963143 | fix-p0-frontend-layouts | ⬜ |
 | B-P1-01 | 🟠 P1 | 登录表单未集成 Naive UI rules 校验，全手动 if 判断 | 0.5d | ⏳ 待处理 | | | | | ⬜ |
