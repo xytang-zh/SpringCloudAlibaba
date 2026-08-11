@@ -6,20 +6,21 @@
  * - 告警 Tab 分页展示，未读角标 = 告警中数量
  */
 import { computed, onMounted, ref } from 'vue'
+import { createDiscreteApi } from 'naive-ui'
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components'
 import type { EChartsOption } from 'echarts'
-import { monitorApi, type MonitorSnapshot, type AlertVO } from '@sca/api'
+import { monitorApi, type MonitorSnapshot, type AlertVO, type AlertRuleVO, type AlertRuleDTO } from '@sca/api'
 import { useWebSocket } from '@/hooks/useWebSocket'
 
 // 按需注册 ECharts 模块（避免全量引入）
 use([CanvasRenderer, LineChart, GridComponent, TooltipComponent, LegendComponent])
 
-/** 当前 Tab：realtime=实时大盘 history=历史曲线 alerts=告警 */
-const activeTab = ref<'realtime' | 'history' | 'alerts'>('realtime')
+/** 当前 Tab：realtime=实时大盘 history=历史曲线 alerts=告警 rules=告警规则 */
+const activeTab = ref<'realtime' | 'history' | 'alerts' | 'rules'>('realtime')
 
 /** 实时快照（WebSocket 推送更新） */
 const snapshot = ref<MonitorSnapshot | null>(null)
@@ -146,6 +147,11 @@ function levelTagType(level: number): 'error' | 'warning' {
   return level === 2 ? 'error' : 'warning'
 }
 
+/** 指标 key → 中文标签（未定义时原样返回） */
+function metricLabel(key: string): string {
+  return metricOptions.find((o) => o.value === key)?.label ?? key
+}
+
 /** 加载告警列表（分页 + 告警中数量） */
 async function loadAlerts() {
   alertLoading.value = true
@@ -153,7 +159,7 @@ async function loadAlerts() {
     const result = await monitorApi.pageAlerts({ page: alertPage.value.page, size: alertPage.value.size })
     alerts.value = result.records
     alertPage.value.total = result.total
-    const active = await monitorApi.pageAlerts({ page: 1, size: 1, status: 1 })
+    const active = await monitorApi.pageAlerts({ page: 1, size: 1, status: 'ACTIVE' })
     activeCount.value = active.total
   } catch {
     alerts.value = []
@@ -168,6 +174,141 @@ function changePage(page: number) {
   loadAlerts()
 }
 
+// ============ 告警规则 ============
+const { message, dialog } = createDiscreteApi(['message', 'dialog'])
+
+/** 告警规则列表 */
+const rules = ref<AlertRuleVO[]>([])
+/** 规则加载中 */
+const rulesLoading = ref(false)
+/** 规则弹窗显隐 */
+const showRuleModal = ref(false)
+/** 当前编辑中的规则（null=新增） */
+const editingRuleId = ref<string | null>(null)
+
+/** 规则表单模型（新增/编辑共用；operator/level 放宽为表单控件值类型，提交时断言为契约类型） */
+const ruleForm = ref<{
+  ruleName: string
+  metricKey: string
+  operator: string
+  threshold: number
+  level: number
+  enabled?: number
+  remark?: string
+}>({
+  ruleName: '',
+  metricKey: 'cpu_usage',
+  operator: '>',
+  threshold: 90,
+  level: 1,
+  enabled: 1,
+  remark: ''
+})
+
+/** 表单模型 → 契约入参（operator/level 断言为 AlertRuleDTO 的字面量类型） */
+function toRuleDTO(): AlertRuleDTO {
+  return {
+    ruleName: ruleForm.value.ruleName,
+    metricKey: ruleForm.value.metricKey,
+    operator: ruleForm.value.operator as AlertRuleDTO['operator'],
+    threshold: ruleForm.value.threshold,
+    level: ruleForm.value.level as 1 | 2,
+    enabled: ruleForm.value.enabled,
+    remark: ruleForm.value.remark
+  }
+}
+
+/** 操作符选项 */
+const operatorOptions = [
+  { value: '>', label: '>' },
+  { value: '>=', label: '>=' },
+  { value: '<', label: '<' },
+  { value: '<=', label: '<=' }
+]
+
+/** 加载告警规则列表 */
+async function loadRules() {
+  rulesLoading.value = true
+  try {
+    rules.value = await monitorApi.listAlertRules()
+  } catch {
+    rules.value = []
+  } finally {
+    rulesLoading.value = false
+  }
+}
+
+/** 打开新增弹窗 */
+function openCreate() {
+  editingRuleId.value = null
+  ruleForm.value = { ruleName: '', metricKey: 'cpu_usage', operator: '>', threshold: 90, level: 1, enabled: 1, remark: '' }
+  showRuleModal.value = true
+}
+
+/** 打开编辑弹窗（回填规则数据） */
+function openEdit(rule: AlertRuleVO) {
+  editingRuleId.value = rule.id
+  ruleForm.value = {
+    ruleName: rule.ruleName,
+    metricKey: rule.metricKey,
+    operator: rule.operator,
+    threshold: rule.threshold,
+    level: rule.level,
+    enabled: rule.enabled,
+    remark: rule.remark
+  }
+  showRuleModal.value = true
+}
+
+/** 保存规则（新增或编辑），成功后关闭弹窗并刷新列表 */
+async function saveRule() {
+  if (!ruleForm.value.ruleName.trim()) {
+    message.warning('请输入规则名称')
+    return
+  }
+  if (editingRuleId.value) {
+    await monitorApi.updateAlertRule(editingRuleId.value, toRuleDTO())
+    message.success('规则已更新')
+  } else {
+    await monitorApi.createAlertRule(toRuleDTO())
+    message.success('规则已创建')
+  }
+  showRuleModal.value = false
+  loadRules()
+}
+
+/** 删除规则（确认后删除并刷新） */
+function removeRule(rule: AlertRuleVO) {
+  dialog.warning({
+    title: '删除告警规则',
+    content: `确定删除规则「${rule.ruleName}」吗？删除后不再按该规则检测告警。`,
+    positiveText: '删除',
+    negativeText: '取消',
+    onPositiveClick: async () => {
+      await monitorApi.deleteAlertRule(rule.id)
+      message.success('规则已删除')
+      loadRules()
+    }
+  })
+}
+
+/** 启停规则（切换 enabled 后保存） */
+async function toggleRule(rule: AlertRuleVO) {
+  const nextEnabled = rule.enabled === 1 ? 0 : 1
+  const dto: AlertRuleDTO = {
+    ruleName: rule.ruleName,
+    metricKey: rule.metricKey,
+    operator: rule.operator as AlertRuleDTO['operator'],
+    threshold: rule.threshold,
+    level: rule.level as AlertRuleDTO['level'],
+    enabled: nextEnabled,
+    remark: rule.remark
+  }
+  await monitorApi.updateAlertRule(rule.id, dto)
+  message.success(nextEnabled === 1 ? '规则已启用' : '规则已停用')
+  loadRules()
+}
+
 // ============ 初始化 ============
 onMounted(async () => {
   // 先拉一次快照兜底，随后 WebSocket 持续推送刷新
@@ -179,6 +320,7 @@ onMounted(async () => {
     loading.value = false
   }
   loadHistory()
+  loadRules()
 
   // WebSocket 实时推送（组件卸载时自动关闭）
   useWebSocket({
@@ -324,8 +466,8 @@ onMounted(async () => {
                 <td class="text-xs">{{ row.metricValue }} / {{ row.threshold }}</td>
                 <td class="text-xs">{{ row.alertTime }}</td>
                 <td>
-                  <n-tag size="small" :type="row.status === 1 ? 'error' : 'success'" round>
-                    {{ row.status === 1 ? '告警中' : '已恢复' }}
+                  <n-tag size="small" :type="row.status === 'ACTIVE' ? 'error' : 'success'" round>
+                    {{ row.statusText ?? (row.status === 'ACTIVE' ? '告警中' : '已恢复') }}
                   </n-tag>
                 </td>
               </tr>
@@ -344,6 +486,88 @@ onMounted(async () => {
           </div>
         </n-spin>
       </n-tab-pane>
+
+      <!-- ============ Tab4 告警规则 ============ -->
+      <n-tab-pane name="rules" tab="告警规则">
+        <div class="flex justify-end mb-3">
+          <n-button type="primary" size="small" @click="openCreate">新增规则</n-button>
+        </div>
+        <n-spin :show="rulesLoading">
+          <n-table :bordered="false" :single-line="false" size="small">
+            <thead>
+              <tr>
+                <th>规则名</th>
+                <th>指标</th>
+                <th>条件</th>
+                <th>级别</th>
+                <th>状态</th>
+                <th>备注</th>
+                <th>更新时间</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="rule in rules" :key="rule.id">
+                <td class="font-medium">{{ rule.ruleName }}</td>
+                <td class="text-xs">{{ metricLabel(rule.metricKey) }}</td>
+                <td class="text-xs">{{ rule.operator }} {{ rule.threshold }}</td>
+                <td>
+                  <n-tag size="small" :type="levelTagType(rule.level)" round>
+                    {{ levelLabel(rule.level) }}
+                  </n-tag>
+                </td>
+                <td>
+                  <n-switch :value="rule.enabled === 1" size="small" @update:value="() => toggleRule(rule)" />
+                </td>
+                <td class="text-xs text-gray-400">{{ rule.remark || '-' }}</td>
+                <td class="text-xs">{{ rule.updateTime || '-' }}</td>
+                <td>
+                  <div class="flex gap-1">
+                    <n-button size="tiny" @click="openEdit(rule)">编辑</n-button>
+                    <n-button size="tiny" type="error" quaternary @click="removeRule(rule)">删除</n-button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </n-table>
+          <div v-if="!rules.length" class="py-10">
+            <n-empty description="暂无告警规则" />
+          </div>
+        </n-spin>
+      </n-tab-pane>
     </n-tabs>
+
+    <!-- 新增/编辑规则弹窗 -->
+    <n-modal v-model:show="showRuleModal" preset="card" :title="editingRuleId ? '编辑告警规则' : '新增告警规则'" style="width: 520px">
+      <n-form label-placement="left" label-width="80px">
+        <n-form-item label="规则名">
+          <n-input v-model:value="ruleForm.ruleName" placeholder="如：CPU 使用率过高" />
+        </n-form-item>
+        <n-form-item label="指标">
+          <n-select v-model:value="ruleForm.metricKey" :options="metricOptions" />
+        </n-form-item>
+        <n-form-item label="条件">
+          <div class="flex items-center gap-2">
+            <n-select v-model:value="ruleForm.operator" :options="operatorOptions" class="w-24" />
+            <n-input-number v-model:value="ruleForm.threshold" :min="0" :max="100" class="w-28" />
+          </div>
+        </n-form-item>
+        <n-form-item label="级别">
+          <n-radio-group v-model:value="ruleForm.level">
+            <n-radio :value="1">警告</n-radio>
+            <n-radio :value="2">严重</n-radio>
+          </n-radio-group>
+        </n-form-item>
+        <n-form-item label="备注">
+          <n-input v-model:value="ruleForm.remark" placeholder="可选" />
+        </n-form-item>
+      </n-form>
+      <template #footer>
+        <div class="flex justify-end gap-2">
+          <n-button @click="showRuleModal = false">取消</n-button>
+          <n-button type="primary" @click="saveRule">保存</n-button>
+        </div>
+      </template>
+    </n-modal>
   </div>
 </template>

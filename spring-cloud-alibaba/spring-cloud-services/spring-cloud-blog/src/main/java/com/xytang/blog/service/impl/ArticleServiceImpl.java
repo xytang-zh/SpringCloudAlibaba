@@ -1,5 +1,6 @@
 package com.xytang.blog.service.impl;
 
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -9,6 +10,7 @@ import com.xytang.blog.config.HotWeightProperties;
 import com.xytang.blog.dto.ArticleCreateDTO;
 import com.xytang.blog.dto.ArticlePageQuery;
 import com.xytang.blog.entity.Article;
+import com.xytang.blog.enums.ArticleStatus;
 import com.xytang.blog.entity.Favorite;
 import com.xytang.blog.entity.LikeRecord;
 import com.xytang.blog.es.ArticleEsSyncService;
@@ -57,12 +59,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class ArticleServiceImpl implements ArticleService {
-
-    /** 文章状态：草稿（仅作者可见） */
-    private static final int STATUS_DRAFT = 1;
-
-    /** 文章状态：已发布（游客可见） */
-    private static final int STATUS_PUBLISHED = 3;
 
     /** 阅读量 Redis 计数 Key 前缀（对齐缓存规范 spring-cloud:{service}:{biz}:{id}） */
     private static final String VIEWS_KEY_PREFIX = "spring-cloud:article:views:";
@@ -132,8 +128,16 @@ public class ArticleServiceImpl implements ArticleService {
     public ArticleDetailVO detail(Long id, Long currentUserId) {
         Article article = articleMapper.selectById(id);
         // 仅已发布文章对游客可见：草稿/已驳回一律视为不存在，避免泄露未公开内容
-        if (article == null || !Objects.equals(STATUS_PUBLISHED, article.getStatus())) {
+        if (article == null || !Objects.equals(ArticleStatus.PUBLISHED, article.getStatus())) {
             throw new BizException(BizCode.CONTENT_NOT_FOUND);
+        }
+        // 隐藏文章仅作者本人与管理角色可见，其余用户（含游客）视为不存在，避免泄露存在性
+        if (isTrue(article.getIsHidden())) {
+            boolean isOwner = currentUserId != null && Objects.equals(article.getAuthorId(), currentUserId);
+            boolean isAdmin = currentUserId != null && StpUtil.hasRoleOr("ADMIN", "super_admin");
+            if (!isOwner && !isAdmin) {
+                throw new BizException(BizCode.CONTENT_NOT_FOUND);
+            }
         }
         // 阅读量 +1：走 Redis 缓冲（INCR），避免高并发直写 MySQL；落库由 XXL-JOB 定时回写
         Long redisViews = incrementViews(id);
@@ -233,9 +237,9 @@ public class ArticleServiceImpl implements ArticleService {
     @Transactional(rollbackFor = Exception.class)
     public ArticleVO create(ArticleCreateDTO dto, Long authorId) {
         // 状态缺省视为发布；发布走 t_article，草稿走 MongoDB article_draft（不再在 t_article 存草稿行）
-        boolean published = dto.getStatus() == null || Objects.equals(STATUS_PUBLISHED, dto.getStatus());
+        boolean published = dto.getStatus() == null || Objects.equals(ArticleStatus.PUBLISHED, dto.getStatus());
         if (published) {
-            Article article = buildArticle(dto, authorId, STATUS_PUBLISHED);
+            Article article = buildArticle(dto, authorId, ArticleStatus.PUBLISHED);
             article.setPublishTime(LocalDateTime.now());
             articleMapper.insert(article);
             // 事务提交后同步 ES（发布即入索引）
@@ -288,16 +292,16 @@ public class ArticleServiceImpl implements ArticleService {
         article.setContentMd(dto.getContentMd());
         article.setSlug(dto.getSlug());
         article.setCoverImage(dto.getCoverImage());
-        boolean published = dto.getStatus() == null || Objects.equals(STATUS_PUBLISHED, dto.getStatus());
-        if (published && !Objects.equals(STATUS_PUBLISHED, article.getStatus())) {
+        boolean published = dto.getStatus() == null || Objects.equals(ArticleStatus.PUBLISHED, dto.getStatus());
+        if (published && !Objects.equals(ArticleStatus.PUBLISHED, article.getStatus())) {
             // 草稿 → 发布：补发布时间
-            article.setStatus(STATUS_PUBLISHED);
+            article.setStatus(ArticleStatus.PUBLISHED);
             article.setPublishTime(LocalDateTime.now());
             articleMapper.updateById(article);
             syncAfterCommit(article.getId());
             return toVO(article);
         }
-        if (!published && Objects.equals(STATUS_PUBLISHED, article.getStatus())) {
+        if (!published && Objects.equals(ArticleStatus.PUBLISHED, article.getStatus())) {
             // 发布 → 草稿：内容迁入 article_draft，blog_article 行删除（草稿不再占用正式表）
             ArticleDraftDoc doc = toDraftDoc(dto, article.getAuthorId(), article.getId());
             MongoLogWriter writer = mongoWriter();
@@ -331,10 +335,10 @@ public class ArticleServiceImpl implements ArticleService {
         if (!Objects.equals(draft.getAuthorId(), userId)) {
             throw new PermissionException(BizCode.DATA_SCOPE_DENIED);
         }
-        boolean published = dto.getStatus() == null || Objects.equals(STATUS_PUBLISHED, dto.getStatus());
+        boolean published = dto.getStatus() == null || Objects.equals(ArticleStatus.PUBLISHED, dto.getStatus());
         if (published) {
             // 草稿 → 发布：内容写入 blog_article，删除草稿文档
-            Article article = buildArticle(dto, userId, STATUS_PUBLISHED);
+            Article article = buildArticle(dto, userId, ArticleStatus.PUBLISHED);
             article.setPublishTime(LocalDateTime.now());
             articleMapper.insert(article);
             writer.deleteArticleDraft(draft.getId());
@@ -362,7 +366,7 @@ public class ArticleServiceImpl implements ArticleService {
         Page<Article> articlePage = new Page<>(page, size);
         IPage<Article> result = articleMapper.selectPage(articlePage, new LambdaQueryWrapper<Article>()
                 .eq(Article::getAuthorId, userId)
-                .eq(Article::getStatus, STATUS_PUBLISHED)
+                .eq(Article::getStatus, ArticleStatus.PUBLISHED)
                 .orderByDesc(Article::getPublishTime));
         return toPageResult(result);
     }
@@ -448,9 +452,9 @@ public class ArticleServiceImpl implements ArticleService {
         ArticleStatsVO vo = new ArticleStatsVO();
         vo.setTotalArticles(articleMapper.selectCount(new LambdaQueryWrapper<Article>()));
         vo.setPublishedArticles(articleMapper.selectCount(new LambdaQueryWrapper<Article>()
-                .eq(Article::getStatus, STATUS_PUBLISHED)));
+                .eq(Article::getStatus, ArticleStatus.PUBLISHED)));
         vo.setDraftArticles(articleMapper.selectCount(new LambdaQueryWrapper<Article>()
-                .eq(Article::getStatus, STATUS_DRAFT)));
+                .eq(Article::getStatus, ArticleStatus.DRAFT)));
         vo.setTotalLikes(likeRecordMapper.selectCount(new LambdaQueryWrapper<LikeRecord>()));
         vo.setTotalFavorites(favoriteMapper.selectCount(new LambdaQueryWrapper<Favorite>()));
         return vo;
@@ -518,6 +522,52 @@ public class ArticleServiceImpl implements ArticleService {
         articleMapper.deleteById(articleId);
         // 删除后从索引移除（syncArticle 查不到文章即删索引文档）
         syncAfterCommit(articleId);
+    }
+
+    /**
+     * 精选/取消精选（幂等）：作者本人或管理员可操作，已精选则取消，未精选则置为精选。
+     *
+     * <p>精选为运营位标记，不影响公开可见性；管理判定基于 Sa-Token 角色（ADMIN/super_admin）。</p>
+     *
+     * @param articleId 文章 ID
+     * @param userId    当前登录用户 ID
+     * @return true=本次已精选 false=本次已取消
+     * @throws BizException       文章不存在时抛出
+     * @throws PermissionException 非作者且非管理员越权时抛出
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean toggleFeature(Long articleId, Long userId) {
+        Article article = getOwnedOrAdmin(articleId, userId);
+        boolean nextFeatured = !isTrue(article.getIsFeatured());
+        article.setIsFeatured(nextFeatured ? 1 : 0);
+        articleMapper.updateById(article);
+        log.info("[Article] toggleFeature: articleId={} next={} operator={}", articleId, nextFeatured, userId);
+        return nextFeatured;
+    }
+
+    /**
+     * 隐藏/取消隐藏（幂等）：作者本人或管理员可操作，隐藏文章退出公开列表与搜索。
+     *
+     * <p>隐藏状态变化后同步 ES 索引（隐藏→从索引移除/取消隐藏→重新入索引），保证搜索结果一致。</p>
+     *
+     * @param articleId 文章 ID
+     * @param userId    当前登录用户 ID
+     * @return true=本次已隐藏 false=本次已取消隐藏
+     * @throws BizException       文章不存在时抛出
+     * @throws PermissionException 非作者且非管理员越权时抛出
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean toggleHide(Long articleId, Long userId) {
+        Article article = getOwnedOrAdmin(articleId, userId);
+        boolean nextHidden = !isTrue(article.getIsHidden());
+        article.setIsHidden(nextHidden ? 1 : 0);
+        articleMapper.updateById(article);
+        // 隐藏状态影响公开可见性，事务提交后同步 ES 索引保持搜索结果一致
+        syncAfterCommit(articleId);
+        log.info("[Article] toggleHide: articleId={} next={} operator={}", articleId, nextHidden, userId);
+        return nextHidden;
     }
 
     /**
@@ -626,7 +676,7 @@ public class ArticleServiceImpl implements ArticleService {
         }
         return articleMapper.selectList(new LambdaQueryWrapper<Article>()
                         .in(Article::getId, articleIds)
-                        .eq(Article::getStatus, STATUS_PUBLISHED))
+                        .eq(Article::getStatus, ArticleStatus.PUBLISHED))
                 .stream()
                 .map(this::toVO)
                 .collect(Collectors.toList());
@@ -638,7 +688,7 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     // 组装 Article 实体（发布/更新共用，互动计数初始化为 0）
-    private Article buildArticle(ArticleCreateDTO dto, Long authorId, int status) {
+    private Article buildArticle(ArticleCreateDTO dto, Long authorId, ArticleStatus status) {
         Article article = new Article();
         article.setTitle(dto.getTitle());
         article.setContentMd(dto.getContentMd());
@@ -674,7 +724,8 @@ public class ArticleServiceImpl implements ArticleService {
         vo.setId(doc.getId());
         vo.setTitle(doc.getTitle());
         vo.setAuthorId(String.valueOf(doc.getAuthorId()));
-        vo.setStatus(STATUS_DRAFT);
+        vo.setStatus(ArticleStatus.DRAFT.getCode());
+        vo.setStatusText(ArticleStatus.DRAFT.getDesc());
         vo.setViews(0L);
         vo.setLikes(0L);
         vo.setFavorites(0L);
@@ -710,12 +761,34 @@ public class ArticleServiceImpl implements ArticleService {
         vo.setExcerpt(MarkdownTextUtil.excerpt(article.getContentMd()));
         vo.setCoverImage(article.getCoverImage());
         vo.setAuthorId(String.valueOf(article.getAuthorId()));
-        vo.setStatus(article.getStatus());
+        vo.setStatus(article.getStatus().getCode());
+        vo.setStatusText(article.getStatus().getDesc());
         vo.setViews(article.getViews());
         vo.setLikes(article.getLikes());
         vo.setFavorites(article.getFavorites());
         vo.setComments(article.getComments());
         vo.setPublishTime(article.getPublishTime());
+        vo.setFeatured(isTrue(article.getIsFeatured()));
+        vo.setHidden(isTrue(article.getIsHidden()));
         return vo;
+    }
+
+    // 校验文章操作权限：作者本人或 ADMIN/super_admin 管理角色可操作
+    private Article getOwnedOrAdmin(Long articleId, Long userId) {
+        Article article = articleMapper.selectById(articleId);
+        if (article == null) {
+            throw new BizException(BizCode.CONTENT_NOT_FOUND);
+        }
+        boolean isOwner = Objects.equals(article.getAuthorId(), userId);
+        boolean isAdmin = StpUtil.hasRoleOr("ADMIN", "super_admin");
+        if (!isOwner && !isAdmin) {
+            throw new PermissionException(BizCode.DATA_SCOPE_DENIED);
+        }
+        return article;
+    }
+
+    // 将 0/1 标志位转为布尔（null 视为 false）
+    private boolean isTrue(Integer flag) {
+        return flag != null && flag == 1;
     }
 }

@@ -29,8 +29,11 @@ public class RoleVO implements Serializable {
     private Integer dataScope;
     /** 排序号 */
     private Integer sort;
-    /** 状态 */
-    private Integer status;
+    /** 状态（字符码：NORMAL/DISABLE） */
+    private String status;
+
+    /** 状态文本（如：正常/禁用） */
+    private String statusText;
     /** 备注 */
     private String remark;
     /** 创建时间 */

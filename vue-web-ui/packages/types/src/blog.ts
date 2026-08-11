@@ -22,8 +22,10 @@ export interface ArticleVO {
   coverImage?: string
   /** 作者 ID（雪花 ID，为 string，禁止转 number） */
   authorId: string
-  /** 1=草稿 3=已发布（无审核环节，发布即生效） */
-  status?: number
+  /** 状态（字符码：DRAFT/PENDING/PUBLISHED/REJECTED） */
+  status?: string
+  /** 状态文本（如：草稿/已发布） */
+  statusText?: string
   /** 浏览量 */
   views: number
   /** 点赞数 */
@@ -34,6 +36,10 @@ export interface ArticleVO {
   comments: number
   /** 发布时间 */
   publishTime?: string
+  /** 是否精选（运营位标记） */
+  featured?: boolean
+  /** 是否隐藏（隐藏文章退出公开浏览与搜索） */
+  hidden?: boolean
 }
 
 /** 文章详情出参（含 Markdown 正文） */
@@ -74,8 +80,8 @@ export interface ArticleCreateDTO {
   slug?: string
   /** 封面图 URL */
   coverImage?: string
-  /** 1=草稿 3=发布（默认发布） */
-  status?: 1 | 3
+  /** 状态（字符码：DRAFT=草稿 PUBLISHED=发布，默认 PUBLISHED） */
+  status?: 'DRAFT' | 'PUBLISHED'
 }
 
 /** 评论分页查询入参 */
@@ -156,8 +162,10 @@ export interface CommentMyVO {
   content: string
   /** 点赞数 */
   likeCount: number
-  /** 2=已审核（对外可见，评论创建即生效，无审核环节） */
-  status: number
+  /** 状态（字符码：PENDING/APPROVED/REJECTED/DELETED） */
+  status: string
+  /** 状态文本（如：已审核） */
+  statusText: string
   /** 创建时间 */
   createdAt: string
 }

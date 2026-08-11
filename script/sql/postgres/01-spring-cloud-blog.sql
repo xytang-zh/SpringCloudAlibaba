@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS blog_comment (
     reply_to_id       BIGINT        NOT NULL DEFAULT 0,
     reply_to_nickname VARCHAR(64)   NOT NULL DEFAULT '',
     content           VARCHAR(2000) NOT NULL,
-    status            SMALLINT      NOT NULL DEFAULT 1,
+    status            VARCHAR(16)   NOT NULL DEFAULT 'PENDING',
     ip                VARCHAR(64)   NULL,
     user_agent        VARCHAR(255)  NULL,
     likes             BIGINT        NOT NULL DEFAULT 0,
@@ -58,7 +58,7 @@ COMMENT ON COLUMN blog_comment.parent_id         IS '父评论 ID（0=一级评�
 COMMENT ON COLUMN blog_comment.reply_to_id       IS '被回复评论 ID（0=无）';
 COMMENT ON COLUMN blog_comment.reply_to_nickname IS '被回复评论者昵称（冗余）';
 COMMENT ON COLUMN blog_comment.content           IS '评论内容（过滤后纯文本）';
-COMMENT ON COLUMN blog_comment.status            IS '状态：1=待审核 2=已审核 3=已驳回 4=已删除';
+COMMENT ON COLUMN blog_comment.status            IS '状态：PENDING=待审核 APPROVED=已审核 REJECTED=已驳回 DELETED=已删除';
 COMMENT ON COLUMN blog_comment.ip                IS '评论者 IP';
 COMMENT ON COLUMN blog_comment.user_agent        IS '评论者 UA';
 COMMENT ON COLUMN blog_comment.likes             IS '点赞数';
@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS blog_es_sync_task (
     biz_type    VARCHAR(20)  NOT NULL,
     biz_id      BIGINT       NOT NULL,
     action      VARCHAR(10)  NOT NULL,
-    sync_status SMALLINT     NOT NULL DEFAULT 0,
+    sync_status VARCHAR(16)  NOT NULL DEFAULT 'PENDING',
     retry_count INT          NOT NULL DEFAULT 0,
     last_error  VARCHAR(500),
     create_time TIMESTAMP    NOT NULL,
@@ -108,7 +108,7 @@ COMMENT ON COLUMN blog_es_sync_task.id          IS '雪花 ID';
 COMMENT ON COLUMN blog_es_sync_task.biz_type    IS '业务类型：article / comment';
 COMMENT ON COLUMN blog_es_sync_task.biz_id      IS '业务主键（评论 ID）';
 COMMENT ON COLUMN blog_es_sync_task.action      IS '动作：CREATE / UPDATE / DELETE';
-COMMENT ON COLUMN blog_es_sync_task.sync_status IS '同步状态：0=pending 1=success 2=failed';
+COMMENT ON COLUMN blog_es_sync_task.sync_status IS '同步状态：PENDING=待同步 SUCCESS=已同步 FAILED=同步失败';
 COMMENT ON COLUMN blog_es_sync_task.retry_count IS '重试次数';
 COMMENT ON COLUMN blog_es_sync_task.last_error  IS '最近一次失败原因';
 COMMENT ON COLUMN blog_es_sync_task.create_time IS '创建时间';
@@ -116,3 +116,14 @@ COMMENT ON COLUMN blog_es_sync_task.update_time IS '更新时间';
 
 CREATE INDEX IF NOT EXISTS idx_sync_status_time ON blog_es_sync_task (sync_status, create_time);
 CREATE INDEX IF NOT EXISTS idx_sync_biz ON blog_es_sync_task (biz_type, biz_id);
+
+-- ============================================================
+-- 状态字段枚举化迁移 SQL（变更 enum-typed-status-fields，已初始化环境重放后需手动执行）：
+-- ALTER TABLE blog_comment ALTER COLUMN status TYPE VARCHAR(16);
+-- ALTER TABLE blog_comment ALTER COLUMN status SET DEFAULT 'PENDING';
+-- UPDATE blog_comment SET status = CASE status WHEN '1' THEN 'PENDING' WHEN '2' THEN 'APPROVED' WHEN '3' THEN 'REJECTED' WHEN '4' THEN 'DELETED' END;
+-- ALTER TABLE blog_es_sync_task ALTER COLUMN sync_status TYPE VARCHAR(16);
+-- ALTER TABLE blog_es_sync_task ALTER COLUMN sync_status SET DEFAULT 'PENDING';
+-- UPDATE blog_es_sync_task SET sync_status = CASE sync_status WHEN '0' THEN 'PENDING' WHEN '1' THEN 'SUCCESS' WHEN '2' THEN 'FAILED' END;
+-- （注意：UPDATE 需在 ALTER 之后执行，且先于新代码发布）
+-- ============================================================

@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import cn.dev33.satoken.stp.StpUtil;
 import com.xytang.blog.entity.Article;
+import com.xytang.blog.enums.CommentStatus;
 import com.xytang.blog.mapper.ArticleMapper;
 import com.xytang.blog.dto.CommentCreateDTO;
 import com.xytang.blog.dto.CommentReplyDTO;
@@ -45,9 +46,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class CommentServiceImpl implements CommentService {
-
-    /** 评论状态：对外可见（创建即生效，无需审核） */
-    private static final int STATUS_APPROVED = 2;
 
     /** 评论数 Redis 计数 Key 前缀（与 ArticleServiceImpl 的 COMMENT_COUNT_KEY_PREFIX 对齐） */
     private static final String COMMENT_COUNT_KEY_PREFIX = "spring-cloud:blog:comment:count:";
@@ -90,7 +88,7 @@ public class CommentServiceImpl implements CommentService {
         Page<Comment> commentPage = new Page<>(page, size);
         IPage<Comment> result = commentMapper.selectPage(commentPage, new LambdaQueryWrapper<Comment>()
                 .eq(Comment::getArticleId, articleId)
-                .eq(Comment::getStatus, STATUS_APPROVED)
+                .eq(Comment::getStatus, CommentStatus.APPROVED)
                 .orderByAsc(Comment::getCreateTime));
         // 批量解析当前用户已点赞的评论 ID，避免逐条判断产生 N+1 查询
         Set<Long> likedIds = resolveLikedIds(result.getRecords(), currentUserId);
@@ -126,7 +124,7 @@ public class CommentServiceImpl implements CommentService {
         // 安全约束：评论内容先经 XSS + 敏感词过滤，脱敏纯文本落库
         comment.setContent(commentContentFilter.sanitize(dto.getContent()));
         // 评论创建即对外可见（无审核环节），故直接置 APPROVED
-        comment.setStatus(STATUS_APPROVED);
+        comment.setStatus(CommentStatus.APPROVED);
         comment.setIp(ip);
         comment.setUserAgent(ua);
         comment.setLikes(0L);
@@ -168,7 +166,7 @@ public class CommentServiceImpl implements CommentService {
         // 安全约束：评论内容先经 XSS + 敏感词过滤，脱敏纯文本落库
         comment.setContent(commentContentFilter.sanitize(dto.getContent()));
         // 回复创建即对外可见（无审核环节）
-        comment.setStatus(STATUS_APPROVED);
+        comment.setStatus(CommentStatus.APPROVED);
         comment.setIp(ip);
         comment.setUserAgent(ua);
         comment.setLikes(0L);
@@ -255,7 +253,7 @@ public class CommentServiceImpl implements CommentService {
         // 3. 统计被删评论中已对外可见的数量，用于评论数 DECR（创建时每条 APPROVED 已 INCR）
         int approvedCount = (int) ids.stream()
                 .map(commentMapper::selectById)
-                .filter(comment -> comment != null && Objects.equals(STATUS_APPROVED, comment.getStatus()))
+                .filter(comment -> comment != null && Objects.equals(CommentStatus.APPROVED, comment.getStatus()))
                 .count();
         // 4. 逻辑删除（@TableLogic 置 deleted=1，查询自动过滤；deleteByIds 是 BaseMapper 逻辑删除方法）
         commentMapper.deleteByIds(ids);
@@ -449,7 +447,8 @@ public class CommentServiceImpl implements CommentService {
         vo.setArticleTitle(comment.getArticleTitle());
         vo.setContent(comment.getContent());
         vo.setLikeCount(comment.getLikes());
-        vo.setStatus(comment.getStatus());
+        vo.setStatus(comment.getStatus().getCode());
+        vo.setStatusText(comment.getStatus().getDesc());
         vo.setCreatedAt(comment.getCreateTime());
         return vo;
     }

@@ -39,8 +39,11 @@ public class AlertVO {
     @Schema(description = "告警级别：1=警告 2=严重")
     private Integer level;
 
-    @Schema(description = "状态：1=告警中 2=已恢复")
-    private Integer status;
+    @Schema(description = "状态（字符码：ACTIVE=告警中 RECOVERED=已恢复）")
+    private String status;
+
+    @Schema(description = "状态文本（如：告警中/已恢复）")
+    private String statusText;
 
     @Schema(description = "告警触发时间")
     private LocalDateTime alertTime;

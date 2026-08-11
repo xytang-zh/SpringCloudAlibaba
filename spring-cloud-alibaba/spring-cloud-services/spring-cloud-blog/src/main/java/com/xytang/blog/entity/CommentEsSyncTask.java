@@ -2,6 +2,7 @@ package com.xytang.blog.entity;
 
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.xytang.blog.enums.SyncStatus;
 import lombok.Data;
 
 import java.io.Serial;
@@ -38,8 +39,8 @@ public class CommentEsSyncTask implements Serializable {
     /** 动作：CREATE / UPDATE / DELETE */
     private String action;
 
-    /** 同步状态：0=待处理 1=成功 2=失败 */
-    private Integer syncStatus;
+    /** 同步状态（SyncStatus 枚举：PENDING/SUCCESS/FAILED，存 VARCHAR 字符码） */
+    private SyncStatus syncStatus;
 
     /** 重试次数 */
     private Integer retryCount;

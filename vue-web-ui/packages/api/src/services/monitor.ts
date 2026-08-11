@@ -87,8 +87,10 @@ export interface AlertVO {
   threshold: number
   /** 告警级别：1=警告 2=严重 */
   level: number
-  /** 状态：1=告警中 2=已恢复 */
-  status: number
+  /** 状态（字符码：ACTIVE=告警中 RECOVERED=已恢复） */
+  status: string
+  /** 状态文本（如：告警中/已恢复） */
+  statusText?: string
   /** 告警触发时间 */
   alertTime: string
   /** 恢复时间（未恢复为 null） */
@@ -149,7 +151,7 @@ export function getMetrics(range: '1h' | '24h' | '7d', metricKey: string, nodeKe
  * 告警记录分页（管理员）。
  * @param params 分页参数与状态过滤
  */
-export function pageAlerts(params: { page: number; size: number; status?: 1 | 2 }) {
+export function pageAlerts(params: { page: number; size: number; status?: 'ACTIVE' | 'RECOVERED' }) {
   return request.get<PageResult<AlertVO>>('/api/system/monitor/alerts', { params })
 }
 

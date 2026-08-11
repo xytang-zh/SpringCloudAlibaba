@@ -37,9 +37,9 @@ public class ArticleIndex {
     @Field(type = FieldType.Long)
     private Long authorId;
 
-    /** 状态（固定 3=已发布，仅灌入此状态数据） */
-    @Field(type = FieldType.Integer)
-    private Integer status;
+    /** 状态（固定 PUBLISHED=已发布，仅灌入此状态数据） */
+    @Field(type = FieldType.Keyword)
+    private String status;
 
     /** 阅读量（展示用） */
     @Field(type = FieldType.Long)

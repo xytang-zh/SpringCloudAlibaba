@@ -32,8 +32,11 @@ public class CommentMyVO implements Serializable {
     @Schema(description = "点赞数")
     private Long likeCount;
 
-    @Schema(description = "状态：2=已审核（对外可见，创建即生效）")
-    private Integer status;
+    @Schema(description = "状态（字符码：PENDING/APPROVED/REJECTED/DELETED）")
+    private String status;
+
+    @Schema(description = "状态文本（如：已审核）")
+    private String statusText;
 
     @Schema(description = "创建时间")
     private LocalDateTime createdAt;

@@ -2,11 +2,11 @@
 /**
  * 个人资料页（个人主页默认菜单）：展示并修改头像、昵称、个人简介；用户 ID 只读。
  * - 性别、出生日期：后端 User 实体暂缺字段，置灰并标注待后端扩展
- * - 头像上传依赖文件服务（未接入），先占位，保存时仅提交昵称/简介
+ * - 头像上传走文件服务（POST /api/system/files/upload），成功后回填预览并随保存提交
  */
 import { onMounted, reactive, ref } from 'vue'
-import { createDiscreteApi } from 'naive-ui'
-import { userApi } from '@sca/api'
+import { createDiscreteApi, type UploadCustomRequestOptions } from 'naive-ui'
+import { fileApi, userApi } from '@sca/api'
 import { useUserStore } from '@/store/user'
 import type { UserVO } from '@sca/types'
 
@@ -19,6 +19,7 @@ const profile = ref<UserVO | null>(null)
 const form = reactive({
   nickname: '',
   bio: '',
+  avatar: '',
   gender: null as null | 'male' | 'female' | 'secret',
   birthday: null as number | null
 })
@@ -29,9 +30,21 @@ onMounted(async () => {
   profile.value = await userApi.getMyProfile()
   form.nickname = profile.value.nickname ?? profile.value.username
   form.bio = profile.value.bio ?? ''
+  form.avatar = profile.value.avatar ?? ''
 })
 
-/** 保存资料：仅提交后端支持的字段（昵称/简介） */
+/** 头像上传：调文件服务上传图片，成功后回填预览地址 */
+async function uploadAvatar({ file }: UploadCustomRequestOptions) {
+  try {
+    const url = await fileApi.uploadImage(file.file as File)
+    form.avatar = url
+    message.success('头像已上传，保存后生效')
+  } catch {
+    message.error('头像上传失败，请重试')
+  }
+}
+
+/** 保存资料：提交昵称/简介/头像（后端 USER 更新接口已支持 avatar） */
 async function save() {
   if (!profile.value) {
     return
@@ -44,12 +57,14 @@ async function save() {
   try {
     await userApi.updateProfile(profile.value.id, {
       nickname: form.nickname.trim(),
-      bio: form.bio.trim()
+      bio: form.bio.trim(),
+      avatar: form.avatar || undefined
     })
     message.success('已保存')
-    // 同步顶栏/缓存中的昵称展示
+    // 同步顶栏/缓存中的昵称与头像展示
     if (userStore.userInfo) {
       userStore.userInfo.nickname = form.nickname.trim()
+      userStore.userInfo.avatar = form.avatar
     }
   } finally {
     saving.value = false
@@ -62,13 +77,20 @@ async function save() {
     <n-card class="rounded-lg">
       <template v-if="profile">
         <div class="space-y-5">
-          <!-- 头像 -->
+          <!-- 头像：点击上传，预览新头像（未上传时展示当前头像） -->
           <div class="flex items-center gap-5">
-            <n-avatar round :size="72" :src="profile.avatar">
-              {{ (form.nickname || profile.username).charAt(0) }}
-            </n-avatar>
+            <n-upload
+              :show-file-list="false"
+              accept="image/jpeg,image/png,image/webp"
+              :custom-request="uploadAvatar"
+            >
+              <n-avatar round :size="72" :src="form.avatar || profile.avatar">
+                {{ (form.nickname || profile.username).charAt(0) }}
+              </n-avatar>
+            </n-upload>
             <div>
-              <n-text depth="3" class="text-xs block">头像上传依赖文件服务，接入后开放</n-text>
+              <n-text class="text-sm block">点击头像上传（JPG/PNG/WebP，≤5MB）</n-text>
+              <n-text depth="3" class="text-xs block">上传后需点击下方「保存」生效</n-text>
             </div>
           </div>
 

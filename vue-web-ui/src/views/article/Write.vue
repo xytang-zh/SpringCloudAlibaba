@@ -53,8 +53,8 @@ const handleUploadImg: UploadImgEvent = async (files, callback) => {
   }
 }
 
-/** 保存（1=草稿 3=发布）：校验标题/正文非空后提交，成功后跳转对应列表页 */
-async function save(status: 1 | 3) {
+/** 保存（DRAFT=草稿 PUBLISHED=发布）：校验标题/正文非空后提交，成功后跳转对应列表页 */
+async function save(status: 'DRAFT' | 'PUBLISHED') {
   if (!form.title.trim()) {
     message.warning('请输入标题')
     return
@@ -75,8 +75,8 @@ async function save(status: 1 | 3) {
     } else {
       await articleApi.createArticle(dto)
     }
-    message.success(status === 3 ? '发布成功' : '已保存草稿')
-    router.push(status === 3 ? '/home/articles' : '/home/drafts')
+    message.success(status === 'PUBLISHED' ? '发布成功' : '已保存草稿')
+    router.push(status === 'PUBLISHED' ? '/home/articles' : '/home/drafts')
   } finally {
     submitting.value = false
   }
@@ -95,8 +95,8 @@ async function save(status: 1 | 3) {
       :on-upload-img="handleUploadImg"
     />
     <div class="flex justify-end gap-3">
-      <n-button :loading="submitting" @click="save(1)">保存草稿</n-button>
-      <n-button type="primary" :loading="submitting" @click="save(3)">发布</n-button>
+      <n-button :loading="submitting" @click="save('DRAFT')">保存草稿</n-button>
+      <n-button type="primary" :loading="submitting" @click="save('PUBLISHED')">发布</n-button>
     </div>
   </div>
 </template>

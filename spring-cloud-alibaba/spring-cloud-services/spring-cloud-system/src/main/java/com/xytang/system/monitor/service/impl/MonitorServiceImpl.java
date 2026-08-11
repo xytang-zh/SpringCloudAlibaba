@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.toolkit.Db;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xytang.common.core.response.PageResult;
+import com.xytang.system.enums.AlertStatus;
 import com.xytang.system.monitor.collector.AppMetricsCollector;
 import com.xytang.system.monitor.collector.HostMetricsCollector;
 import com.xytang.system.monitor.config.MonitorProperties;
@@ -125,7 +126,7 @@ public class MonitorServiceImpl implements MonitorService {
     }
 
     @Override
-    public PageResult<AlertVO> pageAlerts(int page, int size, Integer status) {
+    public PageResult<AlertVO> pageAlerts(int page, int size, AlertStatus status) {
         Page<MonitorAlert> p = new Page<>(page, size);
         LambdaQueryWrapper<MonitorAlert> wrapper = new LambdaQueryWrapper<MonitorAlert>()
                 .eq(status != null, MonitorAlert::getStatus, status)
@@ -361,7 +362,8 @@ public class MonitorServiceImpl implements MonitorService {
         vo.setMetricValue(alert.getMetricValue());
         vo.setThreshold(alert.getThreshold());
         vo.setLevel(alert.getLevel());
-        vo.setStatus(alert.getStatus());
+        vo.setStatus(alert.getStatus().getCode());
+        vo.setStatusText(alert.getStatus().getDesc());
         vo.setAlertTime(alert.getAlertTime());
         vo.setRecoverTime(alert.getRecoverTime());
         return vo;

@@ -256,4 +256,30 @@ public class ArticleController {
         articleEsSyncService.fullSync();
         return R.ok();
     }
+
+    /**
+     * 精选/取消精选（幂等，作者本人或管理员；已精选则取消）。
+     *
+     * @param id 文章 ID
+     * @return true=已精选 false=已取消精选
+     */
+    @Operation(summary = "精选/取消精选（作者或管理员，幂等）")
+    @PostMapping("/{id}/feature")
+    @SaCheckLogin
+    public R<Boolean> feature(@PathVariable Long id) {
+        return R.ok(articleService.toggleFeature(id, StpUtil.getLoginIdAsLong()));
+    }
+
+    /**
+     * 隐藏/取消隐藏（幂等，作者本人或管理员；隐藏文章退出公开浏览与搜索）。
+     *
+     * @param id 文章 ID
+     * @return true=已隐藏 false=已取消隐藏
+     */
+    @Operation(summary = "隐藏/取消隐藏（作者或管理员，幂等）")
+    @PostMapping("/{id}/hide")
+    @SaCheckLogin
+    public R<Boolean> hide(@PathVariable Long id) {
+        return R.ok(articleService.toggleHide(id, StpUtil.getLoginIdAsLong()));
+    }
 }

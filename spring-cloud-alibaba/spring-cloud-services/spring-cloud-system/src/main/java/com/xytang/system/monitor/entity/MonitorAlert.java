@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.xytang.system.enums.AlertStatus;
 import lombok.Data;
 
 import java.io.Serial;
@@ -50,8 +51,8 @@ public class MonitorAlert implements Serializable {
     /** 告警级别：1=警告 2=严重 */
     private Integer level;
 
-    /** 状态：1=告警中(active) 2=已恢复(recovered) */
-    private Integer status;
+    /** 状态（AlertStatus 枚举：ACTIVE/RECOVERED，存 VARCHAR 字符码） */
+    private AlertStatus status;
 
     /** 告警触发时间 */
     private LocalDateTime alertTime;

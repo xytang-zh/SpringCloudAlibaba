@@ -28,7 +28,7 @@ public interface MenuMapper extends BaseMapper<Menu> {
             + "JOIN system_role ur ON ur.id = u.role_id "
             + "WHERE r.permission_level <= ur.permission_level "
             + "AND m.menu_type IN ('DIRECTORY', 'MENU') "
-            + "AND m.visible = 1 AND m.status = 2 AND m.deleted = 0 "
+            + "AND m.visible = 'SHOW' AND m.status = 'NORMAL' AND m.deleted = 0 "
             + "AND r.deleted = 0 AND ur.deleted = 0 "
             + "ORDER BY m.parent_id ASC, m.sort ASC")
     List<Menu> selectByUserId(@Param("userId") Long userId);
@@ -48,7 +48,7 @@ public interface MenuMapper extends BaseMapper<Menu> {
             + "JOIN system_role ur ON ur.id = u.role_id "
             + "WHERE r.permission_level <= ur.permission_level "
             + "AND m.menu_type = 'BUTTON' "
-            + "AND m.deleted = 0 AND m.status = 2 "
+            + "AND m.deleted = 0 AND m.status = 'NORMAL' "
             + "AND m.perms IS NOT NULL AND m.perms <> '' "
             + "AND r.deleted = 0 AND ur.deleted = 0")
     List<String> selectPermsByUserId(@Param("userId") Long userId);

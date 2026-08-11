@@ -10,6 +10,7 @@ import com.xytang.auth.dto.RegisterDTO;
 import com.xytang.auth.entity.AuthUser;
 import com.xytang.auth.enums.DeviceTypeEnum;
 import com.xytang.auth.enums.LoginTypeEnum;
+import com.xytang.auth.enums.UserStatus;
 import com.xytang.auth.mapper.AuthUserMapper;
 import com.xytang.auth.service.AuthService;
 import com.xytang.auth.service.CaptchaService;
@@ -85,7 +86,7 @@ public class AuthServiceImpl implements AuthService {
 
         // 5. 校验状态（被禁用/删除）
         if (user.getStatus() == null
-                || CommonConstants.STATUS_NORMAL != user.getStatus()) {
+                || UserStatus.NORMAL != user.getStatus()) {
             log.warn("用户已被禁用，username={}, status={}", dto.getAccount(), user.getStatus());
             throw new AuthException(BizCode.AUTH_USER_DISABLED);
         }
@@ -121,7 +122,7 @@ public class AuthServiceImpl implements AuthService {
         user.setPassword(passwordEncoder.encode(dto.getPassword()));
         user.setNickname(dto.getAccount());
         user.setRoleId(defaultRoleId != null ? defaultRoleId : CommonConstants.USER_ROLE_ID);
-        user.setStatus(CommonConstants.STATUS_NORMAL);
+        user.setStatus(UserStatus.NORMAL);
         try {
             authUserMapper.insert(user);
         } catch (DuplicateKeyException e) {

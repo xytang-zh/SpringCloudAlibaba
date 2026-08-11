@@ -129,19 +129,19 @@ export function articleStats() {
 }
 
 /**
- * 设为精品（管理员，幂等）。
- * @note 接口约定先行，后端实现后生效。
+ * 精选/取消精选（作者本人或管理员，幂等）。
  * @param id 文章 ID
+ * @returns true=已精选 false=已取消精选
  */
 export function featureArticle(id: string) {
-  return request.post<void>(`/api/article/articles/${id}/feature`)
+  return request.post<boolean>(`/api/article/articles/${id}/feature`)
 }
 
 /**
- * 隐藏/取消隐藏文章（管理员，幂等）。
- * @note 接口约定先行，后端实现后生效。
+ * 隐藏/取消隐藏文章（作者本人或管理员，幂等；隐藏后退出公开浏览与搜索）。
  * @param id 文章 ID
+ * @returns true=已隐藏 false=已取消隐藏
  */
 export function hideArticle(id: string) {
-  return request.post<void>(`/api/article/articles/${id}/hide`)
+  return request.post<boolean>(`/api/article/articles/${id}/hide`)
 }

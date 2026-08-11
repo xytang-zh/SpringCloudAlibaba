@@ -1,6 +1,7 @@
 package com.xytang.system.dto;
 
 import com.xytang.common.core.response.PageQuery;
+import com.xytang.system.enums.UserStatus;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -20,6 +21,6 @@ public class UserPageQuery extends PageQuery {
     /** 角色 ID 过滤条件 */
     private Long roleId;
 
-    /** 状态过滤条件（2=正常 3=禁用） */
-    private Integer status;
+    /** 状态过滤条件（UserStatus 枚举：NORMAL/DISABLE 等） */
+    private UserStatus status;
 }

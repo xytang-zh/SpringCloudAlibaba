@@ -170,7 +170,7 @@ sys_dict_type, sys_dict_data, sys_config, sys_notice, sys_notice_read
 - 建表由 docker-initdb 统一管理（`script/sql/`），本服务不含 db/migration 目录、不使用 Flyway（`BlogFlywayConfig` 已移除）
 - Redis：点赞去重 Set、阅读量计数、评论数计数（跨库一致性，评论创建 INCR、删除 DECR + 定时回写 MySQL）
 - MongoDB（`spring-cloud-common-mongo`）：文章草稿箱
-- Dubbo 3.3（consumer 调 system：`NotificationRpcService`/`UserRpcService`/`SocialRpcService`，不再暴露 provider）
+- Dubbo 3.3（consumer 调 system：`NotificationRpcService`/`UserRpcService`/`SocialRpcService`；另暴露只读统计 provider `ArticleStatsRpcService` 供 system 数据统计取新增文章数）
 - Sa-Token 1.44.0（`@SaCheckLogin` / 角色校验）
 
 #### 4.2.4 关键接口（RESTful）

@@ -116,8 +116,7 @@ export function unlockUser(id: string) {
 }
 
 /**
- * 踢用户下线（管理员）。
- * @note 接口约定先行，后端实现后生效。
+ * 踢用户下线（管理员，注销目标用户全部登录态）。
  * @param id 目标用户 ID
  */
 export function kickOffline(id: string) {

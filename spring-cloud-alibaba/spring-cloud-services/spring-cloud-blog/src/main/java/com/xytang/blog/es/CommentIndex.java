@@ -45,9 +45,9 @@ public class CommentIndex {
     @Field(type = FieldType.Text, analyzer = "ik_max_word", searchAnalyzer = "ik_max_word")
     private String content;
 
-    /** 状态（固定 2=对外可见，创建即生效，仅灌入此状态数据） */
-    @Field(type = FieldType.Integer)
-    private Integer status;
+    /** 状态（固定 APPROVED=对外可见，创建即生效，仅灌入此状态数据） */
+    @Field(type = FieldType.Keyword)
+    private String status;
 
     /** 创建时间（倒序排序用，ISO-8601 毫秒格式） */
     @Field(type = FieldType.Date, format = DateFormat.date_hour_minute_second_millis)

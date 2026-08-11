@@ -42,19 +42,27 @@ async function handleDelete(article: ArticleVO) {
   load()
 }
 
-/** 状态 → 文案（与后端 ArticleVO.status 枚举对齐：1=草稿 2=待审核 3=已发布 4=已驳回） */
-function statusText(status?: number): string {
-  const map: Record<number, string> = { 1: '草稿', 2: '待审核', 3: '已发布', 4: '已驳回' }
-  return status ? (map[status] ?? '未知') : '已发布'
+/** 精选/取消精选（幂等，作者本人或管理员），成功后刷新列表 */
+async function toggleFeature(article: ArticleVO) {
+  const next = await articleApi.featureArticle(article.id)
+  message.success(next ? '已精选' : '已取消精选')
+  load()
 }
 
-/** 状态 → n-tag 类型（草稿中性 / 待审核警告 / 已发布成功 / 已驳回错误） */
-function statusType(status?: number): 'default' | 'warning' | 'success' | 'error' {
-  const map: Record<number, 'default' | 'warning' | 'success' | 'error'> = {
-    1: 'default',
-    2: 'warning',
-    3: 'success',
-    4: 'error'
+/** 隐藏/取消隐藏（幂等，作者本人或管理员），隐藏后文章退出公开浏览与搜索，成功后刷新列表 */
+async function toggleHide(article: ArticleVO) {
+  const next = await articleApi.hideArticle(article.id)
+  message.success(next ? '已隐藏' : '已取消隐藏')
+  load()
+}
+
+/** 状态展示 Tag 类型（按字符码映射：草稿中性 / 待审核警告 / 已发布成功 / 已驳回错误） */
+function statusType(status?: string): 'default' | 'warning' | 'success' | 'error' {
+  const map: Record<string, 'default' | 'warning' | 'success' | 'error'> = {
+    DRAFT: 'default',
+    PENDING: 'warning',
+    PUBLISHED: 'success',
+    REJECTED: 'error'
   }
   return status ? (map[status] ?? 'success') : 'success'
 }
@@ -78,10 +86,20 @@ onMounted(load)
       <div v-if="articles.length" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         <ArticleCard v-for="article in articles" :key="article.id" :article="article">
           <template #actions>
-            <!-- 底部操作栏：状态标签 + 编辑/删除 -->
+            <!-- 底部操作栏：状态/精选/隐藏标签 + 精选/隐藏/编辑/删除 -->
             <div class="flex items-center justify-between gap-2 px-5 pb-4 pt-3 border-t border-gray-100 mt-1">
-              <n-tag :type="statusType(article.status)" size="small" round>{{ statusText(article.status) }}</n-tag>
+              <div class="flex items-center gap-1 overflow-hidden">
+                <n-tag :type="statusType(article.status)" size="small" round>{{ article.statusText ?? article.status ?? '已发布' }}</n-tag>
+                <n-tag v-if="article.featured" type="success" size="small" round>精选</n-tag>
+                <n-tag v-if="article.hidden" type="warning" size="small" round>隐藏</n-tag>
+              </div>
               <div class="flex gap-2">
+                <n-button size="tiny" @click="toggleFeature(article)">
+                  {{ article.featured ? '取消精选' : '精选' }}
+                </n-button>
+                <n-button size="tiny" @click="toggleHide(article)">
+                  {{ article.hidden ? '取消隐藏' : '隐藏' }}
+                </n-button>
                 <n-button size="tiny" @click="goEdit(article)">编辑</n-button>
                 <n-button size="tiny" type="error" quaternary @click="handleDelete(article)">删除</n-button>
               </div>

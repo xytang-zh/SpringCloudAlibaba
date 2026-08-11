@@ -2,6 +2,7 @@ package com.xytang.blog.job;
 
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.xytang.blog.entity.ArticleEsSyncTask;
+import com.xytang.blog.enums.SyncStatus;
 import com.xytang.blog.exception.EsSyncException;
 import com.xytang.blog.mapper.ArticleEsSyncTaskMapper;
 import com.xytang.common.xxljob.util.JobLogUtil;
@@ -27,15 +28,6 @@ import java.util.List;
 @Component
 @RequiredArgsConstructor
 public class EsSyncCompensateJob {
-
-    /** 待处理状态：0=pending */
-    private static final int STATUS_PENDING = 0;
-
-    /** 成功状态：1=success */
-    private static final int STATUS_SUCCESS = 1;
-
-    /** 失败状态：2=failed */
-    private static final int STATUS_FAILED = 2;
 
     /** 重试次数上限（达到后保留失败状态并记录人工处理日志） */
     private static final int MAX_RETRY = 5;
@@ -90,7 +82,7 @@ public class EsSyncCompensateJob {
     private void markSuccess(ArticleEsSyncTask task) {
         esSyncTaskMapper.update(null, new UpdateWrapper<ArticleEsSyncTask>()
                 .eq("id", task.getId())
-                .set("sync_status", STATUS_SUCCESS)
+                .set("sync_status", SyncStatus.SUCCESS.getCode())
                 .set("last_error", null)
                 .set("update_time", LocalDateTime.now()));
     }
@@ -106,7 +98,7 @@ public class EsSyncCompensateJob {
         String lastError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
         esSyncTaskMapper.update(null, new UpdateWrapper<ArticleEsSyncTask>()
                 .eq("id", task.getId())
-                .set("sync_status", STATUS_FAILED)
+                .set("sync_status", SyncStatus.FAILED.getCode())
                 .set("retry_count", nextRetry)
                 .set("last_error", lastError)
                 .set("update_time", LocalDateTime.now()));

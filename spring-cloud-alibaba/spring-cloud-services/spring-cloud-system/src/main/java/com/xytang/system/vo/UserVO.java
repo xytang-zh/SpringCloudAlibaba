@@ -53,8 +53,11 @@ public class UserVO implements Serializable {
     @Schema(description = "角色码（如 super_admin/admin/user）")
     private String roleCode;
 
-    @Schema(description = "状态：1=待激活 2=正常 3=禁用 4=锁定 5=已删除")
-    private Integer status;
+    @Schema(description = "状态（字符码：TO_BE_ACTIVATED/NORMAL/DISABLE/LOCK/DELETED）")
+    private String status;
+
+    @Schema(description = "状态文本（如：待激活/正常/禁用）")
+    private String statusText;
 
     @Schema(description = "角色码列表（单角色场景仅含一个角色码，兼容旧前端）")
     private List<String> roles;

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
+import com.xytang.auth.enums.UserStatus;
 import lombok.Data;
 
 import java.io.Serial;
@@ -39,8 +40,8 @@ public class AuthUser implements Serializable {
     private String avatar;
     /** 角色 ID（单角色，逻辑引用 system_role.id） */
     private Long roleId;
-    /** 状态：1=正常 0=禁用 */
-    private Integer status;
+    /** 状态（UserStatus 枚举：NORMAL 允许登录，其余拒绝；存 VARCHAR 字符码） */
+    private UserStatus status;
     /** 登录失败累计次数 */
     private Integer failCount;
     /** 锁定截止时间（登录风控用） */

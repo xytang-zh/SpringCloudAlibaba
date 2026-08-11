@@ -1,5 +1,6 @@
 package com.xytang.system.service.impl;
 
+import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -13,6 +14,7 @@ import com.xytang.system.dto.UserCreateDTO;
 import com.xytang.system.dto.UserPageQuery;
 import com.xytang.system.dto.UserUpdateDTO;
 import com.xytang.system.entity.User;
+import com.xytang.system.enums.UserStatus;
 import com.xytang.system.mapper.RoleMapper;
 import com.xytang.system.mapper.UserMapper;
 import com.xytang.system.service.UserService;
@@ -126,7 +128,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         user.setEmail(dto.getEmail());
         user.setPhone(dto.getPhone());
         user.setRoleId(dto.getRoleId() != null ? dto.getRoleId() : CommonConstants.USER_ROLE_ID);
-        user.setStatus(CommonConstants.STATUS_NORMAL);
+        user.setStatus(UserStatus.NORMAL);
         user.setFailCount(0);
         baseMapper.insert(user);
         log.info("[User] create: id={} username={}", user.getId(), user.getUsername());
@@ -159,11 +161,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         if (dto.getBio() != null) {
             user.setBio(dto.getBio());
         }
+        if (dto.getAvatar() != null) {
+            user.setAvatar(dto.getAvatar());
+        }
         if (dto.getRoleId() != null) {
             user.setRoleId(dto.getRoleId());
         }
         if (dto.getStatus() != null) {
-            if (CommonConstants.STATUS_DELETED == dto.getStatus()) {
+            if (UserStatus.DELETED == dto.getStatus()) {
                 guardLastSuperAdmin(user.getId());
             }
             user.setStatus(dto.getStatus());
@@ -189,7 +194,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         if (user == null) {
             throw new UserNotFoundException();
         }
-        user.setStatus(CommonConstants.STATUS_DELETED);
+        user.setStatus(UserStatus.DELETED);
         baseMapper.updateById(user);
     }
 
@@ -217,14 +222,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
      * 启用/禁用用户：禁用（软删除语义）前校验非最后一个超管。
      *
      * @param id     用户 ID
-     * @param status 目标状态：1=正常 0=禁用
+     * @param status 目标状态（UserStatus 枚举，传 DELETED 视为删除）
      * @throws LastSuperAdminException 禁用最后一个超管时抛出
      * @throws UserNotFoundException   用户不存在时抛出
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void changeStatus(Long id, Integer status) {
-        if (CommonConstants.STATUS_DELETED == status) {
+    public void changeStatus(Long id, UserStatus status) {
+        if (UserStatus.DELETED == status) {
             guardLastSuperAdmin(id);
         }
         User user = baseMapper.selectById(id);
@@ -269,6 +274,25 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             .last("LIMIT 1"));
     }
 
+    /**
+     * 踢用户下线：先校验用户存在，再调用 Sa-Token 的 {@code kickout} 注销其全部登录态。
+     *
+     * <p>Sa-Token 会话存于共享 Redis，本方法调用后该用户所有会话立即失效；
+     * 管理器权限校验由 Controller 的 {@code @SaCheckPermission} 承担。</p>
+     *
+     * @param id 用户 ID
+     * @throws UserNotFoundException 用户不存在时抛出
+     */
+    @Override
+    public void kickout(Long id) {
+        User user = baseMapper.selectById(id);
+        if (user == null) {
+            throw new UserNotFoundException();
+        }
+        StpUtil.kickout(id);
+        log.info("[User] kickout: targetUserId={} operator={}", id, StpUtil.getLoginIdAsLong());
+    }
+
     // 保护超级管理员：禁止禁用/删除 super_admin 角色用户（role_id=1），避免失去唯一超管
     private void guardLastSuperAdmin(Long userId) {
         if (userId == null) {
@@ -297,7 +321,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             .bio(user.getBio())
             .roleId(user.getRoleId())
             .roleCode(roleCode)
-            .status(user.getStatus())
+            .status(user.getStatus().getCode())
+            .statusText(user.getStatus().getDesc())
             .lastLoginTime(user.getLastLoginTime())
             .lastLoginIp(user.getLastLoginIp())
             .failCount(user.getFailCount())

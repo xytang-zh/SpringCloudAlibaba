@@ -7,6 +7,8 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.xytang.blog.entity.Comment;
 import com.xytang.blog.entity.CommentEsSyncTask;
+import com.xytang.blog.enums.CommentStatus;
+import com.xytang.blog.enums.SyncStatus;
 import com.xytang.blog.mapper.CommentEsSyncTaskMapper;
 import com.xytang.blog.mapper.CommentMapper;
 import lombok.RequiredArgsConstructor;
@@ -36,9 +38,6 @@ public class CommentEsSyncService {
     /** 全量同步每批条数（控制单次 bulk 大小） */
     private static final int PAGE_SIZE = 100;
 
-    /** 评论状态：对外可见（创建即生效，仅此状态进入索引） */
-    private static final int STATUS_APPROVED = 2;
-
     /** 失败原因最大长度（对齐 blog_es_sync_task.last_error 列宽 500） */
     private static final int MAX_ERROR_LENGTH = 500;
 
@@ -53,11 +52,11 @@ public class CommentEsSyncService {
      */
     public void fullSync() {
         long total = commentMapper.selectCount(new LambdaQueryWrapper<Comment>()
-                .eq(Comment::getStatus, STATUS_APPROVED));
+                .eq(Comment::getStatus, CommentStatus.APPROVED));
         long pages = (total + PAGE_SIZE - 1) / PAGE_SIZE;
         for (int page = 1; page <= pages; page++) {
             IPage<Comment> result = commentMapper.selectPage(new Page<>(page, PAGE_SIZE),
-                    new LambdaQueryWrapper<Comment>().eq(Comment::getStatus, STATUS_APPROVED));
+                    new LambdaQueryWrapper<Comment>().eq(Comment::getStatus, CommentStatus.APPROVED));
             List<IndexQuery> queries = result.getRecords().stream()
                     .map(this::toIndexQuery)
                     .toList();
@@ -80,7 +79,7 @@ public class CommentEsSyncService {
     public void syncComment(Long commentId) {
         try {
             Comment comment = commentMapper.selectById(commentId);
-            if (comment == null || !Objects.equals(STATUS_APPROVED, comment.getStatus())) {
+            if (comment == null || !Objects.equals(CommentStatus.APPROVED, comment.getStatus())) {
                 // 已删除或非对外可见状态：从索引移除，保证搜索结果不再出现未公开评论
                 esOperations.delete(commentId.toString(),
                         esOperations.indexOps(CommentIndex.class).getIndexCoordinates());
@@ -120,7 +119,7 @@ public class CommentEsSyncService {
         task.setBizType("comment");
         task.setBizId(bizId);
         task.setAction(action);
-        task.setSyncStatus(0);
+        task.setSyncStatus(SyncStatus.PENDING);
         task.setRetryCount(0);
         task.setLastError(StringUtils.hasText(message) ? truncate(message, MAX_ERROR_LENGTH) : "unknown");
         task.setCreateTime(LocalDateTime.now());
@@ -151,7 +150,7 @@ public class CommentEsSyncService {
         index.setUserId(comment.getUserId());
         index.setNickname(comment.getNickname());
         index.setContent(comment.getContent());
-        index.setStatus(comment.getStatus());
+        index.setStatus(comment.getStatus().getCode());
         index.setCreateTime(comment.getCreateTime());
         return index;
     }

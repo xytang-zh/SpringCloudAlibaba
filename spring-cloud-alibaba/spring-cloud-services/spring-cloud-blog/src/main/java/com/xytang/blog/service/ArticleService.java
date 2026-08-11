@@ -129,4 +129,22 @@ public interface ArticleService {
      * @return true=本次已收藏，false=本次已取消
      */
     boolean toggleFavorite(Long articleId, Long userId);
+
+    /**
+     * 精选/取消精选（幂等，作者本人或管理员）：已精选则取消，未精选则置为精选。
+     *
+     * @param articleId 文章 ID
+     * @param userId    当前用户
+     * @return true=本次已精选，false=本次已取消精选
+     */
+    boolean toggleFeature(Long articleId, Long userId);
+
+    /**
+     * 隐藏/取消隐藏（幂等，作者本人或管理员）：隐藏文章退出公开浏览与搜索。
+     *
+     * @param articleId 文章 ID
+     * @param userId    当前用户
+     * @return true=本次已隐藏，false=本次已取消隐藏
+     */
+    boolean toggleHide(Long articleId, Long userId);
 }

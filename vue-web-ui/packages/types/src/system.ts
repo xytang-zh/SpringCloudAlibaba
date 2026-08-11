@@ -24,8 +24,10 @@ export interface UserVO {
   roleId?: string
   /** 角色码（如 super_admin/admin/user） */
   roleCode?: string
-  /** 账号状态：1=正常 2=禁用 */
-  status: number
+  /** 账号状态（字符码：TO_BE_ACTIVATED/NORMAL/DISABLE/LOCK/DELETED） */
+  status: string
+  /** 账号状态文本（如：待激活/正常/禁用） */
+  statusText?: string
   /** 最近登录时间 */
   lastLoginTime?: string
   /** 最近登录 IP */
@@ -68,10 +70,12 @@ export interface UserUpdateDTO {
   phone?: string
   /** 个人简介 */
   bio?: string
+  /** 头像 URL */
+  avatar?: string
   /** 角色 ID（单角色，null 表示不修改角色） */
   roleId?: string
-  /** 账号状态：1=正常 2=禁用 */
-  status?: number
+  /** 账号状态（字符码：NORMAL/DISABLE/DELETED） */
+  status?: string
   /** 乐观锁版本号（防止并发覆盖更新） */
   version?: number
 }
@@ -88,8 +92,8 @@ export interface UserPageQuery {
   nickname?: string
   /** 关键字：模糊匹配用户名/昵称（兼容旧调用） */
   keyword?: string
-  /** 账号状态过滤 */
-  status?: number
+  /** 账号状态过滤（字符码：NORMAL/DISABLE 等） */
+  status?: string
   /** 角色 ID 过滤 */
   roleId?: number
   /** 排序字段（如 create_time_desc） */
@@ -120,8 +124,10 @@ export interface RoleVO {
   name: string
   /** 权限等级（999=超级管理员 99=管理员 10=用户；高等级包含低等级权限） */
   permissionLevel?: number
-  /** 状态：1=正常 0=停用 */
-  status?: number
+  /** 状态（字符码：NORMAL/DISABLE） */
+  status?: string
+  /** 状态文本（如：正常/禁用） */
+  statusText?: string
   /** 备注 */
   remark?: string
 }
@@ -149,10 +155,14 @@ export interface MenuVO {
   icon?: string | null
   /** 排序号（越小越靠前） */
   sort?: number
-  /** 是否可见：1=显示 0=隐藏 */
-  visible?: number
-  /** 状态（2=正常） */
-  status?: number
+  /** 是否可见（字符码：SHOW/HIDE） */
+  visible?: string
+  /** 可见性文本（如：显示/隐藏） */
+  visibleText?: string
+  /** 状态（字符码：NORMAL/DISABLE） */
+  status?: string
+  /** 状态文本（如：正常/禁用） */
+  statusText?: string
   /** 子菜单 */
   children?: MenuVO[]
 }

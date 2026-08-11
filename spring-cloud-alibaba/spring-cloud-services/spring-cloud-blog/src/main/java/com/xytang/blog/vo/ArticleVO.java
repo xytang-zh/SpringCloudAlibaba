@@ -32,8 +32,11 @@ public class ArticleVO implements Serializable {
     @Schema(description = "作者 ID")
     private String authorId;
 
-    @Schema(description = "状态：1=草稿 3=已发布（无审核，发布即公开）")
-    private Integer status;
+    @Schema(description = "状态（字符码：DRAFT/PENDING/PUBLISHED/REJECTED）")
+    private String status;
+
+    @Schema(description = "状态文本（如：草稿/已发布）")
+    private String statusText;
 
     @Schema(description = "阅读量")
     private Long views;
@@ -49,4 +52,10 @@ public class ArticleVO implements Serializable {
 
     @Schema(description = "发布时间")
     private LocalDateTime publishTime;
+
+    @Schema(description = "是否精选（运营位标记）")
+    private Boolean featured;
+
+    @Schema(description = "是否隐藏（隐藏文章退出公开浏览与搜索）")
+    private Boolean hidden;
 }

@@ -1,5 +1,6 @@
 package com.xytang.system.dto;
 
+import com.xytang.system.enums.UserStatus;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -38,11 +39,15 @@ public class UserUpdateDTO implements Serializable {
     @Size(max = 512, message = "个人简介长度不能超过 512")
     private String bio;
 
+    /** 头像 URL（可选，个人资料页上传后由前端提交） */
+    @Size(max = 512, message = "头像 URL 长度不能超过 512")
+    private String avatar;
+
     /** 角色 ID（可选，单角色；null 表示不修改角色） */
     private Long roleId;
 
-    /** 状态（可选，2=正常 3=禁用 5=已删除） */
-    private Integer status;
+    /** 状态（可选，UserStatus 枚举：NORMAL/DISABLE/DELETED） */
+    private UserStatus status;
 
     /** 乐观锁版本号（可选，用于并发控制） */
     private Integer version;

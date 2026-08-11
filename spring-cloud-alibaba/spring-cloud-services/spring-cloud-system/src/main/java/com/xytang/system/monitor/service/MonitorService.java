@@ -1,6 +1,7 @@
 package com.xytang.system.monitor.service;
 
 import com.xytang.common.core.response.PageResult;
+import com.xytang.system.enums.AlertStatus;
 import com.xytang.system.monitor.dto.AlertRuleCreateDTO;
 import com.xytang.system.monitor.dto.AlertRuleUpdateDTO;
 import com.xytang.system.monitor.vo.AlertRuleVO;
@@ -45,7 +46,7 @@ public interface MonitorService {
      * @param status 状态过滤（可空：1=告警中 2=已恢复）
      * @return 告警分页结果
      */
-    PageResult<AlertVO> pageAlerts(int page, int size, Integer status);
+    PageResult<AlertVO> pageAlerts(int page, int size, AlertStatus status);
 
     /**
      * 告警规则列表。

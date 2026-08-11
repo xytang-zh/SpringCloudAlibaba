@@ -1,6 +1,7 @@
 package com.xytang.system.monitor.evaluator;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.xytang.system.enums.AlertStatus;
 import com.xytang.system.monitor.entity.MonitorAlert;
 import com.xytang.system.monitor.entity.MonitorAlertRule;
 import com.xytang.system.monitor.entity.MonitorMetric;
@@ -24,10 +25,6 @@ import java.util.List;
 @Component
 public class AlertEvaluator {
 
-    /** 告警状态：告警中 */
-    private static final int STATUS_ACTIVE = 1;
-    /** 告警状态：已恢复 */
-    private static final int STATUS_RECOVERED = 2;
     /** 规则启用值 */
     private static final int ENABLED = 1;
     /** 查询最多返回一条的 SQL 后缀 */
@@ -100,7 +97,7 @@ public class AlertEvaluator {
         alert.setMetricValue(metric.getMetricValue());
         alert.setThreshold(rule.getThreshold());
         alert.setLevel(rule.getLevel());
-        alert.setStatus(STATUS_ACTIVE);
+        alert.setStatus(AlertStatus.ACTIVE);
         alert.setAlertTime(now);
         alertMapper.insert(alert);
         log.warn("监控告警触发: 规则[{}] 节点[{}] 指标[{}] 当前值 {} 阈值 {}",
@@ -121,7 +118,7 @@ public class AlertEvaluator {
         if (active == null) {
             return;
         }
-        active.setStatus(STATUS_RECOVERED);
+        active.setStatus(AlertStatus.RECOVERED);
         active.setRecoverTime(now);
         alertMapper.updateById(active);
         log.info("监控告警恢复: 规则[{}] 节点[{}] 指标[{}]", rule.getRuleName(), nodeKey, rule.getMetricKey());
@@ -139,7 +136,7 @@ public class AlertEvaluator {
             new LambdaQueryWrapper<MonitorAlert>()
                 .eq(MonitorAlert::getRuleId, ruleId)
                 .eq(MonitorAlert::getNodeKey, nodeKey)
-                .eq(MonitorAlert::getStatus, STATUS_ACTIVE)
+                .eq(MonitorAlert::getStatus, AlertStatus.ACTIVE)
                 .last(LAST_LIMIT_ONE));
     }
 

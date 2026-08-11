@@ -5,6 +5,7 @@ import cn.dev33.satoken.stp.parameter.SaLoginParameter;
 import com.xytang.auth.dto.LoginDTO;
 import com.xytang.auth.dto.RegisterDTO;
 import com.xytang.auth.entity.AuthUser;
+import com.xytang.auth.enums.UserStatus;
 import com.xytang.auth.mapper.AuthUserMapper;
 import com.xytang.auth.service.CaptchaService;
 import com.xytang.auth.service.LoginRiskService;
@@ -111,7 +112,7 @@ class AuthServiceImplTest {
     @Test
     void loginSuccessShouldReturnLoginVo() {
         LoginDTO dto = buildLoginDto();
-        AuthUser user = buildUser(1L, CommonConstants.STATUS_NORMAL,
+        AuthUser user = buildUser(1L, UserStatus.NORMAL,
                 "$argon2id$v=19$m=16384,t=3,p=2$+27WTLFAqxSTRl5oyRAIjw$FDm+vGxZbK72A/m7fGobGmU6Kgg6RsyuHLHJnwyfXzc");
 
         when(captchaService.verify(CAPTCHA_KEY, CAPTCHA_CODE)).thenReturn(true);
@@ -159,7 +160,7 @@ class AuthServiceImplTest {
     @Test
     void loginPasswordMismatchShouldThrowAuthException() {
         LoginDTO dto = buildLoginDto();
-        AuthUser user = buildUser(1L, CommonConstants.STATUS_NORMAL,
+        AuthUser user = buildUser(1L, UserStatus.NORMAL,
                 "$argon2id$v=19$m=16384,t=3,p=2$+27WTLFAqxSTRl5oyRAIjw$FDm+vGxZbK72A/m7fGobGmU6Kgg6RsyuHLHJnwyfXzc");
 
         when(captchaService.verify(CAPTCHA_KEY, CAPTCHA_CODE)).thenReturn(true);
@@ -177,7 +178,7 @@ class AuthServiceImplTest {
     @Test
     void loginDisabledUserShouldThrowAuthException() {
         LoginDTO dto = buildLoginDto();
-        AuthUser user = buildUser(1L, CommonConstants.STATUS_DISABLED,
+        AuthUser user = buildUser(1L, UserStatus.DISABLE,
                 "$argon2id$v=19$m=16384,t=3,p=2$+27WTLFAqxSTRl5oyRAIjw$FDm+vGxZbK72A/m7fGobGmU6Kgg6RsyuHLHJnwyfXzc");
 
         when(captchaService.verify(CAPTCHA_KEY, CAPTCHA_CODE)).thenReturn(true);
@@ -197,7 +198,7 @@ class AuthServiceImplTest {
         LoginDTO dto = buildLoginDto();
         dto.setAccount("root");
         dto.setPassword("Abcd1234");
-        AuthUser root = buildUser(ROOT_USER_ID, CommonConstants.STATUS_NORMAL, "hashed-root");
+        AuthUser root = buildUser(ROOT_USER_ID, UserStatus.NORMAL, "hashed-root");
         root.setUsername("root");
         when(captchaService.verify(CAPTCHA_KEY, CAPTCHA_CODE)).thenReturn(true);
         when(authUserMapper.selectOne(any())).thenReturn(root);
@@ -222,7 +223,7 @@ class AuthServiceImplTest {
         LoginDTO dto = buildLoginDto();
         dto.setAccount("root");
         dto.setPassword("WrongPass9");
-        AuthUser root = buildUser(ROOT_USER_ID, CommonConstants.STATUS_NORMAL, "hashed-root");
+        AuthUser root = buildUser(ROOT_USER_ID, UserStatus.NORMAL, "hashed-root");
         root.setUsername("root");
         when(captchaService.verify(CAPTCHA_KEY, CAPTCHA_CODE)).thenReturn(true);
         when(authUserMapper.selectOne(any())).thenReturn(root);
@@ -264,7 +265,7 @@ class AuthServiceImplTest {
     @Test
     void registerDuplicateAccountShouldThrowAuthException() {
         RegisterDTO dto = buildRegisterDto();
-        when(authUserMapper.selectOne(any())).thenReturn(buildUser(2L, CommonConstants.STATUS_NORMAL, "hashed"));
+        when(authUserMapper.selectOne(any())).thenReturn(buildUser(2L, UserStatus.NORMAL, "hashed"));
 
         AuthException ex = assertThrows(AuthException.class,
                 () -> authService.register(dto, "127.0.0.1", "Mozilla/5.0"));
@@ -318,7 +319,7 @@ class AuthServiceImplTest {
         return dto;
     }
 
-    private AuthUser buildUser(Long id, Integer status, String passwordHash) {
+    private AuthUser buildUser(Long id, UserStatus status, String passwordHash) {
         AuthUser user = new AuthUser();
         user.setId(id);
         user.setUsername(ACCOUNT);

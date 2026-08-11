@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 数据统计页（管理员）：用户数/当前在线数/新增文章数（可按时间范围），默认当天。
- * - getStatsSummary 为接口约定先行（后端实现后生效），未实现时数据为 0 占位
+ * - 用户维度统计走 getStatsSummary（后端已实现）
  * - 保留现有文章统计卡片（articleStats）
  */
 import { onMounted, ref } from 'vue'
@@ -11,7 +11,7 @@ type Range = 'today' | '7d' | '30d'
 /** 当前时间范围：today=当天 7d=近7天 30d=近30天 */
 const range = ref<Range>('today')
 
-/** 用户维度统计（约定接口，未实现时占位） */
+/** 用户维度统计（后端返回，未加载时占位 0） */
 const summary = ref<{ userCount: number; onlineCount: number; newArticleCount: number }>({
   userCount: 0,
   onlineCount: 0,
@@ -51,12 +51,15 @@ const articleCards = [
   { key: 'totalFavorites', label: '总收藏', color: 'text-sky-600' }
 ] as const
 
-/** 时间范围切换：重新拉取用户统计 */
-async function loadSummary() {
+/** 时间范围切换：更新 range 并重新拉取用户统计；加载失败保持占位 0 不阻断页面 */
+async function loadSummary(next?: Range) {
+  if (next) {
+    range.value = next
+  }
   try {
     summary.value = await userApi.getStatsSummary(range.value)
   } catch {
-    // 约定接口未实现时保持占位 0，不阻断页面
+    // 统计接口异常时保持占位 0，不阻断页面其余内容
   }
 }
 

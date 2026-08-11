@@ -7,7 +7,7 @@ import { computed, h, onMounted, reactive, ref } from 'vue'
 import { NAvatar, NButton, NModal, NPopconfirm, NTag } from 'naive-ui'
 import { createDiscreteApi } from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
-import { roleApi, userApi } from '@sca/api'
+import { enumApi, roleApi, userApi } from '@sca/api'
 import type { RoleEntity, UserCreateDTO, UserVO } from '@sca/types'
 
 const { message } = createDiscreteApi(['message'])
@@ -16,27 +16,24 @@ const { message } = createDiscreteApi(['message'])
 const users = ref<UserVO[]>([])
 /** 加载中标识 */
 const loading = ref(false)
-/** 查询条件：账号/昵称模糊 + 状态过滤 */
-const query = reactive({ username: '', nickname: '', status: null as number | null })
+/** 查询条件：账号/昵称模糊 + 状态过滤（状态为枚举字符码，如 NORMAL/DISABLE） */
+const query = reactive({ username: '', nickname: '', status: null as string | null })
 /** 表格分页状态（远程分页） */
 const pagination = reactive({ page: 1, pageSize: 10, itemCount: 0, showSizePicker: false })
 
 /** 角色下拉数据（新增/修改表单用） */
 const roles = ref<RoleEntity[]>([])
 
-/** 状态过滤下拉选项（1=待激活 不参与过滤，仅展示） */
-const statusOptions = [
-  { label: '正常', value: 2 },
-  { label: '禁用', value: 3 },
-  { label: '锁定', value: 4 }
-]
+/** 状态过滤下拉选项（从枚举元数据接口动态拉取，避免硬编码） */
+const statusOptions = ref<{ label: string; value: string }[]>([])
 
-/** 状态展示映射：1=待激活 2=正常 3=禁用 4=锁定 */
-const statusTagMap: Record<number, { label: string; type: 'default' | 'success' | 'warning' | 'error' }> = {
-  1: { label: '待激活', type: 'warning' },
-  2: { label: '正常', type: 'success' },
-  3: { label: '禁用', type: 'error' },
-  4: { label: '锁定', type: 'error' }
+/** 状态展示 Tag 类型（按字符码映射，NORMAL 成功色、待激活警告色、其余错误色） */
+const statusTagType: Record<string, 'default' | 'success' | 'warning' | 'error'> = {
+  TO_BE_ACTIVATED: 'warning',
+  NORMAL: 'success',
+  DISABLE: 'error',
+  LOCK: 'error',
+  DELETED: 'error'
 }
 
 /** 是否处于锁定中：lock_until 非空且未过期（锁定判定以 auth 落库为准） */
@@ -264,11 +261,12 @@ const columns: DataTableColumns<UserVO> = [
     key: 'status',
     width: 90,
     render: (row) => {
-      const fallback = { label: '正常', type: 'success' as const }
-      const item = isLocked(row)
-        ? (statusTagMap[4] ?? fallback)
-        : (statusTagMap[row.status] ?? statusTagMap[2] ?? fallback)
-      return h(NTag, { size: 'small', type: item.type }, { default: () => item.label })
+      // 展示优先用后端冗余的 statusText；锁定态以 lockUntil 判定为准
+      const label = isLocked(row) ? '锁定' : (row.statusText ?? row.status ?? '-')
+      const type = isLocked(row)
+        ? (statusTagType.LOCK ?? 'default')
+        : (statusTagType[row.status] ?? 'default')
+      return h(NTag, { size: 'small', type }, { default: () => label })
     }
   },
   {
@@ -314,6 +312,16 @@ onMounted(async () => {
     roles.value = await roleApi.listRoles()
   } catch {
     // 角色拉取失败不阻断列表，新增/修改表单角色下拉为空
+  }
+  try {
+    // 状态筛选下拉从枚举元数据接口动态拉取（UserStatus），text 用 label
+    const enums = await enumApi.fetchSystemEnums()
+    statusOptions.value = enumApi.filterEnumsByType(enums, 'UserStatus').map((item) => ({
+      label: item.label,
+      value: item.code
+    }))
+  } catch {
+    // 枚举拉取失败不影响列表，下拉为空
   }
 })
 </script>

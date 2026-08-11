@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
+import com.xytang.system.enums.UserStatus;
 import lombok.Data;
 
 import java.io.Serial;
@@ -43,8 +44,8 @@ public class User implements Serializable {
     private Long roleId;
     /** 个人简介 */
     private String bio;
-    /** 状态（1=待激活 2=正常 3=禁用 4=锁定 5=已删除，见 CommonConstants） */
-    private Integer status;
+    /** 状态（UserStatus 枚举：TO_BE_ACTIVATED/NORMAL/DISABLE/LOCK/DELETED，存 VARCHAR 字符码） */
+    private UserStatus status;
     /** 登录失败计数（用于触发锁定） */
     private Integer failCount;
     /** 锁定截止时间（null 表示未锁定） */

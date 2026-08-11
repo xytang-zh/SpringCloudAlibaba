@@ -6,6 +6,7 @@ import com.xytang.common.core.response.R;
 import com.xytang.system.dto.UserCreateDTO;
 import com.xytang.system.dto.UserPageQuery;
 import com.xytang.system.dto.UserUpdateDTO;
+import com.xytang.system.enums.UserStatus;
 import com.xytang.system.service.UserService;
 import com.xytang.system.vo.UserVO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -44,6 +45,7 @@ public class UserController {
      */
     @Operation(summary = "用户分页查询")
     @GetMapping
+    @SaCheckPermission("system:user:manage")
     public R<PageResult<UserVO>> page(@Validated UserPageQuery query) {
         return R.ok(userService.page(query));
     }
@@ -57,6 +59,7 @@ public class UserController {
      */
     @Operation(summary = "用户详情")
     @GetMapping("/{id}")
+    @SaCheckPermission("system:user:manage")
     public R<UserVO> get(@PathVariable Long id) {
         return R.ok(userService.getDetail(id));
     }
@@ -70,6 +73,7 @@ public class UserController {
      */
     @Operation(summary = "新增用户")
     @PostMapping
+    @SaCheckPermission("system:user:manage")
     public R<Long> create(@Valid @RequestBody UserCreateDTO dto) {
         return R.ok(userService.create(dto));
     }
@@ -84,6 +88,7 @@ public class UserController {
      */
     @Operation(summary = "修改用户")
     @PutMapping("/{id}")
+    @SaCheckPermission("system:user:manage")
     public R<Void> update(@PathVariable Long id, @Valid @RequestBody UserUpdateDTO dto) {
         dto.setId(id);
         userService.update(dto);
@@ -100,6 +105,7 @@ public class UserController {
      */
     @Operation(summary = "重置密码")
     @PatchMapping("/{id}/password")
+    @SaCheckPermission("system:user:manage")
     public R<Void> resetPassword(@PathVariable Long id, @RequestParam String newPassword) {
         userService.resetPassword(id, newPassword);
         return R.ok();
@@ -109,13 +115,14 @@ public class UserController {
      * 启用/禁用用户。
      *
      * @param id     用户 ID
-     * @param status 目标状态：1=正常 0=禁用
+     * @param status 目标状态（UserStatus 枚举：NORMAL/DISABLE/DELETED）
      * @return 统一成功响应（无数据）
      * @throws LastSuperAdminException 禁用最后一个超管时抛出
      */
     @Operation(summary = "启用/禁用用户")
     @PatchMapping("/{id}/status")
-    public R<Void> changeStatus(@PathVariable Long id, @RequestParam Integer status) {
+    @SaCheckPermission("system:user:manage")
+    public R<Void> changeStatus(@PathVariable Long id, @RequestParam UserStatus status) {
         userService.changeStatus(id, status);
         return R.ok();
     }
@@ -144,8 +151,24 @@ public class UserController {
      */
     @Operation(summary = "删除用户（软删除）")
     @DeleteMapping("/{id}")
+    @SaCheckPermission("system:user:manage")
     public R<Void> delete(@PathVariable Long id) {
         userService.delete(id);
+        return R.ok();
+    }
+
+    /**
+     * 踢用户下线（管理员）：注销目标用户全部登录态，其下一次请求返回登录态失效。
+     *
+     * @param id 用户 ID
+     * @return 统一成功响应（无数据）
+     * @throws UserNotFoundException 用户不存在时抛出
+     */
+    @Operation(summary = "踢用户下线")
+    @PostMapping("/{id}/kickout")
+    @SaCheckPermission("system:user:manage")
+    public R<Void> kickout(@PathVariable Long id) {
+        userService.kickout(id);
         return R.ok();
     }
 }

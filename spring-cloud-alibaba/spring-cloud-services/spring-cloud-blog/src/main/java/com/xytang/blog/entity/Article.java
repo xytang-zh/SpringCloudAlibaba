@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
+import com.xytang.blog.enums.ArticleStatus;
 import lombok.Data;
 
 import java.io.Serial;
@@ -34,8 +35,8 @@ public class Article implements Serializable {
     /** Markdown 正文 */
     private String contentMd;
 
-    /** 状态：1=草稿 3=已发布（无审核环节） */
-    private Integer status;
+    /** 状态（ArticleStatus 枚举：DRAFT/PENDING/PUBLISHED/REJECTED，存 VARCHAR 字符码） */
+    private ArticleStatus status;
 
     /** 作者 ID */
     private Long authorId;
@@ -74,4 +75,10 @@ public class Article implements Serializable {
     /** 逻辑删除标记：0=未删 1=已删 */
     @TableLogic
     private Integer deleted;
+
+    /** 是否精选：0=否 1=是（运营位标记，列表/详情展示） */
+    private Integer isFeatured;
+
+    /** 是否隐藏：0=否 1=是（隐藏文章退出公开浏览与搜索，仅作者/管理员可见） */
+    private Integer isHidden;
 }

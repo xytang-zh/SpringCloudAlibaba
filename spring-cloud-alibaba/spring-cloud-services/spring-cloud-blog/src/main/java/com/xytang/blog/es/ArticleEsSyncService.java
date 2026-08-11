@@ -7,6 +7,8 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.xytang.blog.entity.Article;
 import com.xytang.blog.entity.ArticleEsSyncTask;
+import com.xytang.blog.enums.ArticleStatus;
+import com.xytang.blog.enums.SyncStatus;
 import com.xytang.blog.mapper.ArticleMapper;
 import com.xytang.blog.mapper.ArticleEsSyncTaskMapper;
 import com.xytang.blog.util.MarkdownTextUtil;
@@ -37,9 +39,6 @@ public class ArticleEsSyncService {
     /** 全量同步每批条数（控制单次 bulk 大小，避免大页拖垮内存与 ES） */
     private static final int PAGE_SIZE = 100;
 
-    /** 文章状态：已发布（仅此状态进入索引） */
-    private static final int STATUS_PUBLISHED = 3;
-
     /** 失败原因最大长度（对齐 blog_es_sync_task.last_error 列宽 500） */
     private static final int MAX_ERROR_LENGTH = 500;
 
@@ -53,12 +52,11 @@ public class ArticleEsSyncService {
      * <p>幂等：按文章 id 覆盖写，重复执行不产生重复文档；适合首次部署灌入与手动重建。</p>
      */
     public void fullSync() {
-        long total = articleMapper.selectCount(new LambdaQueryWrapper<Article>()
-                .eq(Article::getStatus, STATUS_PUBLISHED));
+        // 仅灌入已发布且未隐藏的文章；隐藏文章由 syncArticle 从索引移除，搜索侧自然不含
+        long total = articleMapper.selectCount(publishedVisibleWrapper());
         long pages = (total + PAGE_SIZE - 1) / PAGE_SIZE;
         for (int page = 1; page <= pages; page++) {
-            IPage<Article> result = articleMapper.selectPage(new Page<>(page, PAGE_SIZE),
-                    new LambdaQueryWrapper<Article>().eq(Article::getStatus, STATUS_PUBLISHED));
+            IPage<Article> result = articleMapper.selectPage(new Page<>(page, PAGE_SIZE), publishedVisibleWrapper());
             List<IndexQuery> queries = result.getRecords().stream()
                     .map(this::toIndexQuery)
                     .toList();
@@ -81,8 +79,9 @@ public class ArticleEsSyncService {
     public void syncArticle(Long articleId) {
         try {
             Article article = articleMapper.selectById(articleId);
-            if (article == null || !Objects.equals(STATUS_PUBLISHED, article.getStatus())) {
-                // 已删除或非发布状态：从索引移除，保证搜索结果不再出现未公开内容
+            if (article == null || !Objects.equals(ArticleStatus.PUBLISHED, article.getStatus())
+                    || isHidden(article)) {
+                // 已删除/非发布/隐藏：从索引移除，保证搜索结果不再出现未公开内容
                 esOperations.delete(articleId.toString(),
                         esOperations.indexOps(ArticleIndex.class).getIndexCoordinates());
                 return;
@@ -121,7 +120,7 @@ public class ArticleEsSyncService {
         task.setBizType("article");
         task.setBizId(bizId);
         task.setAction(action);
-        task.setSyncStatus(0);
+        task.setSyncStatus(SyncStatus.PENDING);
         task.setRetryCount(0);
         task.setLastError(StringUtils.hasText(message) ? truncate(message, MAX_ERROR_LENGTH) : "unknown");
         task.setCreateTime(LocalDateTime.now());
@@ -143,6 +142,18 @@ public class ArticleEsSyncService {
                 .build();
     }
 
+    // 已发布且未隐藏文章的查询条件（全量同步用，隐藏文章不进索引）
+    private LambdaQueryWrapper<Article> publishedVisibleWrapper() {
+        return new LambdaQueryWrapper<Article>()
+                .eq(Article::getStatus, ArticleStatus.PUBLISHED)
+                .eq(Article::getIsHidden, 0);
+    }
+
+    // 是否隐藏（null 视为否）
+    private boolean isHidden(Article article) {
+        return article.getIsHidden() != null && article.getIsHidden() == 1;
+    }
+
     // Article 实体 → 索引文档（字段对齐 blog_article，正文取 Markdown 纯文本分词）
     private ArticleIndex toArticleIndex(Article article) {
         ArticleIndex index = new ArticleIndex();
@@ -150,7 +161,7 @@ public class ArticleEsSyncService {
         index.setTitle(article.getTitle());
         index.setContent(MarkdownTextUtil.plainText(article.getContentMd()));
         index.setAuthorId(article.getAuthorId());
-        index.setStatus(article.getStatus());
+        index.setStatus(article.getStatus().getCode());
         index.setViews(article.getViews());
         index.setLikes(article.getLikes());
         index.setFavorites(article.getFavorites());

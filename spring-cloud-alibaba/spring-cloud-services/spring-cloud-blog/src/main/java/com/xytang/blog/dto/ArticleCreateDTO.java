@@ -1,5 +1,6 @@
 package com.xytang.blog.dto;
 
+import com.xytang.blog.enums.ArticleStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -34,6 +35,6 @@ public class ArticleCreateDTO implements Serializable {
     @Schema(description = "封面图 URL")
     private String coverImage;
 
-    @Schema(description = "状态：1=草稿 3=发布（默认发布）", defaultValue = "3")
-    private Integer status;
+    @Schema(description = "状态（ArticleStatus 枚举：DRAFT/PUBLISHED，默认 PUBLISHED）", defaultValue = "PUBLISHED")
+    private ArticleStatus status;
 }

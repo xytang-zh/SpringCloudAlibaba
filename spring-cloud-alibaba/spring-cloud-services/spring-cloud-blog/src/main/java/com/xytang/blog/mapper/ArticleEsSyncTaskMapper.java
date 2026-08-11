@@ -23,7 +23,7 @@ public interface ArticleEsSyncTaskMapper extends BaseMapper<ArticleEsSyncTask> {
      * @param limit 单批处理上限
      * @return 待重试记录列表
      */
-    @Select("SELECT * FROM blog_es_sync_task WHERE sync_status IN (0, 2) AND retry_count < 5 "
+    @Select("SELECT * FROM blog_es_sync_task WHERE sync_status IN ('PENDING', 'FAILED') AND retry_count < 5 "
             + "ORDER BY create_time ASC LIMIT #{limit}")
     List<ArticleEsSyncTask> selectPendingRetry(@Param("limit") int limit);
 

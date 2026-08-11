@@ -3,6 +3,7 @@ package com.xytang.system.monitor.controller;
 import cn.dev33.satoken.annotation.SaCheckRole;
 import com.xytang.common.core.response.PageResult;
 import com.xytang.common.core.response.R;
+import com.xytang.system.enums.AlertStatus;
 import com.xytang.system.monitor.dto.AlertRuleCreateDTO;
 import com.xytang.system.monitor.dto.AlertRuleUpdateDTO;
 import com.xytang.system.monitor.service.MonitorService;
@@ -77,7 +78,7 @@ public class MonitorController {
      *
      * @param page   页码
      * @param size   每页条数
-     * @param status 状态过滤（1=告警中 2=已恢复，可空）
+     * @param status 状态过滤（ACTIVE=告警中 RECOVERED=已恢复，可空）
      * @return 告警分页
      */
     @SaCheckRole("admin")
@@ -86,7 +87,7 @@ public class MonitorController {
     public R<PageResult<AlertVO>> alerts(
             @Parameter(description = "页码") @RequestParam(defaultValue = "1") int page,
             @Parameter(description = "每页条数") @RequestParam(defaultValue = "10") int size,
-            @Parameter(description = "状态过滤：1=告警中 2=已恢复") @RequestParam(required = false) Integer status) {
+            @Parameter(description = "状态过滤：ACTIVE/RECOVERED") @RequestParam(required = false) AlertStatus status) {
         return R.ok(monitorService.pageAlerts(page, size, status));
     }
 

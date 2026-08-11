@@ -90,8 +90,10 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements Me
                 .perms(menu.getPerms())
                 .icon(menu.getIcon())
                 .sort(menu.getSort())
-                .visible(menu.getVisible())
-                .status(menu.getStatus())
+                .visible(menu.getVisible().getCode())
+                .visibleText(menu.getVisible().getDesc())
+                .status(menu.getStatus().getCode())
+                .statusText(menu.getStatus().getDesc())
                 .build();
     }
 }

@@ -17,8 +17,10 @@
             comments,
             publish_time AS publishTime
         FROM blog_article
-        WHERE deleted = 0 AND status = 3
+        WHERE deleted = 0 AND status = 'PUBLISHED' AND is_hidden = 0
         <!-- 关注作者过滤：传入作者 ID 集合时仅返回这些作者的文章 -->
+        <!-- 说明：status 存 VARCHAR 字符码（枚举化变更 enum-typed-status-fields），故用 'PUBLISHED' 而非数字；
+             is_hidden=0 排除隐藏文章（变更 complete-missing-interfaces） -->
         <if test="authorIds != null and authorIds.size() > 0">
             AND author_id IN
             <foreach collection="authorIds" item="aid" open="(" separator="," close=")">

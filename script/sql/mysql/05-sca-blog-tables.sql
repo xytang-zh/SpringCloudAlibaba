@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS blog_article (
     id           BIGINT          NOT NULL                          COMMENT '主键 ID（雪花 ID）',
     title        VARCHAR(128)    NOT NULL                          COMMENT '标题',
     content_md   MEDIUMTEXT      NOT NULL                          COMMENT 'Markdown 正文',
-    status       SMALLINT        NOT NULL DEFAULT 1                COMMENT '状态：1=草稿 2=待审核 3=已发布 4=已驳回',
+    status       VARCHAR(16)     NOT NULL DEFAULT 'DRAFT'           COMMENT '状态：DRAFT=草稿 PENDING=待审核 PUBLISHED=已发布 REJECTED=已驳回',
     author_id    BIGINT          NOT NULL                          COMMENT '作者 ID（system_user.id，逻辑引用）',
     slug         VARCHAR(255)    NULL                              COMMENT 'URL 友好标识（唯一）',
     cover_image  VARCHAR(255)    NULL                              COMMENT '封面图 URL',
@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS blog_article (
     update_time  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '更新时间',
     version      INT             NOT NULL DEFAULT 0                COMMENT '乐观锁版本号',
     deleted      SMALLINT        NOT NULL DEFAULT 0                COMMENT '逻辑删除：0=未删 1=已删',
+    is_featured  SMALLINT        NOT NULL DEFAULT 0                COMMENT '是否精选：0=否 1=是（运营位标记，列表/详情展示）',
+    is_hidden    SMALLINT        NOT NULL DEFAULT 0                COMMENT '是否隐藏：0=否 1=是（隐藏文章退出公开浏览与搜索，仅作者/管理员可见）',
     PRIMARY KEY (id),
     UNIQUE KEY uk_article_slug (slug),
     KEY idx_article_status_publish (status, publish_time),
@@ -104,7 +106,7 @@ CREATE TABLE IF NOT EXISTS blog_es_sync_task (
     biz_type    VARCHAR(20)  NOT NULL                          COMMENT '业务类型：article / comment',
     biz_id      BIGINT       NOT NULL                          COMMENT '业务主键（文章 ID）',
     action      VARCHAR(10)  NOT NULL                          COMMENT '动作：CREATE / UPDATE / DELETE',
-    sync_status TINYINT      NOT NULL DEFAULT 0                COMMENT '同步状态：0=pending 1=success 2=failed',
+    sync_status VARCHAR(16)  NOT NULL DEFAULT 'PENDING'         COMMENT '同步状态：PENDING=待同步 SUCCESS=已同步 FAILED=同步失败',
     retry_count INT          NOT NULL DEFAULT 0                COMMENT '重试次数',
     last_error  VARCHAR(500) NULL                              COMMENT '最近一次失败原因',
     create_time DATETIME     NOT NULL                          COMMENT '创建时间',
@@ -113,3 +115,30 @@ CREATE TABLE IF NOT EXISTS blog_es_sync_task (
     KEY idx_sync_status_time (sync_status, create_time),
     KEY idx_sync_biz (biz_type, biz_id)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT '文章 ES 同步任务表（本地消息表兜底）';
+
+-- ============================================================
+-- 状态字段枚举化迁移 SQL（变更 enum-typed-status-fields，已初始化环境重放后需手动执行）：
+-- ALTER TABLE blog_article MODIFY status VARCHAR(16) NOT NULL DEFAULT 'DRAFT' COMMENT '状态：DRAFT=草稿 PENDING=待审核 PUBLISHED=已发布 REJECTED=已驳回';
+-- UPDATE blog_article SET status = CASE status WHEN '1' THEN 'DRAFT' WHEN '2' THEN 'PENDING' WHEN '3' THEN 'PUBLISHED' WHEN '4' THEN 'REJECTED' END;
+-- ALTER TABLE blog_es_sync_task MODIFY sync_status VARCHAR(16) NOT NULL DEFAULT 'PENDING' COMMENT '同步状态：PENDING=待同步 SUCCESS=已同步 FAILED=同步失败';
+-- UPDATE blog_es_sync_task SET sync_status = CASE sync_status WHEN '0' THEN 'PENDING' WHEN '1' THEN 'SUCCESS' WHEN '2' THEN 'FAILED' END;
+-- （注意：UPDATE 需在 ALTER 之后执行，且先于新代码发布）
+
+-- 精选/隐藏字段迁移（变更 complete-missing-interfaces，已初始化环境重放后需手动执行）：
+-- blog_article 新增 is_featured/is_hidden 两列（幂等：列已存在则跳过，MySQL 8 无 ADD COLUMN IF NOT EXISTS，用存储过程判断）
+-- DELIMITER $$
+-- DROP PROCEDURE IF EXISTS add_article_flag_cols $$
+-- CREATE PROCEDURE add_article_flag_cols()
+-- BEGIN
+--     IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'blog_article' AND COLUMN_NAME = 'is_featured') THEN
+--         ALTER TABLE blog_article ADD COLUMN is_featured SMALLINT NOT NULL DEFAULT 0 COMMENT '是否精选：0=否 1=是（运营位标记，列表/详情展示）';
+--     END IF;
+--     IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'blog_article' AND COLUMN_NAME = 'is_hidden') THEN
+--         ALTER TABLE blog_article ADD COLUMN is_hidden SMALLINT NOT NULL DEFAULT 0 COMMENT '是否隐藏：0=否 1=是（隐藏文章退出公开浏览与搜索，仅作者/管理员可见）';
+--     END IF;
+-- END $$
+-- DELIMITER ;
+-- CALL add_article_flag_cols();
+-- DROP PROCEDURE add_article_flag_cols;
+-- （注意：新代码发布前需先执行上述迁移，保证 blog_article 含两列；07-sca-seed.sql 的 INSERT 未指定这两列，走 DEFAULT 0）
+-- ============================================================

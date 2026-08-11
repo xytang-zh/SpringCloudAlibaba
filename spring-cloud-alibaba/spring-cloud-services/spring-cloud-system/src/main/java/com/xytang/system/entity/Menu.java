@@ -7,7 +7,9 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
+import com.xytang.system.enums.CommonStatus;
 import com.xytang.system.enums.MenuType;
+import com.xytang.system.enums.MenuVisible;
 import lombok.Data;
 
 import java.io.Serial;
@@ -44,10 +46,10 @@ public class Menu implements Serializable {
     private String icon;
     /** 排序号（越小越靠前） */
     private Integer sort;
-    /** 是否可见（1=显示 0=隐藏） */
-    private Integer visible;
-    /** 状态（2=正常 3=禁用，见 CommonConstants） */
-    private Integer status;
+    /** 是否可见（MenuVisible 枚举：SHOW/HIDE，存 VARCHAR 字符码） */
+    private MenuVisible visible;
+    /** 状态（CommonStatus 枚举：NORMAL/DISABLE，存 VARCHAR 字符码） */
+    private CommonStatus status;
 
     /** 创建人 ID（MyBatis-Plus 自动填充） */
     @TableField(fill = FieldFill.INSERT)

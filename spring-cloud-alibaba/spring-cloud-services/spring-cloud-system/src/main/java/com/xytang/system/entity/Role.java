@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
+import com.xytang.system.enums.CommonStatus;
 import lombok.Data;
 
 import java.io.Serial;
@@ -35,8 +36,8 @@ public class Role implements Serializable {
     private Integer permissionLevel;
     /** 排序号（越小越靠前） */
     private Integer sort;
-    /** 状态（2=正常 3=禁用，见 CommonConstants） */
-    private Integer status;
+    /** 状态（CommonStatus 枚举：NORMAL/DISABLE，存 VARCHAR 字符码） */
+    private CommonStatus status;
     /** 备注 */
     private String remark;
 

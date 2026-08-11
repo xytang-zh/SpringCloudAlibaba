@@ -38,10 +38,17 @@ public class MenuVO implements Serializable {
     private String icon;
     /** 排序号 */
     private Integer sort;
-    /** 是否可见 */
-    private Integer visible;
-    /** 状态 */
-    private Integer status;
+    /** 是否可见（字符码：SHOW/HIDE） */
+    private String visible;
+
+    /** 可见性文本（如：显示/隐藏） */
+    private String visibleText;
+
+    /** 状态（字符码：NORMAL/DISABLE） */
+    private String status;
+
+    /** 状态文本（如：正常/禁用） */
+    private String statusText;
     /** 子菜单列表（树形结构） */
     private List<MenuVO> children;
 }
