@@ -46,15 +46,15 @@
 | B-P1-06 | 🟠 P1 | /messages 路由缺少登录态拦截（meta.requiresAuth） | 0.1d | ✅ 已修复待验 | ~0.1d | Trae | 63dbb94 | fix-p1-frontend-messages-auth | ⬜ |
 | B-P1-07 | 🟠 P1 | 监控页 WebSocket 连接 URL 未携带 Token 鉴权 | 0.3d | ✅ 已修复待验 | ~0.3d | Trae | 5320846 | fix-p1-frontend-k3-social | ⬜ |
 | B-P1-08 | 🟠 P1 | 作者主页/详情页参数 id 变化时页面不重新加载 | 0.3d | ✅ 已修复待验 | ~0.3d | Trae | 0cd7eaa | fix-p1-frontend-k2-write-author-reload | ⬜ |
-| B-P2-01 | 🟡 P2 | 作者主页关注状态 followed 恒为 false，刷新丢失 | 0.3d | ⏳ 待处理 | | | | | ⬜ |
-| B-P2-02 | 🟡 P2 | 密码修改成功后未通知后端 logout，旧 Token 仍可被利用 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
-| B-P2-03 | 🟡 P2 | 评论删除后未同步更新文章详情页评论计数 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
+| B-P2-01 | 🟡 P2 | 作者主页关注状态 followed 恒为 false，刷新丢失 | 0.3d | 🔄 处理中 | | Trae | | fix-p2-frontend-author-ux-swallow | ⬜ |
+| B-P2-02 | 🟡 P2 | 密码修改成功后未通知后端 logout，旧 Token 仍可被利用 | 0.2d | 🔄 处理中 | | Trae | | fix-p2-frontend-auth-consistency | ⬜ |
+| B-P2-03 | 🟡 P2 | 评论删除后未同步更新文章详情页评论计数 | 0.2d | 🔄 处理中 | | Trae | | fix-p2-frontend-auth-consistency | ⬜ |
 | B-P2-04 | 🟡 P2 | 草稿/文章删除操作缺少二次确认提示 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
 | B-P2-05 | 🟡 P2 | 监控页告警 Tab 切换未自动触发加载 | 0.1d | ⏳ 待处理 | | | | | ⬜ |
 | B-P2-06 | 🟡 P2 | 搜索页空关键字展示"未找到文章"误导用户 | 0.1d | ⏳ 待处理 | | | | | ⬜ |
-| B-P2-07 | 🟡 P2 | uploadImage 未限制文件大小（5MB）和类型 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
-| B-P2-08 | 🟡 P2 | 批量 API .catch(() => {}) 静默吞异常，问题排查困难 | 0.3d | ⏳ 待处理 | | | | | ⬜ |
-| B-P2-09 | 🟡 P2 | 登录态判断依赖两处数据源（Pinia vs localStorage）不一致 | 0.3d | ⏳ 待处理 | | | | | ⬜ |
+| B-P2-07 | 🟡 P2 | uploadImage 未限制文件大小（5MB）和类型 | 0.3d | 🔄 处理中 | | Trae | | fix-p2-frontend-author-ux-swallow | ⬜ |
+| B-P2-08 | 🟡 P2 | 批量 API .catch(() => {}) 静默吞异常，问题排查困难 | 0.5d | 🔄 处理中 | | Trae | | fix-p2-frontend-author-ux-swallow | ⬜ |
+| B-P2-09 | 🟡 P2 | 登录态判断依赖两处数据源（Pinia vs localStorage）不一致 | 0.3d | 🔄 处理中 | | Trae | | fix-p2-frontend-auth-consistency | ⬜ |
 | B-P2-10 | 🟡 P2 | 登出后整页刷新 window.location.href = '/' 过于粗暴 | 0.3d | ⏳ 待处理 | | | | | ⬜ |
 | B-P2-11 | 🟡 P2 | 消息未读数仅路由变化刷新，新消息到达无实时更新 | 0.5d | ⏳ 待处理 | | | | | ⬜ |
 | B-P2-12 | 🟡 P2 | 首页/搜索页无限滚动触发过于频繁，快速滚动并发请求 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
@@ -79,13 +79,13 @@
 | C-P1-04 | 🟠 P1 | Redis 操作 5 处无异常捕获，缓存故障导致雪崩 500 | 1d | ✅ 已修复待验 | 1.0 | Trae | 12f4ae0 | fix-p1-backend-redis-operator | ⬜ |
 | C-P1-05 | 🟠 P1 | MenuController.myMenus 绕过 Sa-Token，直接信任 X-Login-Id Header | 0.2d | ✅ 已修复待验 | 0.2 | Trae | 930feb6 | fix-p1-backend-d67-baseline | ⬜ |
 | C-P1-06 | 🟠 P1 | 全局异常处理器缺少 6 类关键异常（Rpc/DupKey/404/405 等） | 0.5d | ✅ 已修复待验 | 0.5 | Trae | 930feb6 | fix-p1-backend-d67-baseline | ⬜ |
-| C-P2-01 | 🟡 P2 | 网关白名单路径与下游 Controller 映射不匹配（3 处 404） | 0.3d | ⏳ 待处理 | | | | | ⬜ |
-| C-P2-02 | 🟡 P2 | SaAuthWebFilter 白名单携带过期 Token 误拦截，无法重新登录 | 0.4d | ⏳ 待处理 | | | | | ⬜ |
-| C-P2-03 | 🟡 P2 | 所有 Dubbo Service/Reference 缺少 version 版本管理 | 0.3d | ⏳ 待处理 | | | | | ⬜ |
+| C-P2-01 | 🟡 P2 | 网关白名单路径与下游 Controller 映射不匹配（3 处 404） | 0.5d | 🔄 处理中 | | Trae | | | ⬜ |
+| C-P2-02 | 🟡 P2 | SaAuthWebFilter 白名单携带过期 Token 误拦截，无法重新登录 | 0.3d | 🔄 处理中 | | Trae | | | ⬜ |
+| C-P2-03 | 🟡 P2 | 所有 Dubbo Service/Reference 缺少 version 版本管理 | 0.3d | ✅ 已修复待验 | 0.3d | Trae | a673aa2 | fix-p2-backend-dubbo-uniform-version | ⬜ |
 | C-P2-04 | 🟡 P2 | 登录风控（auth 服务）与解锁（system 服务）Redis 数据不互通 | 0.5d | ⏳ 待处理 | | | | | ⬜ |
 | C-P2-05 | 🟡 P2 | 网关缺少限流/熔断/全局超时/请求体大小限制配置 | 0.5d | ⏳ 待处理 | | | | | ⬜ |
 | C-P2-06 | 🟡 P2 | MongoDB 未配置时抛 CONTENT_NOT_FOUND(404) 错误码误导运维 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
-| C-P2-07 | 🟡 P2 | 在线用户数遍历全量 Token，1 万在线需 3-5 秒后台首页 | 0.5d | ⏳ 待处理 | | | | | ⬜ |
+| C-P2-07 | 🟡 P2 | 在线用户数遍历全量 Token，1 万在线需 3-5 秒后台首页 | 0.3d | 🔄 处理中 | | Trae | | | ⬜ |
 | C-P2-08 | 🟡 P2 | 专栏接口缺失但网关白名单已放行（ColumnsController 不存在） | 0.2d | ⏳ 待处理 | | | | | ⬜ |
 | C-P2-09 | 🟡 P2 | 枚举元数据接口缺登录校验，公开统计信息边界未定义 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
 | C-P2-10 | 🟡 P2 | Auth 服务缺少枚举元数据接口，前端登录页枚举来源不统一 | 0.3d | ⏳ 待处理 | | | | | ⬜ |
