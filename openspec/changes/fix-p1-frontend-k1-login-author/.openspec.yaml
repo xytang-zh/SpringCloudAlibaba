@@ -1,0 +1,9 @@
+schema: spec-driven
+created: 2026-08-12
+goal: |
+  B-P1-01：Login.vue 登录表单全手动 if 校验 6 条改为 Naive UI n-form :rules 集成，删除手动 if 段，提交按钮走 validate() then/catch；
+  B-P1-02：ArticleDetail.vue 作者信息补齐：头像 Avatar 组件 fallback + 头像/名字包 router-link 跳 /author/:id + 作者简介 bio 展示；article.author 带字段直接用，缺则 socialRpcService.getUserBrief 拉 1 次
+skip_specs: true
+description: "[B-P1-01+B-P1-02] 登录表单 rules 集成 Naive UI（删除手动 if 6 条）+ 文章详情作者卡片 avatar+router-link跳转作者主页+作者简介补齐；同视图族 K1 改 Login/ArticleDetail/AuthorHome 三文件"
+specs:
+  - project-audit-issues
