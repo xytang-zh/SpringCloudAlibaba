@@ -14,16 +14,16 @@
 | [A-P0-02](spec.md#a-p0-02) | 🔴 P0 | DashboardLayout 双重卡片嵌套导致边框过厚 | 0.3d | ✅ 已修复待验 | 0.25 | Trae | a963143 | fix-p0-frontend-layouts | ⬜ |
 | [A-P0-03](spec.md#a-p0-03) | 🔴 P0 | 硬编码颜色泛滥 60+ 处，设计 Token 架空 | 2d | ✅ 已修复待验 | 2d | Trae | 25c2e7f | fix-p0-frontend-tokenize | ⬜ |
 | [A-P0-04](spec.md#a-p0-04) | 🔴 P0 | Shortcut 类定义后未使用，各页面自行组合样式 | 0.5d | ✅ 已修复待验 | 0.35 | Trae | a963143 | fix-p0-frontend-layouts | ⬜ |
-| A-P1-01 | 🟠 P1 | 卡片 padding 规范不统一（0/12/16/24px 四档） | 0.5d | ⏳ 待处理 | | | | | ⬜ |
-| A-P1-02 | 🟠 P1 | 按钮尺寸与形态不统一，9 处 !important 滥用 | 0.5d | ⏳ 待处理 | | | | | ⬜ |
+| A-P1-01 | 🟠 P1 | 卡片 padding 规范不统一（0/12/16/24px 四档） | 0.5d | ✅ 已修复待验 | 0.4d | Claude | 349d615 | fix-p1-frontend-a1-style-unify | ⬜ |
+| A-P1-02 | 🟠 P1 | 按钮尺寸与形态不统一，9 处 !important 滥用 | 0.5d | ✅ 已修复待验 | 0.2d | Claude | 349d615 | fix-p1-frontend-a1-style-unify | ⬜ |
 | A-P1-03 | 🟠 P1 | 功能色缺失 Token 定义（点赞/删除/登录渐变/统计卡） | 0.3d | ✅ 已修复待验 | 0.3d | Trae | 25c2e7f | fix-p0-frontend-tokenize | ⬜ |
 | A-P1-04 | 🟠 P1 | Markdown 正文样式独立于设计体系，主题切换不响应 | 1d | ⏳ 待处理 | | | | | ⬜ |
-| A-P1-05 | 🟠 P1 | 字号/字重规范不明确，标题/正文/辅助文本混用 | 0.5d | ⏳ 待处理 | | | | | ⬜ |
-| A-P1-06 | 🟠 P1 | 分页位置不统一（后台管理场景居中/右对齐混用） | 0.2d | ⏳ 待处理 | | | | | ⬜ |
+| A-P1-05 | 🟠 P1 | 字号/字重规范不明确，标题/正文/辅助文本混用 | 0.5d | ✅ 已修复待验 | 0.4d | Claude | 349d615 | fix-p1-frontend-a1-style-unify | ⬜ |
+| A-P1-06 | 🟠 P1 | 分页位置不统一（后台管理场景居中/右对齐混用） | 0.2d | ✅ 已修复待验 | 0.1d | Claude | 349d615 | fix-p1-frontend-a1-style-unify | ⬜ |
 | A-P2-01 | 🟡 P2 | z-index 层级混乱（z-10/z-20/z-25/z-30 混用） | 0.3d | ⏳ 待处理 | | | | | ⬜ |
 | A-P2-02 | 🟡 P2 | 空态 py 间距不统一（py-8/16/24 三档） | 0.2d | ⏳ 待处理 | | | | | ⬜ |
-| A-P2-03 | 🟡 P2 | 响应式断点无规范（1023px/767px 硬编码） | 0.3d | ⏳ 待处理 | | | | | ⬜ |
-| A-P2-04 | 🟡 P2 | DashboardLayout 存在空 style 块 | 0.05d | ⏳ 待处理 | | | | | ⬜ |
+| A-P2-03 | 🟡 P2 | 响应式断点无规范（1023px/767px 硬编码） | 0.3d | ✅ 已修复待验 | 0.3d | Claude | 349d615 | fix-p1-frontend-a1-style-unify | ⬜ |
+| A-P2-04 | 🟡 P2 | DashboardLayout 存在空 style 块 | 0.05d | ✅ 已修复待验 | 0.05d | Claude | 349d615 | fix-p1-frontend-a1-style-unify | ⬜ |
 | A-P2-05 | 🟡 P2 | 搜索高亮样式未登记至设计 Token | 0.1d | ⏳ 待处理 | | | | | ⬜ |
 | **小计** | | **15 项** | **7.75d** | | | | | | **0/15** |
 
