@@ -84,12 +84,13 @@
 | C-P2-03 | 🟡 P2 | 所有 Dubbo Service/Reference 缺少 version 版本管理 | 0.3d | ✅ 已修复待验 | 0.3d | Trae | a673aa2 | fix-p2-backend-dubbo-uniform-version | ⬜ |
 | C-P2-04 | 🟡 P2 | 登录风控（auth 服务）与解锁（system 服务）Redis 数据不互通 | 0.5d | ⏳ 待处理 | | | | | ⬜ |
 | C-P2-05 | 🟡 P2 | 网关缺少限流/熔断/全局超时/请求体大小限制配置 | 0.5d | ⏳ 待处理 | | | | | ⬜ |
-| C-P2-06 | 🟡 P2 | MongoDB 未配置时抛 CONTENT_NOT_FOUND(404) 错误码误导运维 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
+| C-P2-06 | 🟡 P2 | MongoDB 未配置时抛 CONTENT_NOT_FOUND(404) 错误码误导运维 | 0.2d | ✅ 已修复待验 | 0.2d | Claude | 26eb464 | fix-p2-backend-cp2-quick-close | ⬜ |
 | C-P2-07 | 🟡 P2 | 在线用户数遍历全量 Token，1 万在线需 3-5 秒后台首页 | 0.3d | ✅ 已修复待验 | 0.3d | Trae | 4620c4f | fix-p2-backend-gateway-onlineuser | ⬜ |
-| C-P2-08 | 🟡 P2 | 专栏接口缺失但网关白名单已放行（ColumnsController 不存在） | 0.2d | ⏳ 待处理 | | | | | ⬜ |
-| C-P2-09 | 🟡 P2 | 枚举元数据接口缺登录校验，公开统计信息边界未定义 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
-| C-P2-10 | 🟡 P2 | Auth 服务缺少枚举元数据接口，前端登录页枚举来源不统一 | 0.3d | ⏳ 待处理 | | | | | ⬜ |
-| C-P2-11 | 🟡 P2 | UserController.uploadAvatar 与 FileController 上传逻辑职责重叠 | 0.3d | ⏳ 待处理 | | | | | ⬜ |
+| C-P2-08 | 🟡 P2 | 专栏接口缺失但网关白名单已放行（ColumnsController 不存在） | 0.2d | ✅ 已修复待验 | 0.2d | Claude | 26eb464 | fix-p2-backend-cp2-quick-close | ⬜ |
+| C-P2-09 | 🟡 P2 | 枚举元数据接口缺登录校验，公开统计信息边界未定义 | 0.2d | ✅ 已修复待验 | 0.2d | Claude | 26eb464 | fix-p2-backend-cp2-quick-close | ⬜ |
+| C-P2-10 | 🟡 P2 | Auth 服务缺少枚举元数据接口，前端登录页枚举来源不统一 | 0.3d | ✅ 已修复待验 | 0.3d | Claude | 26eb464 | fix-p2-backend-cp2-quick-close | ⬜ |
+| C-P2-11 | 🟡 P2 | UserController.uploadAvatar 与 FileController 上传逻辑职责重叠 | 0.3d | ✅ 已修复待验 | 0.1d | Claude | 26eb464 | fix-p2-backend-cp2-quick-close | ⬜ |
+| C-P2-13 | 🟡 P2 | 详情页点赞/评论/收藏 后端 N+1 核查（C-P1-01 只修了 Follow） | 0.2d | ✅ 已修复待验 | 0.1d | Claude | 26eb464 | fix-p2-backend-cp2-quick-close | ⬜ |
 | **小计** | | **21 项（含补充）** | **10.3d** | | | | | | **0/21** |
 
 ---
