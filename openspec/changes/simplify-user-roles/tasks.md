@@ -40,4 +40,4 @@
 - [x] 6.2 后端聚合编译：`mvn clean install -DskipTests`（验收：BUILD SUCCESS，checkstyle 通过）
 - [x] 6.3 前端类型检查：`pnpm typecheck`（验收：无类型错误）
 - [x] 6.4 端到端验证：清卷重建基础设施 → 启动 gateway/auth/system/blog → `admin123 / Admin123456` 登录成功且角色 admin、全权限通配符；`alice01 / Admin@123` 登录成功；注册弱密码（如 `abc12345` 仅两类字符）被拒绝并提示规则（验收：浏览器实际操作通过）
-- [ ] 6.5 按交接文档双提交（主代码 commit + docs commit，不 push），并在 commit message 标注本变更（验收：git log 两条提交记录）
+- [x] 6.5 按交接文档双提交（主代码 commit + docs commit，不 push），并在 commit message 标注本变更（验收：git log 两条提交记录）
