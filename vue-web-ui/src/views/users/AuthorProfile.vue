@@ -5,7 +5,7 @@
  * - 公开文章列表：该作者已发布文章卡片流（无限滚动）
  * - 关注按钮：已登录可关注/取消（幂等）；未登录点击引导登录
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createDiscreteApi } from 'naive-ui'
 import { articleApi, userApi } from '@sca/api'
@@ -19,30 +19,54 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 
-/** 作者 ID（来自路由参数） */
-const authorId = route.params.id as string
-
 /** 作者公开信息（后端公开用户接口未就绪时降级为 null 占位） */
 const author = ref<UserVO | null>(null)
+/** 作者信息卡加载态（独立于文章列表 loading） */
+const loadingAuthor = ref(false)
 /** 关注状态（后端未返回 followed 字段，本地维护，刷新后重置为未关注） */
 const followed = ref(false)
 /** 是否已登录 */
 const isLoggedIn = computed(() => userStore.token !== '')
 
-/** 该作者的公开文章卡片流（无限滚动） */
-const { list, loading, hasMore } = useInfiniteScroll<ArticleVO>(
-  (page, size) => articleApi.pageArticles({ page, size, sort: 'time', authorIds: authorId })
+/** 该作者的公开文章卡片流（无限滚动）。每次拉取动态读取 route.params.id，避免闭包捕获旧 id */
+const { list, loading, hasMore, reset: resetArticles, loadMore } = useInfiniteScroll<ArticleVO>(
+  (page, size) => articleApi.pageArticles({ page, size, sort: 'time', authorIds: String(route.params.id) })
 )
 
-onMounted(async () => {
+/**
+ * 加载指定作者的公开信息，包含竞态保护：
+ * 若请求发起后 route.params.id 已变化，直接丢弃旧响应避免覆盖新数据。
+ */
+async function loadAuthor(id: string) {
+  const requestId = id
+  author.value = null
+  loadingAuthor.value = true
   try {
-    // skipErrorHandler：游客场景用户详情接口 401 时跳过拦拦截器跳登录，
-    // 交由下方 catch 静默降级为 null 占位，不阻塞公开文章列表展示
-    author.value = await userApi.getUser(authorId, { skipErrorHandler: true })
-  } catch {
+    const result = await userApi.getUser(id, { skipErrorHandler: true })
+    if (requestId !== String(route.params.id)) return
+    author.value = result
+  } catch (_e) {
+    console.warn('拉取作者信息失败:', _e)
     // 后端公开用户接口未就绪或游客无权限时静默降级，不阻塞文章列表展示
+  } finally {
+    if (requestId === String(route.params.id)) {
+      loadingAuthor.value = false
+    }
   }
-})
+}
+
+/** 监听路由 params.id 变化，首帧 immediate 执行，切 id 时重载作者信息与文章列表 */
+watch(
+  () => route.params.id,
+  (newId) => {
+    if (!newId) return
+    const id = String(newId)
+    loadAuthor(id)
+    resetArticles()
+    loadMore()
+  },
+  { immediate: true, flush: 'pre' }
+)
 
 /** 关注/取消关注：未登录引导登录，已登录 toggleFollow 并更新按钮状态 */
 async function onToggleFollow() {
@@ -50,7 +74,8 @@ async function onToggleFollow() {
     router.push({ path: '/login', query: { redirect: route.fullPath } })
     return
   }
-  const result = await userApi.toggleFollow(authorId)
+  const currentAuthorId = String(route.params.id)
+  const result = await userApi.toggleFollow(currentAuthorId)
   followed.value = result
   message.success(result ? '已关注' : '已取消关注')
 }
@@ -96,6 +121,28 @@ async function onToggleFollow() {
         </div>
       </n-card>
     </template>
+    <n-card v-else-if="loadingAuthor" :bordered="true">
+      <div class="flex items-center gap-5">
+        <div class="w-[72px] h-[72px] rounded-full bg-gray-100 animate-pulse" />
+        <div class="flex-1 min-w-0 space-y-2">
+          <n-skeleton text :repeat="1" class="w-1/3" />
+          <n-skeleton text :repeat="1" class="w-1/4" />
+          <n-skeleton text :repeat="1" class="w-2/3" />
+        </div>
+        <n-skeleton text :repeat="1" class="w-20" />
+      </div>
+      <div class="flex gap-8 mt-6 pt-6 border-t border-gray-100">
+        <div>
+          <n-skeleton text :repeat="2" class="w-16" />
+        </div>
+        <div>
+          <n-skeleton text :repeat="2" class="w-16" />
+        </div>
+        <div>
+          <n-skeleton text :repeat="2" class="w-16" />
+        </div>
+      </div>
+    </n-card>
 
     <!-- 文章列表 -->
     <div>

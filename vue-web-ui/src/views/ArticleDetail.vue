@@ -13,9 +13,9 @@ import {
   Star,
   StarOutline
 } from '@/components/icons'
-import { articleApi, browseHistoryApi } from '@sca/api'
+import { articleApi, browseHistoryApi, userApi } from '@sca/api'
 import { useUserStore } from '@/store/user'
-import type { ArticleDetailVO } from '@sca/types'
+import type { ArticleDetailVO, UserVO } from '@sca/types'
 import ArticleMarkdown from '@/components/ArticleMarkdown.vue'
 import TocNav from '@/components/TocNav.vue'
 import CommentPanel from '@/components/CommentPanel.vue'
@@ -27,6 +27,8 @@ const userStore = useUserStore()
 
 /** 文章详情数据 */
 const article = ref<ArticleDetailVO | null>(null)
+/** 作者公开信息（拉取后填充，失败降级为 null 占位） */
+const authorBrief = ref<UserVO | null>(null)
 /** 加载中标识 */
 const loading = ref(false)
 /** 目录项列表（ArticleMarkdown 渲染时回传） */
@@ -35,6 +37,10 @@ const toc = ref<TocItem[]>([])
 const tocCollapsed = ref(false)
 /** 视口是否宽屏（≥1024px） */
 const isWide = ref(true)
+/** 点赞进行中（防并发） */
+const isLiking = ref(false)
+/** 收藏进行中（防并发） */
+const isFavoriting = ref(false)
 
 /** 当前激活章节 id（由 useArticleToc 计算，驱动 TocNav 高亮） */
 const { activeId } = useArticleToc(toc)
@@ -49,11 +55,24 @@ function onTocUpdated(items: TocItem[]) {
   toc.value = items
 }
 
+/** 加载作者信息：优先 userApi.getUser，失败降级不阻塞正文展示 */
+async function loadAuthorBrief(authorId: string) {
+  try {
+    authorBrief.value = await userApi.getUser(authorId, { skipErrorHandler: true })
+  } catch (err) {
+    console.warn('getUserBrief 拉取作者信息失败:', err)
+    authorBrief.value = null
+  }
+}
+
 /** 加载文章详情（按路由参数 id） */
 async function load() {
   loading.value = true
   try {
     article.value = await articleApi.getArticle(route.params.id as string)
+    if (article.value?.authorId) {
+      loadAuthorBrief(article.value.authorId)
+    }
   } finally {
     loading.value = false
   }
@@ -76,24 +95,84 @@ function requireLogin(): boolean {
   return false
 }
 
-/** 点赞/取消点赞：成功后按结果 ±1 更新计数并刷新点赞态（驱动按钮高亮） */
+/** 点赞/取消点赞：CAS 锁防并发 + 旧值缓存 + 失败回滚不负数 + 响应驱动覆盖 */
 async function toggleLike() {
   if (!article.value || !requireLogin()) {
     return
   }
-  const liked = await articleApi.toggleLike(article.value.id)
-  article.value.likes += liked ? 1 : -1
-  article.value.liked = liked
+  if (isLiking.value) {
+    return
+  }
+  isLiking.value = true
+  const oldLiked = article.value.liked
+  const oldLikes = article.value.likes
+  article.value.liked = !oldLiked
+  article.value.likes = Math.max(oldLikes + (article.value.liked ? 1 : -1), 0)
+  try {
+    const result = await articleApi.toggleLike(article.value.id)
+    if (typeof result === 'object' && result !== null) {
+      const obj = result as any
+      if (typeof obj.liked === 'boolean') {
+        article.value.liked = obj.liked
+      }
+      if (typeof obj.likes === 'number') {
+        article.value.likes = Math.max(obj.likes, 0)
+      } else if (typeof obj.likeCount === 'number') {
+        article.value.likes = Math.max(obj.likeCount, 0)
+      } else {
+        article.value.likes = Math.max(oldLikes + (article.value.liked ? 1 : -1), 0)
+      }
+    } else {
+      const liked = Boolean(result)
+      article.value.liked = liked
+      article.value.likes = Math.max(oldLikes + (liked ? 1 : -1), 0)
+    }
+  } catch (_e) {
+    article.value.liked = oldLiked
+    article.value.likes = Math.max(oldLikes, 0)
+  } finally {
+    isLiking.value = false
+  }
 }
 
-/** 收藏/取消收藏：成功后按结果 ±1 更新计数并刷新收藏态（驱动按钮高亮） */
+/** 收藏/取消收藏：CAS 锁防并发 + 旧值缓存 + 失败回滚不负数 + 响应驱动覆盖 */
 async function toggleFavorite() {
   if (!article.value || !requireLogin()) {
     return
   }
-  const favorited = await articleApi.toggleFavorite(article.value.id)
-  article.value.favorites += favorited ? 1 : -1
-  article.value.favorited = favorited
+  if (isFavoriting.value) {
+    return
+  }
+  isFavoriting.value = true
+  const oldFavorited = article.value.favorited
+  const oldFavorites = article.value.favorites
+  article.value.favorited = !oldFavorited
+  article.value.favorites = Math.max(oldFavorites + (article.value.favorited ? 1 : -1), 0)
+  try {
+    const result = await articleApi.toggleFavorite(article.value.id)
+    if (typeof result === 'object' && result !== null) {
+      const obj = result as any
+      if (typeof obj.favorited === 'boolean') {
+        article.value.favorited = obj.favorited
+      }
+      if (typeof obj.favorites === 'number') {
+        article.value.favorites = Math.max(obj.favorites, 0)
+      } else if (typeof obj.favoriteCount === 'number') {
+        article.value.favorites = Math.max(obj.favoriteCount, 0)
+      } else {
+        article.value.favorites = Math.max(oldFavorites + (article.value.favorited ? 1 : -1), 0)
+      }
+    } else {
+      const favorited = Boolean(result)
+      article.value.favorited = favorited
+      article.value.favorites = Math.max(oldFavorites + (favorited ? 1 : -1), 0)
+    }
+  } catch (_e) {
+    article.value.favorited = oldFavorited
+    article.value.favorites = Math.max(oldFavorites, 0)
+  } finally {
+    isFavoriting.value = false
+  }
 }
 
 onMounted(() => {
@@ -103,7 +182,9 @@ onMounted(() => {
   load()
   // 浏览历史上报（需登录，失败静默不影响浏览）
   if (userStore.token) {
-    browseHistoryApi.recordBrowse(route.params.id as string).catch(() => {})
+    browseHistoryApi.recordBrowse(route.params.id as string).catch((err) => {
+      console.warn('记录浏览历史失败:', err)
+    })
   }
 })
 
@@ -133,10 +214,27 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
               <h1 class="article-title">{{ article.title }}</h1>
 
               <div class="article-meta">
-                <n-avatar round size="small" class="article-meta__avatar">
-                  {{ article.authorId.charAt(0) }}
-                </n-avatar>
-                <span class="article-meta__author">#{{ article.authorId.slice(0, 8) }}</span>
+                <router-link
+                  :to="`/users/${article.authorId}`"
+                  class="flex items-center gap-3 no-underline text-text1 hover:text-brand transition-colors article-meta__author-link"
+                >
+                  <n-avatar
+                    round
+                    size="large"
+                    class="article-meta__avatar"
+                    :src="authorBrief?.avatar || undefined"
+                  >
+                    {{ (authorBrief?.nickname ?? authorBrief?.username ?? article.authorId.slice(0, 2)).charAt(0).toUpperCase() }}
+                  </n-avatar>
+                  <div class="flex flex-col min-w-0">
+                    <span class="article-meta__author-name">
+                      {{ authorBrief?.nickname ?? authorBrief?.username ?? `#${article.authorId.slice(0, 8)}` }}
+                    </span>
+                    <span v-if="authorBrief?.bio" class="article-meta__author-bio line-clamp-1">
+                      {{ authorBrief.bio }}
+                    </span>
+                  </div>
+                </router-link>
                 <span class="article-meta__divider">/</span>
                 <span class="article-meta__tag">发布于 {{ formatTime(article.publishTime) }}</span>
                 <span class="article-meta__divider">/</span>
@@ -152,6 +250,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
                 <n-button
                   class="article-actions__btn"
                   :class="{ 'article-actions__btn--active': article.liked }"
+                  :disabled="isLiking"
                   @click="toggleLike"
                 >
                   <n-icon :component="article.liked ? ThumbsUp : ThumbsUpOutline" />
@@ -160,6 +259,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
                 <n-button
                   class="article-actions__btn"
                   :class="{ 'article-actions__btn--active': article.favorited }"
+                  :disabled="isFavoriting"
                   @click="toggleFavorite"
                 >
                   <n-icon :component="article.favorited ? Star : StarOutline" />
@@ -252,10 +352,29 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
   border-bottom: 1px solid var(--color-border-light);
   flex-wrap: wrap;
 }
+.article-meta__author-link {
+  border-radius: 8px;
+  padding: 2px 4px;
+  margin: -2px -4px;
+}
 .article-meta__avatar {
   background: var(--color-brand);
   color: #fff;
   font-weight: 600;
+}
+.article-meta__author-name {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: inherit;
+}
+.article-meta__author-bio {
+  font-size: 0.75rem;
+  color: var(--color-text3);
+  max-width: 260px;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .article-meta__author {
   font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;

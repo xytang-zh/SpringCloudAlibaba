@@ -8,6 +8,7 @@
 import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createDiscreteApi } from 'naive-ui'
+import type { FormInst, FormRules } from 'naive-ui'
 import { useUserStore } from '@/store/user'
 import { authApi } from '@sca/api'
 import type { CaptchaVO } from '@sca/types'
@@ -34,13 +35,66 @@ const registerForm = reactive({ account: '', password: '', confirmPassword: '' }
 
 /** 注册账号规则：字母开头，后接 5-17 位字母/数字，共 6-18 位 */
 const ACCOUNT_PATTERN = /^[a-zA-Z][a-zA-Z0-9]{5,17}$/
+/** 密码规则：8-32 位，至少包含大小写字母、数字、特殊字符 */
+const PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,32}$/
+/** 图形验证码规则：4 位字母数字 */
+const CAPTCHA_PATTERN = /^[a-zA-Z0-9]{4}$/
+
+/** 登录表单 ref（Naive UI rules 校验用） */
+const loginFormRef = ref<FormInst | null>(null)
+/** 注册表单 ref */
+const registerFormRef = ref<FormInst | null>(null)
+
+/** 登录表单 Naive UI rules：6 条声明式校验 */
+const loginRules: FormRules = {
+  account: [
+    { required: true, message: '请输入账号', trigger: 'blur' },
+    { min: 3, max: 20, message: '账号长度 3-20 位', trigger: 'blur' },
+    { pattern: ACCOUNT_PATTERN, message: '账号须字母开头，6-18 位字母或数字', trigger: 'blur' }
+  ],
+  password: [
+    { required: true, message: '请输入密码', trigger: 'blur' },
+    { min: 8, max: 32, message: '密码长度 8-32 位', trigger: 'blur' },
+    { pattern: PASSWORD_PATTERN, message: '密码需包含大小写字母、数字和特殊字符(@$!%*?&)', trigger: 'blur' }
+  ],
+  captchaCode: [
+    { required: true, message: '请输入验证码', trigger: 'blur' },
+    { pattern: CAPTCHA_PATTERN, message: '验证码为 4 位字母或数字', trigger: 'blur' }
+  ]
+}
+
+/** 注册表单 Naive UI rules：5 条声明式校验 */
+const registerRules: FormRules = {
+  account: [
+    { required: true, message: '请输入账号', trigger: 'blur' },
+    { min: 6, max: 18, message: '账号长度 6-18 位', trigger: 'blur' },
+    { pattern: ACCOUNT_PATTERN, message: '账号须字母开头，6-18 位字母或数字', trigger: 'blur' }
+  ],
+  password: [
+    { required: true, message: '请输入密码', trigger: 'blur' },
+    { min: 8, max: 32, message: '密码长度 8-32 位', trigger: 'blur' },
+    { pattern: PASSWORD_PATTERN, message: '密码需包含大小写字母、数字和特殊字符(@$!%*?&)', trigger: 'blur' }
+  ],
+  confirmPassword: [
+    { required: true, message: '请再次输入密码', trigger: 'blur' },
+    {
+      validator: (_rule, value) => {
+        if (value !== registerForm.password) {
+          return new Error('两次输入的密码不一致')
+        }
+        return true
+      },
+      trigger: 'blur'
+    }
+  ]
+}
 
 /** 加载图形验证码：失败时置空（登录页校验会提示刷新） */
 async function loadCaptcha() {
   try {
     captcha.value = await authApi.getCaptcha()
     loginForm.captchaCode = ''
-  } catch {
+  } catch (_e) {
     captcha.value = null
   }
 }
@@ -53,22 +107,17 @@ function switchMode(next: Mode) {
   }
 }
 
-/** 提交登录：逐项前端校验后调用登录接口，成功按 redirect 回跳，失败刷新验证码 */
+/** 提交登录：Naive UI rules 校验通过后调用登录接口，成功按 redirect 回跳，失败刷新验证码 */
 async function submitLogin() {
-  if (!loginForm.account) {
-    message.error('请输入账号')
-    return
-  }
-  if (!loginForm.password) {
-    message.error('请输入密码')
-    return
-  }
   if (!captcha.value) {
     message.error('验证码加载失败，请点击图片刷新')
     return
   }
-  if (!loginForm.captchaCode) {
-    message.error('请输入验证码')
+  try {
+    await loginFormRef.value?.validate()
+  } catch (err) {
+    console.warn('登录表单校验失败:', err)
+    message.error('请检查输入')
     return
   }
   submitting.value = true
@@ -82,7 +131,8 @@ async function submitLogin() {
     })
     const redirect = (route.query.redirect as string) || '/'
     router.replace(redirect)
-  } catch {
+  } catch (err) {
+    console.warn('登录请求失败:', err)
     // 登录失败（密码错误/验证码错误）时刷新验证码，避免用户重复输入已失效的验证码
     await loadCaptcha()
   } finally {
@@ -90,26 +140,13 @@ async function submitLogin() {
   }
 }
 
-/** 提交注册：前端完整校验（账号格式/密码长度/两次一致）后调用注册接口，成功后进入首页 */
+/** 提交注册：Naive UI rules 校验通过后调用注册接口，成功后进入首页 */
 async function submitRegister() {
-  if (!registerForm.account) {
-    message.error('请输入账号')
-    return
-  }
-  if (!ACCOUNT_PATTERN.test(registerForm.account)) {
-    message.error('账号须为 6-18 位，仅含字母与数字，且以字母开头')
-    return
-  }
-  if (!registerForm.password) {
-    message.error('请输入密码')
-    return
-  }
-  if (registerForm.password.length < 8 || registerForm.password.length > 32) {
-    message.error('密码长度须为 8-32 位')
-    return
-  }
-  if (registerForm.password !== registerForm.confirmPassword) {
-    message.error('两次输入的密码不一致')
+  try {
+    await registerFormRef.value?.validate()
+  } catch (err) {
+    console.warn('注册表单校验失败:', err)
+    message.error('请检查输入')
     return
   }
   submitting.value = true
@@ -120,6 +157,8 @@ async function submitRegister() {
       confirmPassword: registerForm.confirmPassword
     })
     router.replace('/')
+  } catch (err) {
+    console.warn('注册请求失败:', err)
   } finally {
     submitting.value = false
   }
@@ -152,8 +191,14 @@ onMounted(() => {
           <h1>个人博客</h1>
           <p>登录后开启完整的博客体验</p>
         </div>
-        <n-form label-placement="top" size="large">
-          <n-form-item label="账号">
+        <n-form
+          label-placement="top"
+          size="large"
+          :model="loginForm"
+          :rules="loginRules"
+          ref="loginFormRef"
+        >
+          <n-form-item label="账号" path="account">
             <n-input
               v-model:value="loginForm.account"
               placeholder="请输入账号"
@@ -164,7 +209,7 @@ onMounted(() => {
               <template #prefix><n-icon :component="PersonOutline" /></template>
             </n-input>
           </n-form-item>
-          <n-form-item label="密码">
+          <n-form-item label="密码" path="password">
             <n-input
               v-model:value="loginForm.password"
               type="password"
@@ -176,7 +221,7 @@ onMounted(() => {
               <template #prefix><n-icon :component="LockClosedOutline" /></template>
             </n-input>
           </n-form-item>
-          <n-form-item label="验证码">
+          <n-form-item label="验证码" path="captchaCode">
             <div class="flex w-full gap-2">
               <n-input
                 v-model:value="loginForm.captchaCode"
@@ -219,8 +264,14 @@ onMounted(() => {
           <h1>注册账号</h1>
           <p>注册后开启完整的博客体验</p>
         </div>
-        <n-form label-placement="top" size="large">
-          <n-form-item label="账号">
+        <n-form
+          label-placement="top"
+          size="large"
+          :model="registerForm"
+          :rules="registerRules"
+          ref="registerFormRef"
+        >
+          <n-form-item label="账号" path="account">
             <n-input
               v-model:value="registerForm.account"
               placeholder="6-18 位，字母或数字，以字母开头"
@@ -231,19 +282,19 @@ onMounted(() => {
               <template #prefix><n-icon :component="PersonOutline" /></template>
             </n-input>
           </n-form-item>
-          <n-form-item label="密码">
+          <n-form-item label="密码" path="password">
             <n-input
               v-model:value="registerForm.password"
               type="password"
               show-password-on="click"
-              placeholder="8-32 位"
+              placeholder="8-32 位，含大小写字母数字特殊字符"
               :input-props="{ autocomplete: 'new-password' }"
               @keyup.enter="submitRegister"
             >
               <template #prefix><n-icon :component="LockClosedOutline" /></template>
             </n-input>
           </n-form-item>
-          <n-form-item label="确认密码">
+          <n-form-item label="确认密码" path="confirmPassword">
             <n-input
               v-model:value="registerForm.confirmPassword"
               type="password"
