@@ -38,13 +38,13 @@ public final class RbacContext {
     }
 
     /**
-     * 判断当前用户是否为超级管理员（角色编码含 SUPER_ADMIN）。
+     * 判断当前用户是否为管理员（角色编码含 ADMIN）。
      *
-     * @return true 表示超级管理员
+     * @return true 表示管理员
      */
-    public static boolean isSuperAdmin() {
+    public static boolean isAdmin() {
         RbacUser u = get();
-        return u.roles().contains(CommonConstants.SUPER_ADMIN_ROLE_CODE);
+        return u.roles().contains(CommonConstants.ADMIN_ROLE_CODE);
     }
 
     /**

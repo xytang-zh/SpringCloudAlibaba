@@ -3,6 +3,7 @@ import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { createDiscreteApi } from 'naive-ui'
 import { authApi } from '@sca/api'
+import { PASSWORD_PATTERN, PASSWORD_RULE_MESSAGE } from '@sca/utils'
 import { useUserStore } from '@/store/user'
 
 const { message } = createDiscreteApi(['message'])
@@ -17,12 +18,8 @@ async function submit() {
     message.warning('请填写完整')
     return
   }
-  if (form.newPassword.length < 8 || form.newPassword.length > 32) {
-    message.warning('新密码长度需为 8-32 位')
-    return
-  }
-  if (!/[a-zA-Z]/.test(form.newPassword) || !/\d/.test(form.newPassword)) {
-    message.warning('新密码需同时包含字母和数字')
+  if (!PASSWORD_PATTERN.test(form.newPassword)) {
+    message.warning(PASSWORD_RULE_MESSAGE)
     return
   }
   if (form.newPassword === form.oldPassword) {
@@ -62,7 +59,7 @@ async function submit() {
             placeholder="请输入原密码"
           />
         </n-form-item>
-        <n-form-item label="新密码（8-32 位，含字母与数字）">
+        <n-form-item :label="`新密码（${PASSWORD_RULE_MESSAGE}）`">
           <n-input
             v-model:value="form.newPassword"
             type="password"

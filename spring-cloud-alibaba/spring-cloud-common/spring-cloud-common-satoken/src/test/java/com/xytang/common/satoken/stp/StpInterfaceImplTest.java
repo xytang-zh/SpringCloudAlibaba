@@ -19,14 +19,14 @@ import static org.mockito.Mockito.when;
 /**
  * StpInterfaceImpl 角色/权限查询测试。
  *
- * <p>超级管理员（数据库角色含 super_admin，如 root）权限查询应返回全权限通配符；
- * 非超管走「Redis 缓存未命中 → Dubbo 回源」链路，
+ * <p>管理员（数据库角色含 admin，如 admin123）权限查询应返回全权限通配符；
+ * 非管理员走「Redis 缓存未命中 → Dubbo 回源」链路，
  * 本测试用 Mockito 模拟 StringRedisTemplate（缓存未命中）与 UserRpcService（返回空列表）。
  */
 class StpInterfaceImplTest {
 
     private static final Long NORMAL_ID = 100L;
-    private static final Long SUPER_ID = 9001L;
+    private static final Long ADMIN_ID = 1L;
 
     private final StringRedisTemplate stringRedisTemplate = mock(StringRedisTemplate.class);
     private final RedisOperator redisOperator = new RedisOperator(stringRedisTemplate);
@@ -43,22 +43,22 @@ class StpInterfaceImplTest {
         // Dubbo 回源返回空列表（模拟无角色/权限用户）
         when(userRpcService.getRoleCodes(NORMAL_ID)).thenReturn(List.of());
         when(userRpcService.getPermissionCodes(NORMAL_ID)).thenReturn(List.of());
-        // 超管 root：角色含 super_admin
-        when(userRpcService.getRoleCodes(SUPER_ID)).thenReturn(List.of(CommonConstants.SUPER_ADMIN_ROLE_CODE));
+        // 管理员 admin123：角色含 admin
+        when(userRpcService.getRoleCodes(ADMIN_ID)).thenReturn(List.of(CommonConstants.ADMIN_ROLE_CODE));
         // @DubboReference 私有字段通过反射注入 mock，避免真实 Dubbo 调用
         ReflectionTestUtils.setField(stpInterface, "userRpcService", userRpcService);
     }
 
     @Test
-    void superAdminRoleShouldGetWildcardPermission() {
-        List<String> perms = stpInterface.getPermissionList(SUPER_ID, "login");
-        assertEquals(List.of(CommonConstants.SUPER_ADMIN_PERMS), perms);
+    void adminRoleShouldGetWildcardPermission() {
+        List<String> perms = stpInterface.getPermissionList(ADMIN_ID, "login");
+        assertEquals(List.of(CommonConstants.ADMIN_PERMS), perms);
     }
 
     @Test
-    void superAdminRoleShouldGetSuperAdminRole() {
-        List<String> roles = stpInterface.getRoleList(SUPER_ID, "login");
-        assertEquals(List.of(CommonConstants.SUPER_ADMIN_ROLE_CODE), roles);
+    void adminRoleShouldGetAdminRole() {
+        List<String> roles = stpInterface.getRoleList(ADMIN_ID, "login");
+        assertEquals(List.of(CommonConstants.ADMIN_ROLE_CODE), roles);
     }
 
     @Test

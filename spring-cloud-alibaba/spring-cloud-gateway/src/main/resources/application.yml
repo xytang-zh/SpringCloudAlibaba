@@ -96,23 +96,13 @@ spring:
                     key-resolver: '#{@userKeyResolver}'
                     redis-rate-limiter.replenishRate: 60
                     redis-rate-limiter.burstCapacity: 120
-                # 熔断：下游故障时快速失败，转发本地降级端点返回 503（避免 504 超时重试风暴）
-                - name: CircuitBreaker
-                  args:
-                    name: system-service
-                    fallbackUri: forward:/fallback/busy
-            # 文章服务路由：/api/article/** → spring-cloud-blog（article 合并入 blog）
+                # 文章服务路由：/api/article/** → spring-cloud-blog（article 合并入 blog）
             - id: article-service
               uri: lb://spring-cloud-blog
               predicates:
                 - Path=/api/article/**
               filters:
                 - StripPrefix=2
-                # 熔断：下游 blog 故障时快速失败 → 本地降级端点 503（验收拍 2 停 blog 后 GET /api/article/articles/1 走此降级）
-                - name: CircuitBreaker
-                  args:
-                    name: article-service
-                    fallbackUri: forward:/fallback/busy
             # 评论服务路由：/api/comments/** → spring-cloud-blog（comment 合并入 blog）
             - id: comment-service
               uri: lb://spring-cloud-blog
@@ -120,11 +110,6 @@ spring:
                 - Path=/api/comments/**
               filters:
                 - StripPrefix=2
-                # 熔断：下游 blog 故障时快速失败 → 本地降级端点 503
-                - name: CircuitBreaker
-                  args:
-                    name: comment-service
-                    fallbackUri: forward:/fallback/busy
             # 博客服务路由：/api/blog/** → spring-cloud-blog
             - id: blog-service
               uri: lb://spring-cloud-blog
@@ -142,12 +127,7 @@ spring:
                     key-resolver: '#{@userKeyResolver}'
                     redis-rate-limiter.replenishRate: 60
                     redis-rate-limiter.burstCapacity: 120
-                # 熔断：下游故障时快速失败 → 本地降级端点 503
-                - name: CircuitBreaker
-                  args:
-                    name: blog-service
-                    fallbackUri: forward:/fallback/busy
-            # 监控 WebSocket 路由：/ws/monitor/** → spring-cloud-system（服务器监控实时推送）
+                # 监控 WebSocket 路由：/ws/monitor/** → spring-cloud-system（服务器监控实时推送）
             # lb:ws:// 表示 WebSocket 升级请求经 Nacos 服务发现转发，不剥离前缀（下游注册 /ws/monitor 端点）
             - id: monitor-ws
               uri: lb:ws://spring-cloud-system

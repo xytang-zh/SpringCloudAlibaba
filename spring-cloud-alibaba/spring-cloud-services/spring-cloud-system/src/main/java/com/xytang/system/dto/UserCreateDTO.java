@@ -24,9 +24,14 @@ public class UserCreateDTO implements Serializable {
     @Pattern(regexp = "^[a-zA-Z0-9_-]+$", message = "账号仅允许字母/数字/下划线/中划线")
     private String username;
 
-    /** 登录密码（8-64 位，入库前统一 Argon2id 加密） */
+    /** 登录密码（8-20 位，且大小写字母/数字/特殊符号至少包含三种；入库前统一 Argon2id 加密） */
     @NotBlank(message = "密码不能为空")
-    @Size(min = 8, max = 64, message = "密码长度必须在 8-64 之间")
+    @Size(min = 8, max = 20, message = "密码长度必须在 8-20 位之间")
+    @Pattern(regexp = "^(?:(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)"
+            + "|(?=.*[a-z])(?=.*[A-Z])(?=.*[^A-Za-z0-9])"
+            + "|(?=.*[a-z])(?=.*\\d)(?=.*[^A-Za-z0-9])"
+            + "|(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]))\\S{8,20}$",
+            message = "密码需为 8-20 位，且大小写字母、数字、特殊符号至少包含三种")
     private String password;
 
     /** 昵称（展示名） */

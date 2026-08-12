@@ -17,7 +17,7 @@ import java.net.InetSocketAddress;
  * 同一 Key 在 Redis 中按令牌桶计数，超限请求返回 429（RATE_LIMIT）。</p>
  */
 @Configuration
-public class UserKeyResolver {
+public class UserKeyResolverConfig {
 
     /** 用户维度限流 Key 前缀（已登录请求，X-Login-Id 透传） */
     private static final String KEY_PREFIX_USER = "u:";

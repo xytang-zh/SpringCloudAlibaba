@@ -60,8 +60,8 @@ import static org.mockito.Mockito.when;
  *   <li>用户不存在 → AuthException(AUTH_PASSWORD_ERROR) + 失败计数</li>
  *   <li>密码错误 → AuthException(AUTH_PASSWORD_ERROR) + devMessage 含 Argon2id matches 返回 false</li>
  *   <li>用户被禁用 → AuthException(AUTH_USER_DISABLED)</li>
- *   <li>超管（root）落库后走统一数据库登录：查询成功返回角色 super_admin</li>
- *   <li>超管密码错误 → AuthException(AUTH_PASSWORD_ERROR) + 失败计数</li>
+ *   <li>管理员（admin123）落库后走统一数据库登录：查询成功返回角色 admin</li>
+ *   <li>管理员密码错误 → AuthException(AUTH_PASSWORD_ERROR) + 失败计数</li>
  *   <li>注册成功：插入用户 + USER 角色 + 自动登录</li>
  *   <li>注册重复账号 → AuthException(AUTH_USER_EXISTED)</li>
  *   <li>两次密码不一致 → AuthException(PARAM_ERROR)</li>
@@ -77,7 +77,7 @@ class AuthServiceImplTest {
     private static final String CAPTCHA_CODE = "abcd";
     private static final Long USER_ROLE_ID = 10L;
     /** 超管 root 在数据库中的用户 ID（与 V1.3.0 迁移脚本一致） */
-    private static final Long ROOT_USER_ID = 9001L;
+    private static final Long ADMIN_USER_ID = 1L;
 
     @Mock
     private AuthUserMapper authUserMapper;
@@ -212,41 +212,41 @@ class AuthServiceImplTest {
     }
 
     @Test
-    void loginRootUserFromDbSuccessShouldReturnLoginVo() {
-        // 超管已落库：root 走统一的数据库校验流程，角色 super_admin 来自 sys_user_role
+    void loginAdminUserFromDbSuccessShouldReturnLoginVo() {
+        // 管理员已落库：admin123 走统一的数据库校验流程，角色 admin 来自 system_user.role_id
         LoginDTO dto = buildLoginDto();
-        dto.setAccount("root");
-        dto.setPassword("Abcd1234");
-        AuthUser root = buildUser(ROOT_USER_ID, UserStatus.NORMAL, "hashed-root");
-        root.setUsername("root");
+        dto.setAccount("admin123");
+        dto.setPassword("Admin123456");
+        AuthUser admin = buildUser(ADMIN_USER_ID, UserStatus.NORMAL, "hashed-admin");
+        admin.setUsername("admin123");
         when(captchaService.verify(CAPTCHA_KEY, CAPTCHA_CODE)).thenReturn(true);
-        when(authUserMapper.selectOne(any())).thenReturn(root);
-        when(passwordEncoder.matches(dto.getPassword(), root.getPassword())).thenReturn(true);
-        when(userRpcService.getRoleCodes(ROOT_USER_ID)).thenReturn(List.of(CommonConstants.SUPER_ADMIN_ROLE_CODE));
+        when(authUserMapper.selectOne(any())).thenReturn(admin);
+        when(passwordEncoder.matches(dto.getPassword(), admin.getPassword())).thenReturn(true);
+        when(userRpcService.getRoleCodes(ADMIN_USER_ID)).thenReturn(List.of(CommonConstants.ADMIN_ROLE_CODE));
         when(stringRedisTemplate.opsForValue()).thenReturn(mock(ValueOperations.class));
 
         LoginVO vo = authService.login(dto, "127.0.0.1", "Mozilla/5.0");
 
         assertNotNull(vo);
-        assertEquals(ROOT_USER_ID, vo.getUserId());
-        assertEquals("root", vo.getUsername());
-        assertEquals(List.of(CommonConstants.SUPER_ADMIN_ROLE_CODE), vo.getRoles());
-        // 超管已落库，登录成功同样更新登录信息
+        assertEquals(ADMIN_USER_ID, vo.getUserId());
+        assertEquals("admin123", vo.getUsername());
+        assertEquals(List.of(CommonConstants.ADMIN_ROLE_CODE), vo.getRoles());
+        // 管理员已落库，登录成功同样更新登录信息
         verify(authUserMapper).updateById(any(AuthUser.class));
         verify(loginRiskService).clearFailure(dto.getAccount());
     }
 
     @Test
-    void loginRootUserWrongPasswordShouldThrowAuthException() {
-        // 超管密码错误同样走数据库校验，与普通用户一致计失败次数、不暴露密码来源
+    void loginAdminUserWrongPasswordShouldThrowAuthException() {
+        // 管理员密码错误同样走数据库校验，与普通用户一致计失败次数、不暴露密码来源
         LoginDTO dto = buildLoginDto();
-        dto.setAccount("root");
+        dto.setAccount("admin123");
         dto.setPassword("WrongPass9");
-        AuthUser root = buildUser(ROOT_USER_ID, UserStatus.NORMAL, "hashed-root");
-        root.setUsername("root");
+        AuthUser admin = buildUser(ADMIN_USER_ID, UserStatus.NORMAL, "hashed-admin");
+        admin.setUsername("admin123");
         when(captchaService.verify(CAPTCHA_KEY, CAPTCHA_CODE)).thenReturn(true);
-        when(authUserMapper.selectOne(any())).thenReturn(root);
-        when(passwordEncoder.matches(dto.getPassword(), root.getPassword())).thenReturn(false);
+        when(authUserMapper.selectOne(any())).thenReturn(admin);
+        when(passwordEncoder.matches(dto.getPassword(), admin.getPassword())).thenReturn(false);
 
         AuthException ex = assertThrows(AuthException.class,
                 () -> authService.login(dto, "127.0.0.1", "Mozilla/5.0"));

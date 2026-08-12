@@ -230,8 +230,8 @@ public class AuthServiceImpl implements AuthService {
                         .name(code)
                         .build())
                 .collect(Collectors.toList());
-        List<String> perms = roleCodes.contains(CommonConstants.SUPER_ADMIN_ROLE_CODE)
-                ? List.of(CommonConstants.SUPER_ADMIN_PERMS)
+        List<String> perms = roleCodes.contains(CommonConstants.ADMIN_ROLE_CODE)
+                ? List.of(CommonConstants.ADMIN_PERMS)
                 : List.of();
         return UserInfoVO.builder()
             .id(user.getId())
@@ -329,8 +329,8 @@ public class AuthServiceImpl implements AuthService {
         }
 
         List<String> roleCodes = getRoleCodesSafe(userId);
-        List<String> perms = roleCodes.contains(CommonConstants.SUPER_ADMIN_ROLE_CODE)
-                ? List.of(CommonConstants.SUPER_ADMIN_PERMS)
+        List<String> perms = roleCodes.contains(CommonConstants.ADMIN_ROLE_CODE)
+                ? List.of(CommonConstants.ADMIN_PERMS)
                 : List.of();
         return doLogin(user, AuthConstants.LOGIN_TOKEN_TIMEOUT_SECONDS, LoginTypeEnum.LOGIN,
                 ip, userAgent, roleCodes, perms);

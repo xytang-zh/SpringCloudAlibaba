@@ -8,6 +8,7 @@ import { NAvatar, NButton, NModal, NPopconfirm, NTag } from 'naive-ui'
 import { createDiscreteApi } from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
 import { enumApi, roleApi, userApi } from '@sca/api'
+import { PASSWORD_PATTERN, PASSWORD_RULE_MESSAGE } from '@sca/utils'
 import type { RoleEntity, UserCreateDTO, UserVO } from '@sca/types'
 
 const { message } = createDiscreteApi(['message'])
@@ -105,6 +106,10 @@ async function submitForm() {
       message.warning('账号与初始密码不能为空')
       return
     }
+    if (!PASSWORD_PATTERN.test(form.password)) {
+      message.warning(PASSWORD_RULE_MESSAGE)
+      return
+    }
     const dto: UserCreateDTO = {
       username: form.username.trim(),
       password: form.password,
@@ -160,6 +165,10 @@ function openReset(user: UserVO) {
 async function confirmReset() {
   if (!newPassword.value) {
     message.warning('请输入新密码')
+    return
+  }
+  if (!PASSWORD_PATTERN.test(newPassword.value)) {
+    message.warning(PASSWORD_RULE_MESSAGE)
     return
   }
   resetting.value = true
@@ -310,7 +319,7 @@ const columns: DataTableColumns<UserVO> = [
     key: 'actions',
     width: 400,
     render: (row) => {
-      const isSuperAdmin = row.roleCode === 'super_admin'
+      const isAdmin = row.roleCode === 'admin'
       const isActing = (action: string) => actionLoading.value[row.id] === action
       const btn = (
         label: string,
@@ -376,13 +385,13 @@ const columns: DataTableColumns<UserVO> = [
                 '删除（永久）',
                 () => {},
                 'error',
-                isSuperAdmin,
+                isAdmin,
                 isActing('delete'),
-                isSuperAdmin ? '超级管理员不可删除，请先降级角色' : '删除后无法恢复'
+                isAdmin ? '管理员不可删除，请先降级角色' : '删除后无法恢复'
               ),
             default: () =>
-              isSuperAdmin
-                ? '⚠️ 超级管理员不可删除，请先将其角色降级为普通账号后再操作'
+              isAdmin
+                ? '⚠️ 管理员不可删除，请先将其角色降级为普通账号后再操作'
                 : `⚠️ 确认永久删除用户 ${row.nickname ?? row.username}？此操作不可回退`
           }
         )

@@ -21,13 +21,18 @@ public class PasswordUpdateDTO implements Serializable {
 
     @Schema(description = "原密码", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank
-    @Size(min = 8, max = 32)
+    @Size(min = 8, max = 20, message = "密码长度必须在 8-20 位之间")
     private String oldPassword;
 
-    @Schema(description = "新密码（8-32 位，字母+数字）", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "新密码（8-20 位，且大小写字母/数字/特殊符号至少包含三种）",
+            requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank
-    @Size(min = 8, max = 32)
-    @Pattern(regexp = "^(?=.*[A-Za-z])(?=.*\\d).{8,32}$", message = "密码需含字母与数字")
+    @Size(min = 8, max = 20, message = "密码长度必须在 8-20 位之间")
+    @Pattern(regexp = "^(?:(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)"
+            + "|(?=.*[a-z])(?=.*[A-Z])(?=.*[^A-Za-z0-9])"
+            + "|(?=.*[a-z])(?=.*\\d)(?=.*[^A-Za-z0-9])"
+            + "|(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]))\\S{8,20}$",
+            message = "密码需为 8-20 位，且大小写字母、数字、特殊符号至少包含三种")
     private String newPassword;
 
     @Schema(description = "确认密码", requiredMode = Schema.RequiredMode.REQUIRED)

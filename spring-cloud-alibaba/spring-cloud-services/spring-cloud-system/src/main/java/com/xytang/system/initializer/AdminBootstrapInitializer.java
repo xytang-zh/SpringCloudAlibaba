@@ -9,21 +9,21 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * 超级管理员启动兜底初始化：服务启动完成后调用 {@link UserService#resetSuperAdmin()}，
- * 保证 root 账号凭据（root / Abcd1234）在学习环境中确定可用。
+ * 管理员启动兜底初始化：服务启动完成后调用 {@link UserService#resetAdmin()}，
+ * 保证 admin123 账号凭据（admin123 / Admin123456）在学习环境中确定可用。
  */
 @Component
 @Order(1)
 @RequiredArgsConstructor
 @Slf4j
-public class SuperAdminBootstrapInitializer implements ApplicationRunner {
+public class AdminBootstrapInitializer implements ApplicationRunner {
 
     private final UserService userService;
 
     @Override
     public void run(ApplicationArguments args) {
-        log.info("[SuperAdmin] 开始执行启动兜底：重置超级管理员账号");
-        userService.resetSuperAdmin();
-        log.info("[SuperAdmin] 启动兜底完成");
+        log.info("[Admin] 开始执行启动兜底：重置管理员账号");
+        userService.resetAdmin();
+        log.info("[Admin] 启动兜底完成");
     }
 }

@@ -15,7 +15,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 系统角色实体（三角色等级模型：super_admin=999 / admin=99 / user=10）。
+ * 系统角色实体（双角色等级模型：admin=99 / user=10）。
  */
 @Data
 @TableName("system_role")
@@ -28,11 +28,11 @@ public class Role implements Serializable {
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
-    /** 角色编码（唯一，全小写下划线：super_admin/admin/user） */
+    /** 角色编码（唯一，全小写下划线：admin/user） */
     private String roleCode;
-    /** 角色名称（超级管理员/管理员/用户） */
+    /** 角色名称（管理员/用户） */
     private String roleName;
-    /** 权限等级（999=超级管理员 99=管理员 10=用户；高等级自动包含低等级全部权限） */
+    /** 权限等级（99=管理员 10=用户；高等级自动包含低等级全部权限） */
     private Integer permissionLevel;
     /** 排序号（越小越靠前） */
     private Integer sort;

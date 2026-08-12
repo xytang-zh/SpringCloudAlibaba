@@ -12,6 +12,7 @@ import type { FormInst, FormRules } from 'naive-ui'
 import { useUserStore } from '@/store/user'
 import { authApi } from '@sca/api'
 import type { CaptchaVO } from '@sca/types'
+import { PASSWORD_PATTERN, PASSWORD_RULE_MESSAGE } from '@sca/utils'
 import { ImageOutline, LockClosedOutline, PersonOutline } from '@/components/icons'
 
 const { message } = createDiscreteApi(['message'])
@@ -35,8 +36,7 @@ const registerForm = reactive({ account: '', password: '', confirmPassword: '' }
 
 /** 注册账号规则：字母开头，后接 5-17 位字母/数字，共 6-18 位 */
 const ACCOUNT_PATTERN = /^[a-zA-Z][a-zA-Z0-9]{5,17}$/
-/** 密码规则：8-32 位，至少包含大小写字母、数字、特殊字符 */
-const PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,32}$/
+/** 密码规则：8-20 位，且大小写字母/数字/特殊符号至少三种（来自 @sca/utils validation，单一数据源） */
 /** 图形验证码规则：4 位字母数字 */
 const CAPTCHA_PATTERN = /^[a-zA-Z0-9]{4}$/
 
@@ -54,8 +54,8 @@ const loginRules: FormRules = {
   ],
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' },
-    { min: 8, max: 32, message: '密码长度 8-32 位', trigger: 'blur' },
-    { pattern: PASSWORD_PATTERN, message: '密码需包含大小写字母、数字和特殊字符(@$!%*?&)', trigger: 'blur' }
+    { min: 8, max: 20, message: '密码长度 8-20 位', trigger: 'blur' },
+    { pattern: PASSWORD_PATTERN, message: PASSWORD_RULE_MESSAGE, trigger: 'blur' }
   ],
   captchaCode: [
     { required: true, message: '请输入验证码', trigger: 'blur' },
@@ -72,8 +72,8 @@ const registerRules: FormRules = {
   ],
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' },
-    { min: 8, max: 32, message: '密码长度 8-32 位', trigger: 'blur' },
-    { pattern: PASSWORD_PATTERN, message: '密码需包含大小写字母、数字和特殊字符(@$!%*?&)', trigger: 'blur' }
+    { min: 8, max: 20, message: '密码长度 8-20 位', trigger: 'blur' },
+    { pattern: PASSWORD_PATTERN, message: PASSWORD_RULE_MESSAGE, trigger: 'blur' }
   ],
   confirmPassword: [
     { required: true, message: '请再次输入密码', trigger: 'blur' },

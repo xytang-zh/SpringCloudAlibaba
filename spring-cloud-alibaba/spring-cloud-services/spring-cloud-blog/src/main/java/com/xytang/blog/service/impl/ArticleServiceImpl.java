@@ -138,7 +138,7 @@ public class ArticleServiceImpl implements ArticleService {
         // 隐藏文章仅作者本人与管理角色可见，其余用户（含游客）视为不存在，避免泄露存在性
         if (isTrue(article.getIsHidden())) {
             boolean isOwner = currentUserId != null && Objects.equals(article.getAuthorId(), currentUserId);
-            boolean isAdmin = currentUserId != null && StpUtil.hasRoleOr("ADMIN", "super_admin");
+            boolean isAdmin = currentUserId != null && StpUtil.hasRole("ADMIN");
             if (!isOwner && !isAdmin) {
                 throw new BizException(BizCode.CONTENT_NOT_FOUND);
             }
@@ -542,7 +542,7 @@ public class ArticleServiceImpl implements ArticleService {
     /**
      * 精选/取消精选（幂等）：作者本人或管理员可操作，已精选则取消，未精选则置为精选。
      *
-     * <p>精选为运营位标记，不影响公开可见性；管理判定基于 Sa-Token 角色（ADMIN/super_admin）。</p>
+     * <p>精选为运营位标记，不影响公开可见性；管理判定基于 Sa-Token 角色（ADMIN）。</p>
      *
      * @param articleId 文章 ID
      * @param userId    当前登录用户 ID
@@ -790,14 +790,14 @@ public class ArticleServiceImpl implements ArticleService {
         return vo;
     }
 
-    // 校验文章操作权限：作者本人或 ADMIN/super_admin 管理角色可操作
+    // 校验文章操作权限：作者本人或 ADMIN 管理角色可操作
     private Article getOwnedOrAdmin(Long articleId, Long userId) {
         Article article = articleMapper.selectById(articleId);
         if (article == null) {
             throw new BizException(BizCode.CONTENT_NOT_FOUND);
         }
         boolean isOwner = Objects.equals(article.getAuthorId(), userId);
-        boolean isAdmin = StpUtil.hasRoleOr("ADMIN", "super_admin");
+        boolean isAdmin = StpUtil.hasRole("ADMIN");
         if (!isOwner && !isAdmin) {
             throw new PermissionException(BizCode.DATA_SCOPE_DENIED);
         }

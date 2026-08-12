@@ -7,7 +7,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.xytang.common.core.constant.CacheKeyConstants;
 import com.xytang.common.core.constant.CommonConstants;
 import com.xytang.common.core.exception.BusinessException;
-import com.xytang.common.core.exception.LastSuperAdminException;
+import com.xytang.common.core.exception.LastAdminException;
 import com.xytang.common.core.exception.UserNotFoundException;
 import com.xytang.common.core.response.BizCode;
 import com.xytang.common.core.response.PageResult;
@@ -132,11 +132,11 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     }
 
     /**
-     * 更新用户：仅更新传入的非空字段；状态改为禁用时需先校验非最后一个超管。
+     * 更新用户：仅更新传入的非空字段；状态改为禁用时需先校验非最后一个管理员。
      *
      * @param dto 用户更新入参（含 id 与待更新字段）
-     * @throws UserNotFoundException       用户不存在时抛出
-     * @throws LastSuperAdminException     禁用最后一个超管时抛出
+     * @throws UserNotFoundException   用户不存在时抛出
+     * @throws LastAdminException     禁用最后一个管理员时抛出
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -165,7 +165,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         }
         if (dto.getStatus() != null) {
             if (UserStatus.DELETED == dto.getStatus()) {
-                guardLastSuperAdmin(user.getId());
+                guardLastAdmin(user.getId());
             }
             user.setStatus(dto.getStatus());
         }
@@ -176,16 +176,16 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     }
 
     /**
-     * 软删除用户：置 status 为已删除，不物理删除；禁止删除最后一个超管。
+     * 软删除用户：置 status 为已删除，不物理删除；禁止删除最后一个管理员。
      *
      * @param id 用户 ID
-     * @throws LastSuperAdminException 删除最后一个超管时抛出
+     * @throws LastAdminException 删除最后一个管理员时抛出
      * @throws UserNotFoundException   用户不存在时抛出
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        guardLastSuperAdmin(id);
+        guardLastAdmin(id);
         User user = baseMapper.selectById(id);
         if (user == null) {
             throw new UserNotFoundException();
@@ -215,18 +215,18 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     }
 
     /**
-     * 启用/禁用用户：禁用（软删除语义）前校验非最后一个超管。
+     * 启用/禁用用户：禁用（软删除语义）前校验非最后一个管理员。
      *
      * @param id     用户 ID
      * @param status 目标状态（UserStatus 枚举，传 DELETED 视为删除）
-     * @throws LastSuperAdminException 禁用最后一个超管时抛出
+     * @throws LastAdminException 禁用最后一个管理员时抛出
      * @throws UserNotFoundException   用户不存在时抛出
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void changeStatus(Long id, UserStatus status) {
         if (UserStatus.DELETED == status) {
-            guardLastSuperAdmin(id);
+            guardLastAdmin(id);
         }
         User user = baseMapper.selectById(id);
         if (user == null) {
@@ -290,55 +290,56 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     }
 
     /**
-     * 启动时兜底收敛超级管理员（root）账号：保存或更新 root 记录，密码重置为 Abcd1234（Argon2id 加密）、
-     * 状态置为正常、角色置为 super_admin，清除 Redis 登录风控标记，并在控制台输出账号与明文密码。
+     * 启动时兜底收敛管理员（admin123）账号：保存或更新 admin123 记录，密码重置为 Admin123456（Argon2id 加密）、
+     * 状态置为正常、角色置为 admin，清除 Redis 登录风控标记，并在控制台输出账号与明文密码。
      *
      * <p>由 {@code ApplicationRunner} 在服务启动完成后调用，保证学习环境每次启动后
-     * {@code root / Abcd1234} 凭据确定可登录。重复执行安全（幂等）。</p>
+     * {@code admin123 / Admin123456} 凭据确定可登录。重复执行安全（幂等）。</p>
      */
     @Override
-    public void resetSuperAdmin() {
-        final String rootUsername = "root";
-        final String plainPassword = "Abcd1234";
+    public void resetAdmin() {
+        final String adminUsername = "admin123";
+        final String plainPassword = "Admin123456";
 
-        // 用"含逻辑删除"查询兜底：root 正常受 guardLastSuperAdmin 保护不会被逻辑删除，
+        // 用"含逻辑删除"查询兜底：admin123 正常受 guardLastAdmin 保护不会被逻辑删除，
         // 但数据库可能被手工改坏（学习场景），需恢复 deleted=0，避免唯一索引冲突或无法登录
-        User user = baseMapper.selectLatestByUsername(rootUsername);
+        User user = baseMapper.selectLatestByUsername(adminUsername);
         if (user == null) {
             user = new User();
-            user.setUsername(rootUsername);
-            user.setNickname("超级管理员");
-            user.setEmail("root@example.com");
+            user.setUsername(adminUsername);
+            user.setNickname("管理员");
+            user.setEmail("admin123@example.com");
         }
         if (user.getDeleted() != null && user.getDeleted() == CommonConstants.DEL_FLAG_DELETED) {
             // @TableLogic 会对 update 追加 deleted=0 条件，先物理恢复再更新，否则更新已删除记录会命中 0 行
-            baseMapper.restoreDeletedByUsername(rootUsername);
+            baseMapper.restoreDeletedByUsername(adminUsername);
         }
+        user.setNickname("管理员");
         user.setPassword(passwordEncoder.encode(plainPassword));
         user.setStatus(UserStatus.NORMAL);
-        user.setRoleId(CommonConstants.SUPER_ADMIN_ROLE_ID);
+        user.setRoleId(CommonConstants.ADMIN_ROLE_ID);
         user.setFailCount(0);
         user.setLockUntil(null);
         user.setDeleted(CommonConstants.DEL_FLAG_NOT_DELETED);
         saveOrUpdate(user);
 
         // 同步清除 auth 登录风控的 Redis 锁定标记与失败计数（key 统一引用 CacheKeyConstants，与 spring-cloud-auth 对齐）
-        redisOperator.delete(CacheKeyConstants.LOGIN_LOCK_PREFIX + rootUsername);
-        redisOperator.delete(CacheKeyConstants.LOGIN_FAIL_PREFIX + rootUsername);
+        redisOperator.delete(CacheKeyConstants.LOGIN_LOCK_PREFIX + adminUsername);
+        redisOperator.delete(CacheKeyConstants.LOGIN_FAIL_PREFIX + adminUsername);
 
-        // 学习向授权例外：项目所有者明确要求启动时输出 root 账号与明文密码，
+        // 学习向授权例外：项目所有者明确要求启动时输出 admin123 账号与明文密码，
         // 供学习者直接从控制台取用；违反默认"日志禁打密码"红线，仅限本启动初始化方法。
-        log.info("[SuperAdmin] 已重置超级管理员凭据 -> 账号: {} | 明文密码: {}", rootUsername, plainPassword);
+        log.info("[Admin] 已重置管理员凭据 -> 账号: {} | 明文密码: {}", adminUsername, plainPassword);
     }
 
-    // 保护超级管理员：禁止禁用/删除 super_admin 角色用户（role_id=1），避免失去唯一超管
-    private void guardLastSuperAdmin(Long userId) {
+    // 保护最后一个管理员：禁止禁用/删除 admin 角色用户（role_id=2），避免失去唯一管理员
+    private void guardLastAdmin(Long userId) {
         if (userId == null) {
             return;
         }
         User user = baseMapper.selectById(userId);
-        if (user != null && CommonConstants.SUPER_ADMIN_ROLE_ID.equals(user.getRoleId())) {
-            throw new LastSuperAdminException();
+        if (user != null && CommonConstants.ADMIN_ROLE_ID.equals(user.getRoleId())) {
+            throw new LastAdminException();
         }
     }
 

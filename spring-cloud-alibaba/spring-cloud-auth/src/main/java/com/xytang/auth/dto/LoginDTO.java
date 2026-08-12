@@ -26,7 +26,8 @@ public class LoginDTO implements Serializable {
 
     @Schema(description = "密码", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank
-    @Size(min = 8, max = 32)
+    // 仅长度对齐 8-20：登录不对存量密码做强字符类型校验，避免历史弱密码账号无法登录
+    @Size(min = 8, max = 20)
     private String password;
 
     @Schema(description = "文字验证码 Key（GET /captcha 获取，校验忽略大小写、一次性消费）",

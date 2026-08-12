@@ -73,7 +73,7 @@ export interface UserInfoVO {
   avatar?: string
   /** 角色 ID（单角色，雪花 ID 为 string，禁止转 number） */
   roleId?: string
-  /** 角色列表（等级继承：super_admin 含 admin/user；permissionLevel 为权限等级） */
+  /** 角色列表（等级继承：admin 含 user；permissionLevel 为权限等级） */
   roles?: Array<{ id?: string; code?: string; name?: string; permissionLevel?: number }>
   /** 权限标识列表 */
   perms?: string[]

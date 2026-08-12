@@ -50,7 +50,7 @@ public class UserVO implements Serializable {
     @Schema(description = "角色 ID（单角色，逻辑引用 system_role.id）")
     private Long roleId;
 
-    @Schema(description = "角色码（如 super_admin/admin/user）")
+    @Schema(description = "角色码（如 admin/user）")
     private String roleCode;
 
     @Schema(description = "状态（字符码：TO_BE_ACTIVATED/NORMAL/DISABLE/LOCK/DELETED）")

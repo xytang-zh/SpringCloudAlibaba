@@ -24,7 +24,7 @@ export interface UserVO {
   likeCount?: number
   /** 角色 ID（单角色，雪花 ID 为 string，禁止转 number） */
   roleId?: string
-  /** 角色码（如 super_admin/admin/user） */
+  /** 角色码（如 admin/user） */
   roleCode?: string
   /** 账号状态（字符码：TO_BE_ACTIVATED/NORMAL/DISABLE/LOCK/DELETED） */
   status: string
@@ -106,11 +106,11 @@ export interface UserPageQuery {
 export interface RoleEntity {
   /** 角色 ID（雪花 ID，为 string，禁止转 number） */
   id: string
-  /** 角色编码（唯一，如 super_admin/admin/user） */
+  /** 角色编码（唯一，如 admin/user） */
   roleCode: string
   /** 角色名称 */
   roleName: string
-  /** 权限等级（999=超级管理员 99=管理员 10=用户） */
+  /** 权限等级（99=管理员 10=用户） */
   permissionLevel?: number
   /** 备注 */
   remark?: string
@@ -120,11 +120,11 @@ export interface RoleEntity {
 export interface RoleVO {
   /** 角色 ID */
   id: number
-  /** 角色编码（唯一，如 super_admin/admin/user） */
+  /** 角色编码（唯一，如 admin/user） */
   code: string
   /** 角色名称 */
   name: string
-  /** 权限等级（999=超级管理员 99=管理员 10=用户；高等级包含低等级权限） */
+  /** 权限等级（99=管理员 10=用户；高等级包含低等级权限） */
   permissionLevel?: number
   /** 状态（字符码：NORMAL/DISABLE） */
   status?: string

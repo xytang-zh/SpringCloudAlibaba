@@ -11,7 +11,7 @@ import java.util.List;
 public interface UserRpcService {
 
     /**
-     * 查询用户角色码列表（如 super_admin / ADMIN / AUTHOR / USER）。
+     * 查询用户角色码列表（如 admin / user）。
      *
      * @param userId 用户 ID（雪花 ID）
      * @return 角色码列表，无角色时返回空列表

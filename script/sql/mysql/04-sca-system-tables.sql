@@ -1,7 +1,9 @@
 -- ============================================================
 -- 04-sca-system-tables.sql：spring-cloud-system 库业务表 + 种子（docker init 统一管理）
 -- 变更（openspec/changes/infra-docker-managed）：建表由服务 Flyway 移入 docker-initdb
--- 内容整合自 system 服务原迁移 V1.0.0（RBAC 四表 + 三角色/菜单种子）与 V1.1.0（监控/操作日志）
+-- 内容整合自 system 服务原迁移 V1.0.0（RBAC 四表 + 双角色/菜单种子）与 V1.1.0（监控/操作日志）
+-- 变更（openspec/changes/simplify-user-roles）：三角色收敛为双角色（admin/user），
+--   删除 super_admin 角色与 root 账号，管理员账号收敛为 admin123（明文密码 Admin123456）
 -- ============================================================
 
 -- 连接字符集显式 utf8mb4：容器内 mysql 客户端默认连接字符集为 latin1（无 LANG 环境），
@@ -19,7 +21,7 @@ USE `spring-cloud-system`;
 --      sys_menu→system_menu、sys_role_menu→system_role_menu
 --   3. 删除冗余表：sys_dept/sys_dict/sys_param/sys_notice/sys_user_role/sys_role_dept/sys_oauth2_client
 --   4. 用户表单角色：system_user 删 dept_id、加 role_id（逻辑引用 system_role.id，单角色）
---   5. 角色表三角色模型：super_admin(999)/admin(99)/user(10)，删 data_scope、加 permission_level
+--   5. 角色表双角色模型：admin(99)/user(10)，删 data_scope、加 permission_level
 --   6. 菜单数据入库：menu_type 字符串枚举（DIRECTORY/MENU/BUTTON）+ 按钮级权限点 + 角色-菜单分配
 --       （变更 menu-enum-and-home-route：已删除 menu_scope 列与首页公开菜单，个人主页路径前缀 /home/*）
 --       （变更 frontend-header-menu-restructure：component 字段由 dashboard/{X} 改为业务域路径，
@@ -57,12 +59,12 @@ CREATE TABLE IF NOT EXISTS system_user (
     KEY idx_system_user_create_time (create_time)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT '用户账号表（全项目地基）';
 
--- ===== 2. system_role 角色表（三角色等级模型） =====
+-- ===== 2. system_role 角色表（双角色等级模型） =====
 CREATE TABLE IF NOT EXISTS system_role (
     id               BIGINT       NOT NULL                          COMMENT '主键 ID（雪花 ID）',
-    role_code        VARCHAR(64)  NOT NULL                          COMMENT '角色编码（唯一，全小写下划线：super_admin/admin/user）',
-    role_name        VARCHAR(64)  NOT NULL                          COMMENT '角色名称（超级管理员/管理员/用户）',
-    permission_level INT          NOT NULL                          COMMENT '权限等级：999=超级管理员 99=管理员 10=用户；高等级角色自动包含所有低等级角色的权限',
+    role_code        VARCHAR(64)  NOT NULL                          COMMENT '角色编码（唯一，全小写下划线：admin/user）',
+    role_name        VARCHAR(64)  NOT NULL                          COMMENT '角色名称（管理员/用户）',
+    permission_level INT          NOT NULL                          COMMENT '权限等级：99=管理员 10=用户；高等级角色自动包含所有低等级角色的权限',
     sort             INT          NOT NULL DEFAULT 0                COMMENT '排序',
     status           VARCHAR(16)  NOT NULL DEFAULT 'NORMAL'          COMMENT '状态：NORMAL=正常 DISABLE=禁用',
     remark           VARCHAR(255) NULL                              COMMENT '备注',
@@ -75,7 +77,7 @@ CREATE TABLE IF NOT EXISTS system_role (
     PRIMARY KEY (id),
     UNIQUE KEY uk_role_code (role_code),
     KEY idx_system_role_level (permission_level)
-) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT '角色表（三角色等级模型）';
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT '角色表（双角色等级模型）';
 
 -- ===== 3. system_menu 菜单表（树形，数据库驱动前端导航） =====
 CREATE TABLE IF NOT EXISTS system_menu (
@@ -112,24 +114,21 @@ CREATE TABLE IF NOT EXISTS system_role_menu (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT '角色-菜单关联表（等级继承）';
 
 -- ===== 5. 初始用户数据 =====
--- admin（id=1）：平台管理员，关联 admin 角色（id=2）；密码 Admin@123 已用 Argon2id(m=16384,t=3,p=2) 加密
+-- admin123（id=1）：唯一管理员，关联 admin 角色（id=2）；密码 Admin123456 已用 Argon2id(m=16384,t=3,p=2) 加密
+-- （启动兜底 AdminBootstrapInitializer.resetAdmin() 会幂等覆盖本账号，保证凭据确定可登录）
 INSERT INTO system_user (id, username, password, nickname, email, role_id, status, create_time, update_time, version, deleted)
-VALUES (1, 'admin', '$argon2id$v=19$m=16384,t=3,p=2$DiiuHn4EwitHMUJ/h53PJg$dJTa44VvioZo/X4ySR8zcexBsakTVmv00LQU63dG+Po', '超级管理员', 'admin@example.com', 2, 'NORMAL', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0)
+VALUES (1, 'admin123', '$argon2id$v=19$m=16384,t=3,p=2$zx2bSRcKPpsIMYQ8Y6cqEA$jty1y1lo9hXdDMUCKgRsDKER/pWtZwZDbcf9iL3FWp4', '管理员', 'admin123@example.com', 2, 'NORMAL', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0)
 ON DUPLICATE KEY UPDATE update_time = CURRENT_TIMESTAMP;
 
--- root（id=9001）：超级管理员，关联 super_admin 角色（id=1）；密码 Abcd1234 的 Argon2id 哈希
-INSERT INTO system_user (id, username, password, nickname, email, role_id, status, create_time, update_time, version, deleted)
-VALUES (9001, 'root', '$argon2id$v=19$m=16384,t=3,p=2$/FnTus0xnZ8bZIk0MaR6jg$LfHSlokuTLd0Ncm6lQxHHCIf2OuNi484ai6h+hncuww', '超级管理员', 'root@example.com', 1, 'NORMAL', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0)
-ON DUPLICATE KEY UPDATE update_time = CURRENT_TIMESTAMP;
+-- 收敛语句（幂等）：删除历史 root 超管账号与 super_admin 角色、其角色-菜单绑定（已初始化环境重放时收敛）
+DELETE FROM system_user WHERE id = 9001;
+DELETE FROM system_role_menu WHERE role_id = 1;
+DELETE FROM system_role WHERE id = 1;
 
--- ===== 6. 三角色种子数据 =====
--- 等级继承：super_admin(999) ⊇ admin(99) ⊇ user(10)
+-- ===== 6. 双角色种子数据 =====
+-- 等级继承：admin(99) ⊇ user(10)；admin 为最高权限角色，经 StpInterface 通配符放行全部权限
 INSERT INTO system_role (id, role_code, role_name, permission_level, sort, status, remark, create_time, update_time, version, deleted)
-VALUES (1, 'super_admin', '超级管理员', 999, 0, 'NORMAL', '平台超管，拥有全部权限', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0)
-ON DUPLICATE KEY UPDATE update_time = CURRENT_TIMESTAMP;
-
-INSERT INTO system_role (id, role_code, role_name, permission_level, sort, status, remark, create_time, update_time, version, deleted)
-VALUES (2, 'admin', '管理员', 99, 1, 'NORMAL', '内容审核与用户管理', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0)
+VALUES (2, 'admin', '管理员', 99, 1, 'NORMAL', '平台最高权限角色，拥有全部权限', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0, 0)
 ON DUPLICATE KEY UPDATE update_time = CURRENT_TIMESTAMP;
 
 INSERT INTO system_role (id, role_code, role_name, permission_level, sort, status, remark, create_time, update_time, version, deleted)
@@ -206,18 +205,9 @@ UPDATE system_menu SET component = 'stats/Stats'        WHERE id = 2116;
 UPDATE system_menu SET component = 'monitor/Monitor'    WHERE id = 2117;
 
 -- ===== 11. 角色-菜单分配（system_role_menu） =====
--- 等级继承：查询时按「用户角色等级 ≤ 绑定角色等级」合并，故 admin(99) 自动含 user(10) 菜单，super_admin(999) 全量
--- super_admin(1)：全部主页目录 + 叶子（2001-2004, 2101-2118）；权限走通配符，不分配按钮
-INSERT INTO system_role_menu (role_id, menu_id, create_time) VALUES
-(1, 2001, CURRENT_TIMESTAMP), (1, 2002, CURRENT_TIMESTAMP), (1, 2003, CURRENT_TIMESTAMP), (1, 2004, CURRENT_TIMESTAMP),
-(1, 2101, CURRENT_TIMESTAMP), (1, 2102, CURRENT_TIMESTAMP), (1, 2103, CURRENT_TIMESTAMP), (1, 2104, CURRENT_TIMESTAMP),
-(1, 2105, CURRENT_TIMESTAMP), (1, 2107, CURRENT_TIMESTAMP), (1, 2108, CURRENT_TIMESTAMP),
-(1, 2109, CURRENT_TIMESTAMP), (1, 2110, CURRENT_TIMESTAMP), (1, 2112, CURRENT_TIMESTAMP),
-(1, 2113, CURRENT_TIMESTAMP), (1, 2115, CURRENT_TIMESTAMP), (1, 2116, CURRENT_TIMESTAMP),
-(1, 2117, CURRENT_TIMESTAMP), (1, 2118, CURRENT_TIMESTAMP)
-ON DUPLICATE KEY UPDATE create_time = CURRENT_TIMESTAMP;
-
+-- 等级继承：查询时按「用户角色等级 ≤ 绑定角色等级」合并，故 admin(99) 自动含 user(10) 菜单
 -- admin(2)：全部主页目录 + 叶子 + 按钮（2001-2004, 2101-2118 除 2106/2111, 3001-3008）
+-- （原 super_admin 的菜单绑定已并入 admin；admin 权限另经 StpInterface 通配符全量放行）
 INSERT INTO system_role_menu (role_id, menu_id, create_time) VALUES
 (2, 2001, CURRENT_TIMESTAMP), (2, 2002, CURRENT_TIMESTAMP), (2, 2003, CURRENT_TIMESTAMP), (2, 2004, CURRENT_TIMESTAMP),
 (2, 2101, CURRENT_TIMESTAMP), (2, 2102, CURRENT_TIMESTAMP), (2, 2103, CURRENT_TIMESTAMP), (2, 2104, CURRENT_TIMESTAMP),

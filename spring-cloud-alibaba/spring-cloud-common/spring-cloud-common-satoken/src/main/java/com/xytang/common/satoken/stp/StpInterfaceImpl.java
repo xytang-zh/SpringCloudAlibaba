@@ -23,7 +23,7 @@ import java.util.List;
  * <p>所有用户通过 {@link UserRpcService}（Dubbo）调用 system 服务获取真实角色/权限，
  * 结果缓存到 Redis（Key {@code spring-cloud:auth:user:roles:{userId}} /
  * {@code spring-cloud:auth:user:perms:{userId}}，TTL 30 分钟 ±10% 随机）。
- * 超级管理员（角色含 super_admin，如 root）权限查询返回通配符快捷放行。
+ * 管理员（角色含 admin，如 admin123）权限查询返回通配符快捷放行。
  *
  * <p>system 服务未启动或 RPC 超时：降级返回空列表并记录 WARN，不阻断登录与请求。
  */
@@ -71,10 +71,10 @@ public class StpInterfaceImpl implements StpInterface {
             return Collections.emptyList();
         }
         Long userId = Long.valueOf(String.valueOf(loginId));
-        // 超级管理员（角色含 super_admin，如 root）返回全权限通配符，所有 @SaCheckPermission 放行
+        // 管理员（角色含 admin，如 admin123）返回全权限通配符，所有 @SaCheckPermission 放行
         List<String> roles = getCachedOrRpc(CacheKeyConstants.USER_ROLES + userId, userId, false);
-        if (roles.contains(CommonConstants.SUPER_ADMIN_ROLE_CODE)) {
-            return List.of(CommonConstants.SUPER_ADMIN_PERMS);
+        if (roles.contains(CommonConstants.ADMIN_ROLE_CODE)) {
+            return List.of(CommonConstants.ADMIN_PERMS);
         }
         return getCachedOrRpc(CacheKeyConstants.USER_PERMS + userId, userId, true);
     }
@@ -84,7 +84,7 @@ public class StpInterfaceImpl implements StpInterface {
      *
      * @param loginId   登录标识（用户 ID）
      * @param loginType 登录类型（Sa-Token 多账号体系区分用）
-     * @return 角色编码列表（如 super_admin）
+     * @return 角色编码列表（如 admin）
      */
     @Override
     public List<String> getRoleList(Object loginId, String loginType) {

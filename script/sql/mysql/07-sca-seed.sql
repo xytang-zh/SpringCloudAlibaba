@@ -6,13 +6,14 @@
 
 -- ============================================================
 -- sca-fullstack-lab 种子数据（用户中心 dashboard 测试用）
--- 前置条件：先清卷重建并启动后端服务（gateway/auth/system/blog）完成 Flyway 建表，再导入本脚本
+-- 前置条件：先清卷重建并启动基础设施（docker compose up -d），04 脚本已建表
 -- 执行（必须 utf8mb4 连接，否则中文字符会被双重编码乱码；不指定目标库，脚本内 USE 切换）：
---   mysql -uroot -proot --default-character-set=utf8mb4 < script/sql/mysql/seed.sql
+--   mysql -uroot -proot --default-character-set=utf8mb4 < script/sql/mysql/07-sca-seed.sql
 -- 库划分：system 表在 spring-cloud-system 库，blog 表在 spring-cloud-blog 库
 -- 库名含连字符，USE 语句必须用反引号包裹
--- 密码统一：Admin@123（Argon2id 哈希，与客户端 PasswordEncoder 参数一致：
---   salt=16B / key=32B / parallelism=2 / memory=16384KB / iterations=3）
+-- 密码（Argon2id 哈希，与客户端 PasswordEncoder 参数一致：
+--   salt=16B / key=32B / parallelism=2 / memory=16384KB / iterations=3）：
+--   admin123 → Admin123456（唯一管理员）；alice01/bobuser/caroluser → Admin@123（user 角色）
 -- 所有 INSERT 使用 ON DUPLICATE KEY UPDATE 保证可重复执行
 -- ============================================================
 
@@ -22,14 +23,14 @@ SET NAMES utf8mb4;
 
 -- ============================================================
 -- 一、spring-cloud-system 库：用户（单角色 role_id）
--- 三角色由 system 服务 V1.0.0 Flyway 创建：super_admin(1)/admin(2)/user(3)
+-- 双角色由 docker init 的 04 脚本创建：admin(2)/user(3)
 -- ============================================================
 USE `spring-cloud-system`;
 
--- 1 admin 已由 V1.0.0 初始化，这里覆盖密码为 Argon2id 哈希（原 BCrypt 无法被 Argon2id 校验）并赋 admin 角色
+-- 1 admin123 已由 04 脚本初始化，这里覆盖密码为 Admin123456 的 Argon2id 哈希并赋 admin 角色
 UPDATE system_user
-SET password = '$argon2id$v=19$m=16384,t=3,p=2$DiiuHn4EwitHMUJ/h53PJg$dJTa44VvioZo/X4ySR8zcexBsakTVmv00LQU63dG+Po',
-    nickname = '超级管理员',
+SET password = '$argon2id$v=19$m=16384,t=3,p=2$zx2bSRcKPpsIMYQ8Y6cqEA$jty1y1lo9hXdDMUCKgRsDKER/pWtZwZDbcf9iL3FWp4',
+    nickname = '管理员',
     bio = '平台管理员，负责内容审核与用户管理。',
     avatar = NULL,
     role_id = 2

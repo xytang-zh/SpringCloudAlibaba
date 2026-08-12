@@ -18,7 +18,7 @@ import java.util.List;
  * <p>单角色 + 等级继承：角色码经 system_user.role_id → system_role 得出，并按
  * permission_level 返回自身及所有低等级角色码（高等级自动包含低等级）；权限点走
  * 「角色等级继承 → 角色关联菜单按钮 perms」（role_menu → system_menu menu_type=3），
- * 超级管理员（角色含 super_admin）返回全权限通配符。
+ * 管理员（角色含 admin）返回全权限通配符。
  */
 @DubboService(version = DubboConstant.V1)
 @RequiredArgsConstructor
@@ -31,7 +31,7 @@ public class UserRpcServiceImpl implements UserRpcService {
      * 查询用户角色码列表（等级继承）。
      *
      * @param userId 用户 ID
-     * @return 角色码列表（super_admin 返回 [super_admin, admin, user]；admin 返回 [admin, user]；user 返回 [user]）
+     * @return 角色码列表（admin 返回 [admin, user]；user 返回 [user]）
      */
     @Override
     public List<String> getRoleCodes(Long userId) {
@@ -42,13 +42,13 @@ public class UserRpcServiceImpl implements UserRpcService {
      * 查询用户权限点列表。
      *
      * @param userId 用户 ID
-     * @return 权限点列表（角色含 super_admin 返回全权限通配符，其余按等级继承的按钮 perms 合并）
+     * @return 权限点列表（角色含 admin 返回全权限通配符，其余按等级继承的按钮 perms 合并）
      */
     @Override
     public List<String> getPermissionCodes(Long userId) {
         List<String> roleCodes = roleMapper.selectRoleCodesByUserId(userId);
-        if (roleCodes.contains(CommonConstants.SUPER_ADMIN_ROLE_CODE)) {
-            return List.of(CommonConstants.SUPER_ADMIN_PERMS);
+        if (roleCodes.contains(CommonConstants.ADMIN_ROLE_CODE)) {
+            return List.of(CommonConstants.ADMIN_PERMS);
         }
         return menuMapper.selectPermsByUserId(userId);
     }

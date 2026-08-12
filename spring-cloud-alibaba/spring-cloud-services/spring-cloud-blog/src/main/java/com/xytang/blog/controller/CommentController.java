@@ -2,7 +2,6 @@ package com.xytang.blog.controller;
 
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckRole;
-import cn.dev33.satoken.annotation.SaMode;
 import cn.dev33.satoken.stp.StpUtil;
 import com.xytang.blog.dto.CommentCreateDTO;
 import com.xytang.blog.dto.CommentReplyDTO;
@@ -147,7 +146,7 @@ public class CommentController {
      */
     @Operation(summary = "全量评论列表（管理员）")
     @GetMapping("/manage")
-    @SaCheckRole(value = {"ADMIN", "super_admin"}, mode = SaMode.OR)
+    @SaCheckRole("ADMIN")
     public R<PageResult<CommentVO>> manage(@RequestParam(defaultValue = "1") @Min(1) Integer page,
                                         @RequestParam(defaultValue = "10") @Min(1) Integer size) {
         return R.ok(commentService.pageAll(page, size));

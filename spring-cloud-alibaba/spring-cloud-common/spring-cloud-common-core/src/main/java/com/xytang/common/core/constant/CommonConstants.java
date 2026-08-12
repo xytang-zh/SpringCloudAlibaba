@@ -8,30 +8,19 @@ public final class CommonConstants {
     private CommonConstants() {
     }
 
-    /** 超级管理员角色码（种子里 root 关联此角色，权限等级 999） */
-    public static final String SUPER_ADMIN_ROLE_CODE = "super_admin";
+    /** 管理员角色码（种子里 admin123 关联此角色，权限等级 99；全权限通配符持有者） */
+    public static final String ADMIN_ROLE_CODE = "admin";
 
     /** 内置角色 ID（与 system_role 表种子数据对齐，单角色模型下用户 role_id 引用） */
-    public static final Long SUPER_ADMIN_ROLE_ID = 1L;
     public static final Long ADMIN_ROLE_ID = 2L;
     public static final Long USER_ROLE_ID = 3L;
 
     /** 内置角色权限等级（高等级自动包含低等级全部权限） */
-    public static final int PERMISSION_LEVEL_SUPER_ADMIN = 999;
     public static final int PERMISSION_LEVEL_ADMIN = 99;
     public static final int PERMISSION_LEVEL_USER = 10;
 
-    /**
-     * 超级管理员保留登录 ID（0）。
-     *
-     * @deprecated 超管已迁移为数据库用户（root 关联 super_admin 角色），不再使用固定 ID 识别超管；
-     * 本常量保留仅为兼容历史引用，无业务使用。超管判定请基于 {@link #SUPER_ADMIN_ROLE_CODE}。
-     */
-    @Deprecated
-    public static final Long SUPER_ADMIN_ID = 0L;
-
-    /** 超级管理员全权限通配符(Sa-Token 权限码,使所有 @SaCheckPermission/@SaCheckRole 放行) */
-    public static final String SUPER_ADMIN_PERMS = "*:*:*";
+    /** 管理员全权限通配符(Sa-Token 权限码,使所有 @SaCheckPermission/@SaCheckRole 对 admin 角色放行) */
+    public static final String ADMIN_PERMS = "*:*:*";
 
     /** 内容/账号状态：草稿 */
     public static final int STATUS_DRAFT = 1;

@@ -126,7 +126,7 @@ public class UserController {
      * @param id     用户 ID
      * @param status 目标状态（UserStatus 枚举：NORMAL/DISABLE/DELETED）
      * @return 统一成功响应（无数据）
-     * @throws LastSuperAdminException 禁用最后一个超管时抛出
+     * @throws LastAdminException 禁用最后一个管理员时抛出
      */
     @Operation(summary = "启用/禁用用户")
     @PatchMapping("/{id}/status")
@@ -158,7 +158,7 @@ public class UserController {
      *
      * @param id 用户 ID
      * @return 统一成功响应（无数据）
-     * @throws LastSuperAdminException 删除最后一个超管时抛出
+     * @throws LastAdminException 删除最后一个管理员时抛出
      */
     @Operation(summary = "删除用户（软删除）")
     @DeleteMapping("/{id}")

@@ -41,7 +41,7 @@ public class UserInfoVO implements Serializable {
     @Schema(description = "角色 ID（单角色，逻辑引用 system_role.id）")
     private Long roleId;
 
-    @Schema(description = "角色列表（等级继承：super_admin 含 admin/user）")
+    @Schema(description = "角色列表（等级继承：admin 含 user）")
     private List<RoleBriefVO> roles;
 
     @Schema(description = "权限点列表")

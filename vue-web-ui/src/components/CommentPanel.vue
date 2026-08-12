@@ -54,10 +54,8 @@ const deleting = ref('')
 /** 是否已登录 */
 const isLoggedIn = computed(() => userStore.token !== '')
 
-/** 是否管理员（ADMIN/super_admin 角色，可删除任意评论） */
-const isAdmin = computed(
-  () => userStore.roles.includes('admin') || userStore.roles.includes('super_admin')
-)
+/** 是否管理员（admin 角色，可删除任意评论） */
+const isAdmin = computed(() => userStore.roles.includes('admin'))
 
 /** 评论按父级分组：roots 为一级评论，replies 按 parentId 归集二级回复 */
 const grouped = computed(() => {

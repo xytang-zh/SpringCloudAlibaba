@@ -19,7 +19,7 @@ public interface RoleMapper extends BaseMapper<Role> {
      * 所有权限等级 ≤ 自身等级的角色码（高等级自动包含低等级），过滤逻辑删除角色。
      *
      * @param userId 用户 ID
-     * @return 角色码列表（如 super_admin 返回 [super_admin, admin, user]；user 返回 [user]），无角色时返回空列表
+     * @return 角色码列表（如 admin 返回 [admin, user]；user 返回 [user]），无角色时返回空列表
      */
     @Select("SELECT r.role_code FROM system_role r "
             + "JOIN system_user u ON u.id = #{userId} "

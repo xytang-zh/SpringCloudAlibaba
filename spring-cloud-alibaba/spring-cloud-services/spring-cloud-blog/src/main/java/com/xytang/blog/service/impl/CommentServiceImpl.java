@@ -226,7 +226,7 @@ public class CommentServiceImpl implements CommentService {
      * 删除评论（本人或管理员）：软删目标评论并级联其全部二级回复，
      * 对其中已对外可见（APPROVED）的评论数做 DECR，并从 ES 索引移除。
      *
-     * <p>越权防护：仅评论本人或 ADMIN/super_admin 可删，其他用户按无权限拒绝。
+     * <p>越权防护：仅评论本人或 ADMIN 可删，其他用户按无权限拒绝。
      * 软删走 MyBatis-Plus {@code @TableLogic}（deleted=1），列表查询自动过滤。</p>
      *
      * @param commentId 评论 ID
@@ -239,7 +239,7 @@ public class CommentServiceImpl implements CommentService {
         Comment root = requireComment(commentId);
         // 1. 越权防护：本人或管理员方可删除
         boolean isOwn = Objects.equals(root.getUserId(), userId);
-        boolean isAdmin = StpUtil.hasRoleOr("ADMIN", "super_admin");
+        boolean isAdmin = StpUtil.hasRole("ADMIN");
         if (!isOwn && !isAdmin) {
             throw new BizException(BizCode.AUTH_PERMISSION_DENIED);
         }
