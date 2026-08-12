@@ -28,8 +28,8 @@
 9. ✅ **s9** Git 双提交：
    - ✅ s9a 主代码 commit：5b24027 `feat(backend): [C-P1-01] Follow 分页 N+1 修复，IN 批量 + 聚合计数替代 20+ COUNT SQL`
    - ✅ s9b issues-checklist.md C-P1-01 回写：`✅ 已修复待验`、实际工时 ~0.5d、认领人 Trae、Commit=5b24027、Change=fix-p1-backend-follow-nplusone
-   - ⏳ s9c docs 回写 commit：`docs(checklist): [C-P1-01] Follow N+1 修复回写，commit=5b24027`
-10. ⏳ **s10** 交付输出：返回 (s9a hash, s9c hash) + SQL 次数对比表 + 涉及文件清单 + 失败项列表（如全通过则 []）
+   - ✅ s9c docs 回写 commit：b1797b5 `docs(checklist): [C-P1-01] Follow N+1 修复回写，commit=5b24027`
+10. ✅ **s10** 交付输出：返回 (s9a hash=5b24027, s9c hash=b1797b5) + SQL 次数对比表 + 涉及文件清单 + 失败项列表 []
 
 ## 10 步跨 AI 断点恢复工作流（接手 Agent 必读）
 

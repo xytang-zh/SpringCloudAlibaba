@@ -1,0 +1,13 @@
+schema: spec-driven
+created: 2026-08-12
+goal: |
+  B-P2-01：作者主页关注态刷新不丢失——toggleFollow 成功后用响应体覆盖本地 followed/followCount，
+    author.isFollowed 优先初始化，页面 onActivated 时二次校准；
+  B-P2-07：uploadImage 前置 5MB 限制 + jpg/png/gif/webp 白名单校验，超限制 message.error +
+    Promise.reject 不发网络请求，多图循环每张独立校验；
+  B-P2-08：批量/重要 API `.catch(() => {})` 静默吞异常修复——改为 console.warn + message.error
+    提示用户；仅用于重置 loading 的合法静默 catch 加注释说明。
+skip_specs: true
+description: "[B-P2-01+B-P2-07+B-P2-08] 作者主页 UX 三修：关注态刷新不丢 + 上传 5MB 限制 + 批量 catch 不再静默吞。涉及 AuthorProfile.vue + uploadImage/file.ts + request.ts (doRefresh.catch) + NavBar.vue (fetchProfile.catch)，L1/M1/M2 文件零修改"
+specs:
+  - project-audit-issues

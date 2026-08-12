@@ -17,8 +17,8 @@
 - [x] T13: 检查 test 目录下 SaAuthWebFilterOptionsTest：无 @MockBean 引入（如无 GlobalFilter WebFluxTest 则跳过）
 - [x] T14: Git 主代码提交首行：`feat(gateway): [C-P1-02] TraceId/Path/Log 三过滤器升级为 GlobalFilter+Ordered 全局覆盖`（fab0be6）
 - [x] T15: 更新 issues-checklist.md C-P1-02 行：✅ 已修复待验 + 实际工时 ~0.5d + Trae + 真实 commit hash + fix-p1-backend-gateway-globalfilter
-- [ ] T16: Git docs 回写提交（checklist 变更单独 commit）
-- [ ] T17: 核对最终交付物：commit hash pair / 3 GlobalFilter Ordered 值 / Local→Global 迁移清单 / 失败项（如有）
+- [x] T16: Git docs 回写提交（checklist 变更单独 commit，hash: d39562c）
+- [x] T17: 核对最终交付物：commit hash pair (fab0be6, d39562c) / 3 GlobalFilter Ordered 值 (5/10/100) / Local→Global 迁移清单 / 失败项：无
 
 ## 跨 AI 断点恢复 10 步（5 分钟工作流）
 

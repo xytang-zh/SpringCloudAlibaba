@@ -42,7 +42,7 @@
   - B-P1-06 行「状态」列：`🔄 处理中` → `✅ 已修复待验`
   - B-P1-06 行「实际工时」列：`~0.1d`
   - B-P1-06 行「关联 PR / Commit」列：`63dbb94`
-- [ ] 6.3 docs 回写提交：
+- [x] 6.3 docs 回写提交（fb543ae）：
   - 首行：`docs(project-audit-issues): [B-P1-06] 回写 fix-p1-frontend-messages-auth checklist`
 
 ---
