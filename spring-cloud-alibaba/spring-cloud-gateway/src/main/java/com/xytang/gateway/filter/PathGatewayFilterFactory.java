@@ -15,6 +15,7 @@ import org.springframework.util.StringUtils;
  *
  * <p>注意：WebFlux 响应式模型禁止 ThreadLocal，path 跨服务传递必须用请求头。
  */
+@Deprecated(since = "2026-08-12", forRemoval = true)
 @Component
 @Slf4j
 public class PathGatewayFilterFactory extends AbstractGatewayFilterFactory<PathGatewayFilterFactory.Config> {

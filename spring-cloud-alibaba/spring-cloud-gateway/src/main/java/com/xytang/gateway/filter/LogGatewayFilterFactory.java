@@ -23,6 +23,7 @@ import org.springframework.util.StringUtils;
  * <p>顺序：必须在 {@link TraceIdGatewayFilterFactory} 之后执行，
  * 否则拿不到 traceId（路由配置中 TraceId 必须在 Log 之前声明）。
  */
+@Deprecated(since = "2026-08-12", forRemoval = true)
 @Component
 @Slf4j
 public class LogGatewayFilterFactory extends AbstractGatewayFilterFactory<LogGatewayFilterFactory.Config> {

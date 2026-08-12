@@ -27,6 +27,7 @@ import java.util.UUID;
  * <p>注意：WebFlux 响应式模型禁止使用 {@link ThreadLocal}，traceId 跨 reactor
  * 阶段传递必须用 {@code exchange.getAttributes()} 或响应头。
  */
+@Deprecated(since = "2026-08-12", forRemoval = true)
 @Component
 @Slf4j
 public class TraceIdGatewayFilterFactory extends AbstractGatewayFilterFactory<TraceIdGatewayFilterFactory.Config> {

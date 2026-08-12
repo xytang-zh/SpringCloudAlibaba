@@ -61,63 +61,47 @@ spring:
           routes:
             # 认证中心路由：/api/auth/** → spring-cloud-auth
             # uri: lb://spring-cloud-auth 表示经 Nacos 服务发现按服务名负载均衡（lb=load balance）
+            # 全局过滤器（TraceIdGlobalFilter/PathSanitizerGlobalFilter/RequestLogGlobalFilter）已统一生效，无需路由级重复绑定
             - id: auth-service
               uri: lb://spring-cloud-auth
               predicates:
                 - Path=/api/auth/**
               filters:
-                - name: TraceId      # 生成/透传 X-Trace-Id（全链路追踪）
-                - name: Path         # 透传 X-Gateway-Path 供下游定位
                 - StripPrefix=2      # 剥离前缀 /api/auth，转发为 /**（下游不感知前缀）
-                - name: Log          # 请求日志 + 慢请求标记
             # 系统管理路由：/api/system/** → spring-cloud-system
             - id: system-service
               uri: lb://spring-cloud-system
               predicates:
                 - Path=/api/system/**
               filters:
-                - name: TraceId
-                - name: Path
                 - StripPrefix=2
-                - name: Log
             # 文章服务路由：/api/article/** → spring-cloud-blog（article 合并入 blog）
             - id: article-service
               uri: lb://spring-cloud-blog
               predicates:
                 - Path=/api/article/**
               filters:
-                - name: TraceId
-                - name: Path
                 - StripPrefix=2
-                - name: Log
             # 评论服务路由：/api/comments/** → spring-cloud-blog（comment 合并入 blog）
             - id: comment-service
               uri: lb://spring-cloud-blog
               predicates:
                 - Path=/api/comments/**
               filters:
-                - name: TraceId
-                - name: Path
                 - StripPrefix=2
-                - name: Log
             # 博客服务路由：/api/blog/** → spring-cloud-blog
             - id: blog-service
               uri: lb://spring-cloud-blog
               predicates:
                 - Path=/api/blog/**
               filters:
-                - name: TraceId
-                - name: Path
                 - StripPrefix=2
-                - name: Log
             # 监控 WebSocket 路由：/ws/monitor/** → spring-cloud-system（服务器监控实时推送）
             # lb:ws:// 表示 WebSocket 升级请求经 Nacos 服务发现转发，不剥离前缀（下游注册 /ws/monitor 端点）
             - id: monitor-ws
               uri: lb:ws://spring-cloud-system
               predicates:
                 - Path=/ws/monitor/**
-              filters:
-                - name: TraceId
 
 # ==================== Actuator 监控端点 ====================
 management:

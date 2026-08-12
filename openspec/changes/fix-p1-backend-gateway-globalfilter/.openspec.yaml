@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-08-12
+goal: C-P1-02 网关 TraceId/Path/Log 三过滤器从局部 GatewayFilterFactory 升级为 GlobalFilter + Ordered 全局生效，覆盖所有路由无遗漏
+skip_specs: true
+description: spring-cloud-gateway 模块新增 3 个 GlobalFilter（TraceIdGlobalFilter/RequestLogGlobalFilter/PathSanitizerGlobalFilter），废弃旧的 3 个 GatewayFilterFactory，清理 application.yml 路由级 filter 绑定
+specs: [project-audit-issues]
