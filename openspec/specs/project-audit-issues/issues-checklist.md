@@ -49,18 +49,18 @@
 | B-P2-01 | 🟡 P2 | 作者主页关注状态 followed 恒为 false，刷新丢失 | 0.3d | ✅ 已修复待验 | 0.3d | Trae | c72d43c | fix-p2-frontend-author-ux-swallow | ⬜ |
 | B-P2-02 | 🟡 P2 | 密码修改成功后未通知后端 logout，旧 Token 仍可被利用 | 0.2d | ✅ 已修复待验 | 0.3d | Trae | c72d43c | fix-p2-frontend-auth-consistency | ⬜ |
 | B-P2-03 | 🟡 P2 | 评论删除后未同步更新文章详情页评论计数 | 0.2d | ✅ 已修复待验 | 0.2d | Trae | c72d43c | fix-p2-frontend-auth-consistency | ⬜ |
-| B-P2-04 | 🟡 P2 | 草稿/文章删除操作缺少二次确认提示 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
-| B-P2-05 | 🟡 P2 | 监控页告警 Tab 切换未自动触发加载 | 0.1d | ⏳ 待处理 | | | | | ⬜ |
-| B-P2-06 | 🟡 P2 | 搜索页空关键字展示"未找到文章"误导用户 | 0.1d | ⏳ 待处理 | | | | | ⬜ |
+| B-P2-04 | 🟡 P2 | 草稿/文章删除操作缺少二次确认提示 | 0.2d | ✅ 已修复待验 | 0.2d | Claude | 64f8f2c | fix-p2-frontend-bp2-quick-close | ⬜ |
+| B-P2-05 | 🟡 P2 | 监控页告警 Tab 切换未自动触发加载 | 0.1d | ✅ 已修复待验 | 0.1d | Claude | 64f8f2c | fix-p2-frontend-bp2-quick-close | ⬜ |
+| B-P2-06 | 🟡 P2 | 搜索页空关键字展示"未找到文章"误导用户 | 0.1d | ✅ 已修复待验 | 0.1d | Claude | 64f8f2c | fix-p2-frontend-bp2-quick-close | ⬜ |
 | B-P2-07 | 🟡 P2 | uploadImage 未限制文件大小（5MB）和类型 | 0.3d | ✅ 已修复待验 | 0.3d | Trae | c72d43c | fix-p2-frontend-author-ux-swallow | ⬜ |
 | B-P2-08 | 🟡 P2 | 批量 API .catch(() => {}) 静默吞异常，问题排查困难 | 0.5d | ✅ 已修复待验 | 0.5d | Trae | c72d43c | fix-p2-frontend-author-ux-swallow | ⬜ |
 | B-P2-09 | 🟡 P2 | 登录态判断依赖两处数据源（Pinia vs localStorage）不一致 | 0.3d | ✅ 已修复待验 | 0.3d | Trae | c72d43c | fix-p2-frontend-auth-consistency | ⬜ |
-| B-P2-10 | 🟡 P2 | 登出后整页刷新 window.location.href = '/' 过于粗暴 | 0.3d | ⏳ 待处理 | | | | | ⬜ |
+| B-P2-10 | 🟡 P2 | 登出后整页刷新 window.location.href = '/' 过于粗暴 | 0.3d | ✅ 已修复待验 | 0.2d | Claude | 64f8f2c | fix-p2-frontend-bp2-quick-close | ⬜ |
 | B-P2-11 | 🟡 P2 | 消息未读数仅路由变化刷新，新消息到达无实时更新 | 0.5d | ⏳ 待处理 | | | | | ⬜ |
-| B-P2-12 | 🟡 P2 | 首页/搜索页无限滚动触发过于频繁，快速滚动并发请求 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
-| B-P2-13 | 🟡 P2 | useWebSocket 鉴权失败后无限重连无上限 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
+| B-P2-12 | 🟡 P2 | 首页/搜索页无限滚动触发过于频繁，快速滚动并发请求 | 0.2d | ✅ 已修复待验 | 0.1d | Claude | 64f8f2c | fix-p2-frontend-bp2-quick-close | ⬜ |
+| B-P2-13 | 🟡 P2 | useWebSocket 鉴权失败后无限重连无上限 | 0.2d | ✅ 已修复待验 | 0.2d | Claude | 64f8f2c | fix-p2-frontend-bp2-quick-close | ⬜ |
 | B-P2-14 | 🟡 P2 | Markdown 渲染缺少 XSS 防护（DOMPurify/sanitize 未确认） | 0.3d | ⏳ 待处理 | | | | | ⬜ |
-| B-P2-15 | 🟡 P2 | 分页参数 page/size 边界校验缺失，用户可传负值 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
+| B-P2-15 | 🟡 P2 | 分页参数 page/size 边界校验缺失，用户可传负值 | 0.2d | ✅ 已修复待验 | 0.2d | Claude | 64f8f2c | fix-p2-frontend-bp2-quick-close | ⬜ |
 | **小计** | | **27 项（含B-P1）** | **8.4d** | | | | | | **0/27** |
 
 ---
