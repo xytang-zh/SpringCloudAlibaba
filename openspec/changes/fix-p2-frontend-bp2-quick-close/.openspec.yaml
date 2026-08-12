@@ -1,0 +1,14 @@
+schema: spec-driven
+created: 2026-08-12
+goal: |
+  B-P2-04：草稿/文章删除加 NPopconfirm 二次确认（Drafts.vue + MyArticles.vue）；
+  B-P2-05：监控页告警 Tab 切换自动触发懒加载（watch activeTab）；
+  B-P2-06：搜索页空关键字展示提示替代空白（Search.vue）；
+  B-P2-10：登出软重置收尾（scrollTo 重置 + NavBar/DashboardLayout 双处统一）；
+  B-P2-12：useInfiniteScroll 滚动阈值 80→300 + 并发锁核查；
+  B-P2-13：useWebSocket 连续失败≥8 次停重连 + 收到 401 帧停重连；
+  B-P2-15：全站 n-pagination 分页参数 clamp（page≥1 / size 5-50）
+skip_specs: true
+description: "[B-P2-04+B-P2-05+B-P2-06+B-P2-10+B-P2-12+B-P2-13+B-P2-15] 前端 B-P2 快关包 7 条：删除确认/告警懒加载/空关键字提示/登出软重置/滚动锁/WS 停重连/分页 clamp；涉及 Drafts/MyArticles/Monitor/Search/NavBar/DashboardLayout/useInfiniteScroll/useWebSocket/9 个分页页"
+specs:
+  - project-audit-issues

@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-08-12
+goal: |
+  A-P1-04：新建 @sca/ui/src/styles/markdown.scss，ArticleMarkdown 160 行 scoped 硬编码样式 token 化 + dark 主题响应 + hljs 语法色登记；
+  A-P2-01：uno-preset 注册 zIndex 语义 token（modal/dropdown/nav/footer/default），全站 z-* 替换；
+  A-P2-02：空态间距统一（py-16 9 处 + py-24 1 处 → empty-page/empty-card 语义 shortcuts）；
+  A-P2-05：搜索高亮色登记 --color-search-highlight-bg/text token + global.css 引用
+skip_specs: true
+description: "[A-P1-04+A-P2-01+A-P2-02+A-P2-05] 前端 A 类长尾包：Markdown 主题化 + zIndex token + 空态语义化 + 搜索高亮 token"
+specs:
+  - project-audit-issues

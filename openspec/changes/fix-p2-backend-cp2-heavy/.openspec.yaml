@@ -1,0 +1,10 @@
+schema: spec-driven
+created: 2026-08-12
+goal: |
+  C-P2-04：登录风控 Redis 互通加固——auth/system 常量统一到 common-core CacheKeyConstants + auth LoginRiskServiceImpl 裸 StringRedisTemplate 迁移 RedisOperator；
+  C-P2-05：网关限流/熔断/全局超时/请求体大小——RequestRateLimiter + Resilience4j + httpclient 超时 + spring.codec 5MB；
+  C-P2-12：Refresh Token 三链路核查（登出/改密/踢下线清理 + getAndDelete 一次性消费 + rotate）——核查闭环，无需 zset 黑名单
+skip_specs: true
+description: "[C-P2-04+C-P2-05+C-P2-12] 后端 C-P2 重项包：风控 Redis 常量统一 + RedisOperator 迁移；网关限流熔断超时大小 4 件套；Refresh Token 安全链路核查"
+specs:
+  - project-audit-issues

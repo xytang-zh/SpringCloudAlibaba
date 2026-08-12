@@ -1,0 +1,13 @@
+schema: spec-driven
+created: 2026-08-12
+goal: |
+  C-P2-06：Mongo 未装配时 ArticleServiceImpl 误抛 CONTENT_NOT_FOUND(404) 改为 SERVICE_UNAVAILABLE(503)；
+  C-P2-08：Nacos 配置快照删除幽灵 /api/article/columns/** 白名单（本地 yml 已删，Nacos 侧残留）；
+  C-P2-09：system EnumController 公开枚举边界核查定义（保持公开 + 注释，blog /enums 补白名单）；
+  C-P2-10：auth 新增 EnumController 公开端点（gender/userStatus/loginType）；
+  C-P2-11：UserController.uploadAvatar 已不存在，核查前端无残留调用后闭环；
+  C-P2-13：详情页/列表页作者信息 N+1 核查（ArticleVO 仅 authorId 无逐条查询），确认无 N+1
+skip_specs: true
+description: "[C-P2-06+C-P2-08+C-P2-09+C-P2-10+C-P2-11+C-P2-13] 后端 C-P2 快关包：Mongo 503 语义 + Nacos 白名单残留清理 + 枚举边界 + auth 枚举接口 + 上传职责核查 + N+1 核查"
+specs:
+  - project-audit-issues

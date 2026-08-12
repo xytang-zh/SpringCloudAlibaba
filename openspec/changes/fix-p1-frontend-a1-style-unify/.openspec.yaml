@@ -1,0 +1,13 @@
+schema: spec-driven
+created: 2026-08-12
+goal: |
+  A-P1-01：卡片 padding 三套并存（Uno 类/content-style/scoped CSS）统一为语义通道；
+  A-P1-02：按钮尺寸与形态统一（显式 size 语义化，核查 !important 残留）；
+  A-P1-05：uno-preset 注册 fontSize 语义 token（body/body-lg/h1~h3/small）+ 全站 text-sm 等替换；
+  A-P1-06：分页位置统一（内容列表居中/后台管理右对齐，核查现状后微调）；
+  A-P2-03：uno-preset 注册 screens 断点 token + ArticleDetail 两处 @media 硬编码改原子类；
+  A-P2-04：全项目空 <style> 块核查清理（DashboardLayout 已无，grep 兜底）
+skip_specs: true
+description: "[A-P1-01+A-P1-02+A-P1-05+A-P1-06+A-P2-03+A-P2-04] 前端样式统一包：padding/按钮/字号/分页/断点 token 化 + 空 style 清理；涉及 uno-preset + 全站页面"
+specs:
+  - project-audit-issues

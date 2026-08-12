@@ -1,0 +1,9 @@
+schema: spec-driven
+created: 2026-08-12
+goal: |
+  B-P2-11：站内消息未读数实时更新——blog 服务新增 SSE 推送端点 + 通知创建时广播 unread-count 事件 + 前端 NavBar EventSource 订阅；
+  B-P2-14：Markdown XSS 防护核查闭环（ArticleMarkdown 已用 DOMPurify 白名单，收集证据）
+skip_specs: true
+description: "[B-P2-11+B-P2-14] 消息未读数实时推送（SSE 通道，前后端）+ Markdown XSS 防护核查闭环"
+specs:
+  - project-audit-issues
