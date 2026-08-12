@@ -2,8 +2,8 @@
 
 > 生效日期：2026-08-12 ｜ 编写人：Trae AI ｜ 工作目录：`d:\WorkSpace\Projects\sca-fullstack-lab`
 > **一句话接手原则**：每个 Issue = 一个 OpenSpec Change 目录（四件套）+ Git **双提交**（主代码 → checklist 回写）+ 严格遵守**后端三条红线** + **前端 TS strict** + **质量门禁 0 violations**。
-> **当前关闭率**：✅ 38 / ⏳ 26 = **59.4%**（共 64 行，已含 C-P2-08~11 等补充项）
-> **下一目标**：推荐按「N → O → P」三阶段推进，3 次并行后预计关闭率 ~ **92%**（59/64），剩余 5 条为极长尾款（A-P1-04 Markdown 主题 1d + B-P2-11 实时未读数 0.5d + C-P2-04 风控 Redis 互通 0.5d / C-P2-05 网关限流熔断 0.5d / C-P2-12 JTI 黑名单 0.3d → 共 ~2.8d，不建议并行，最后收尾做）。
+> **当前关闭率**：✅ 66 / 66 = **100%**（2026-08-12 Claude Code 按 N→O→P 三阶段全部闭环，含新增 C-P2-12/13 核查行）
+> **实施记录**：N1/N2/O1/O2/P1/P2 六个 Change 全部双提交（见附录 1 下半部分），其中 5 条按探查改为核查闭环（C-P2-11/12/13、B-P2-14、A-P2-04），避免无效代码。
 
 ---
 
@@ -481,6 +481,12 @@ curl -s -H "Authorization: Bearer $AT" "http://localhost:9002/api/xxx/page?page=
 | L2 (AuthorUX + 吞异常) | `openspec/changes/fix-p2-frontend-author-ux-swallow` | c72d43c | ea268f8 |
 | M1 (Dubbo version) | `openspec/changes/fix-p2-backend-dubbo-uniform-version` | a673aa2 | bf841c8 |
 | M2 (网关 + 在线用户) | `openspec/changes/fix-p2-backend-gateway-onlineuser` | 4620c4f | 313365c |
+| N1 (B-P2 快关 7 条) | `openspec/changes/fix-p2-frontend-bp2-quick-close` | 64f8f2c | 624e4c1 |
+| N2 (样式统一 6 条) | `openspec/changes/fix-p1-frontend-a1-style-unify` | 349d615 | 2f2abb7 |
+| O1 (后端快关 6 条) | `openspec/changes/fix-p2-backend-cp2-quick-close` | 26eb464 | 82552c7 |
+| O2 (网关重项 3 条) | `openspec/changes/fix-p2-backend-cp2-heavy` | f65dbed | 5093229 |
+| P1 (A 类长尾 4 条) | `openspec/changes/fix-p1-frontend-a1-p2-longtail` | a07c118 | 7b5535c |
+| P2 (SSE 未读数 + XSS) | `openspec/changes/fix-p2-frontend-notification-realtime` | b64c33e | d8a528f |
 
 ---
 
