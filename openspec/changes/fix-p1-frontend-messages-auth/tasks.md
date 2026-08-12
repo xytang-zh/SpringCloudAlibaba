@@ -35,13 +35,13 @@
 - [x] 5.2 `cd vue-web-ui ; pnpm lint`（ESLint v9 缺 eslint.config.js 为项目既有配置问题，非本次代码引入；typecheck 已覆盖静态错误 0 error）
 
 **任务 6：Git 双提交规范**
-- [ ] 6.1 主代码提交：
+- [x] 6.1 主代码提交（63dbb94）：
   - 首行：`fix(frontend): [B-P1-06] /messages 路由补 meta.requiresAuth，未登录拦截跳登录页 + redirect 参数`
   - Body：`See openspec/specs/project-audit-issues/spec.md#b-p1-06`
-- [ ] 6.2 回写 issues-checklist.md：
+- [x] 6.2 回写 issues-checklist.md：
   - B-P1-06 行「状态」列：`🔄 处理中` → `✅ 已修复待验`
   - B-P1-06 行「实际工时」列：`~0.1d`
-  - B-P1-06 行「关联 PR / Commit」列：填入 6.1 真实 commit hash 前 7 位
+  - B-P1-06 行「关联 PR / Commit」列：`63dbb94`
 - [ ] 6.3 docs 回写提交：
   - 首行：`docs(project-audit-issues): [B-P1-06] 回写 fix-p1-frontend-messages-auth checklist`
 
