@@ -1,0 +1,10 @@
+schema: spec-driven
+created: 2026-08-12
+goal: |
+  B-P2-02：改密码成功后强制登出（清 localStorage TOKEN + 清 Pinia userStore + 多窗口 CustomEvent 通知 + 路由跳 /login?reason=passwordChanged），禁止用旧 refreshToken 续签；
+  B-P2-03：删除评论后文章详情页 commentCount 响应式同步（父组件 emit update:commentCount -- + 分页 total.value-- + 详情页 computed 自动重算 + 删后重新拉取后端真实计数防 Redis 缓存）；
+  B-P2-09：Pinia userStore 与 localStorage 双源一致（任何 token/refreshToken/userInfo 写操作双向同步 setItem + main.ts 监听 window storage 事件，event.key===TOKEN_KEY 时 setToken 同步 Pinia，跨标签页登出立即生效，setToken 去重防死循环）
+skip_specs: true
+description: "[B-P2-02+B-P2-03+B-P2-09] 改密码强制登出+删评论数同步+Pinia-localStorage双源一致；同改 auth/comment/userStore 登录态链，与 L2/M1/M2 无重叠文件"
+specs:
+  - project-audit-issues

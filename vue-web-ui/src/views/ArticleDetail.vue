@@ -55,6 +55,12 @@ function onTocUpdated(items: TocItem[]) {
   toc.value = items
 }
 
+function onCommentDeleted() {
+  if (article.value && typeof article.value.comments === 'number' && article.value.comments > 0) {
+    article.value.comments--
+  }
+}
+
 /** 加载作者信息：优先 userApi.getUser，失败降级不阻塞正文展示 */
 async function loadAuthorBrief(authorId: string) {
   try {
@@ -291,7 +297,12 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 
       <aside class="comment-col">
         <div class="comment-col__inner">
-          <CommentPanel v-if="article" :article-id="article.id" :article-title="article.title" />
+          <CommentPanel
+            v-if="article"
+            :article-id="article.id"
+            :article-title="article.title"
+            @comment-deleted="onCommentDeleted"
+          />
         </div>
       </aside>
     </div>

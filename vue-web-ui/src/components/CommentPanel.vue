@@ -22,6 +22,10 @@ const props = defineProps<{
   articleTitle?: string
 }>()
 
+const emit = defineEmits<{
+  (e: 'comment-deleted'): void
+}>()
+
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
@@ -231,6 +235,10 @@ async function deleteComment(comment: CommentVO) {
   try {
     await commentApi.deleteComment(comment.id)
     message.success('评论已删除')
+    if (total.value > 0) {
+      total.value--
+    }
+    emit('comment-deleted')
     await load()
   } finally {
     deleting.value = ''

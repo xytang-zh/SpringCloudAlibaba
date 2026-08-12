@@ -175,6 +175,16 @@ watch(
   { immediate: true }
 )
 
+watch(
+  () => route.query.reason,
+  (val) => {
+    if (val === 'passwordChanged') {
+      message.info('密码已修改，请重新登录')
+    }
+  },
+  { immediate: true }
+)
+
 onMounted(() => {
   if (mode.value === 'login') {
     loadCaptcha()

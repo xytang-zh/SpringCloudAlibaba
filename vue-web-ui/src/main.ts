@@ -5,6 +5,8 @@ import router, { ensureDynamicRoutes } from './router'
 import { getToken } from '@sca/utils'
 import { registerMessageHandler, registerRedirectHandler } from '@sca/api'
 import { createDiscreteApi } from 'naive-ui'
+import { useUserStore } from '@/store/user'
+import type { UserInfoVO } from '@sca/types'
 import 'uno.css'
 import '@/assets/global.css'
 
@@ -20,7 +22,6 @@ registerMessageHandler((content, type = 'error') => {
   }
 })
 
-/** B-P0-05 注入 SPA 跳转回调：会话过期登录跳转走 router.push，保留 Pinia/滚动/半填表单状态 */
 registerRedirectHandler((path) => {
   router.push(path)
 })
@@ -30,9 +31,31 @@ app.use(createPinia())
 app.use(router)
 app.mount('#app')
 
-// 已登录则预注册 /home 个人主页动态路由：避免首次点击 /home/* 入口（头像/写文章加号/
-// 我的主页/我的关注/我的收藏）时，因动态路由未注册命中兜底重定向，被 vue-router 判定为
-// 重复导航短路（守卫不执行）而无反应。异步执行，不阻塞首屏渲染。
 if (getToken()) {
   ensureDynamicRoutes()
 }
+
+window.addEventListener('storage', (e: StorageEvent) => {
+  const userStore = useUserStore()
+  if (e.key === 'access_token') {
+    userStore.setToken(e.newValue ?? null)
+  } else if (e.key === 'refresh_token') {
+    userStore.setRefreshToken(e.newValue ?? null)
+  } else if (e.key === 'user_info') {
+    try {
+      const parsed = e.newValue ? (JSON.parse(e.newValue) as UserInfoVO) : null
+      userStore.setUserInfo(parsed)
+    } catch (err) {
+      console.warn('storage 事件 user_info JSON 解析失败:', err)
+      userStore.setUserInfo(null)
+    }
+  }
+  if (userStore.token) {
+    ensureDynamicRoutes()
+  }
+})
+
+window.addEventListener('auth:logout', () => {
+  const userStore = useUserStore()
+  userStore.reset()
+})
