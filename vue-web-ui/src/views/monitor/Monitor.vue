@@ -407,7 +407,7 @@ onMounted(async () => {
                     <n-tag size="small" :type="app.status === 'UP' ? 'success' : 'error'" round>
                       {{ app.status }}
                     </n-tag>
-                    <n-text class="text-sm font-medium text-gray-700 truncate">
+                    <n-text class="text-body font-medium text-gray-700 truncate">
                       {{ app.serviceName }}
                     </n-text>
                     <n-text depth="3" class="text-xs truncate">{{ app.instanceId }}</n-text>

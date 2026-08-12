@@ -138,7 +138,7 @@ onMounted(() => {
             {{ (item.senderNickname || 'U').charAt(0) }}
           </n-avatar>
           <div class="flex-1 min-w-0">
-            <div class="text-sm text-gray-800">
+            <div class="text-body text-gray-800">
               <span class="font-medium">{{ item.senderNickname }}</span>
               <span class="text-gray-500"> {{ EVENT_TEXT[item.eventType] ?? item.eventType }}</span>
               <span v-if="item.targetTitle" class="text-gray-800">《{{ item.targetTitle }}》</span>

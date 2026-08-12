@@ -194,7 +194,8 @@ onMounted(() => {
 
 <template>
   <div class="login-page">
-    <div class="login-card">
+    <!-- A-P1-01 padding 语义化：40px → p-10（scoped 内 padding 裸值已移除） -->
+    <div class="login-card p-10">
       <!-- 登录态卡片 -->
       <template v-if="mode === 'login'">
         <div class="login-title">
@@ -261,8 +262,8 @@ onMounted(() => {
           </n-button>
         </n-form>
         <div class="login-switch">
-          <n-text depth="3" class="text-sm">还没有账号？</n-text>
-          <n-button text type="primary" class="text-sm" @click="switchMode('register')">
+          <n-text depth="3" class="text-body">还没有账号？</n-text>
+          <n-button text type="primary" class="text-body" @click="switchMode('register')">
             立即注册
           </n-button>
         </div>
@@ -321,8 +322,8 @@ onMounted(() => {
           </n-button>
         </n-form>
         <div class="login-switch">
-          <n-text depth="3" class="text-sm">已有账号？</n-text>
-          <n-button text type="primary" class="text-sm" @click="switchMode('login')">
+          <n-text depth="3" class="text-body">已有账号？</n-text>
+          <n-button text type="primary" class="text-body" @click="switchMode('login')">
             去登录
           </n-button>
         </div>
@@ -342,7 +343,7 @@ onMounted(() => {
 .login-card {
   width: 420px;
   max-width: calc(100vw - 32px);
-  padding: 40px;
+  /* A-P1-01：padding 已语义化为模板 p-10（40px），此处不再保留裸值 */
   background: var(--color-card);
   border-radius: 12px;
   box-shadow: 0 4px 16px rgba(24, 24, 27, 0.12);

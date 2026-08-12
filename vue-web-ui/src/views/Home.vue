@@ -48,7 +48,7 @@ function changeSort(s: 'time' | 'hot') {
     <n-empty v-else-if="!loading" description="暂无内容，敬请期待" class="py-16" />
 
     <!-- 触底加载状态：加载中显示「加载中...」，无更多显示「没有更多了」 -->
-    <div v-if="list.length" class="py-6 text-center text-sm text-gray-400">
+    <div v-if="list.length" class="py-6 text-center text-body text-gray-400">
       <template v-if="loading">加载中...</template>
       <template v-else-if="!hasMore">— 没有更多内容了 —</template>
     </div>

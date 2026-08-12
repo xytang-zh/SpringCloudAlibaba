@@ -96,7 +96,7 @@ async function save() {
               </n-avatar>
             </n-upload>
             <div>
-              <n-text class="text-sm block">点击头像上传（JPG/PNG/WebP，≤5MB）</n-text>
+              <n-text class="text-body block">点击头像上传（JPG/PNG/WebP，≤5MB）</n-text>
               <n-text depth="3" class="text-xs block">上传后需点击下方「保存」生效</n-text>
             </div>
           </div>

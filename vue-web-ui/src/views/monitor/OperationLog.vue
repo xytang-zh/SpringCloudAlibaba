@@ -86,7 +86,7 @@ onMounted(load)
         />
         <n-text depth="3" class="text-xs">选择月份查询归档冷表（空 = 当月）</n-text>
       </div>
-      <n-text depth="3" class="text-sm">共 {{ total }} 条</n-text>
+      <n-text depth="3" class="text-body">共 {{ total }} 条</n-text>
     </div>
 
     <n-spin :show="loading">

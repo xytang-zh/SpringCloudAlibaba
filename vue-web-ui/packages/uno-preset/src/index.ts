@@ -51,10 +51,35 @@ export const designTokens = {
   boxShadow: {
     card: '0 1px 2px rgba(24,24,27,.04)',
     hover: '0 4px 12px rgba(24,24,27,.08)',
-    pop: '0 4px 16px rgba(24,24,27,.12)'
+    pop: '0 4px 16px rgba(24,24,27,.12)',
+    // A-P2-03：ArticleDetail 目录抽屉（<1024px 固定侧栏）阴影，scoped 裸值 token 化后引用 shadow-drawer
+    drawer: '0 0 24px rgba(0, 0, 0, 0.12)'
   },
   spacing: {
     base: '4px'
+  },
+  /**
+   * 字号语义 token（A-P1-05）：UnoCSS 自动生成 text-body / text-body-lg / text-h1 / text-h2 / text-h3 / text-small 原子类。
+   * 语义映射：text-body=14px（≈原 text-sm）、text-body-lg=16px（≈原 text-base）、text-h1=32px、text-h2=24px、text-h3=20px（≈原 text-xl）、text-small=12px。
+   * 页面禁止硬编码 text-sm/text-lg/text-xl/text-base，统一引用本组语义类。
+   */
+  fontSize: {
+    body: '14px',
+    'body-lg': '16px',
+    h1: '32px',
+    h2: '24px',
+    h3: '20px',
+    small: '12px'
+  },
+  /**
+   * 响应式断点 token（A-P2-03）：与 Tailwind 标准四级对齐，页面禁止硬编码 @media 断点值。
+   * 生成 md: / lg: 等前缀原子类（如 md:flex-col、lg:grid-cols-2）。
+   */
+  screens: {
+    sm: '640px',
+    md: '768px',
+    lg: '1024px',
+    xl: '1280px'
   }
 } as const
 
@@ -103,8 +128,13 @@ const preflight: Preset['preflights'] = [
 const shortcuts: Record<string, string> = {
   card: 'bg-card rounded-lg border border-neutral border-solid shadow-card',
   'card-hover': 'transition-all duration-200 hover:shadow-hover hover:-translate-y-0.5',
-  'page-title': 'text-xl font-semibold text-text1',
-  'section-title': 'text-base font-semibold text-text2'
+  // A-P1-01 padding 语义档位：card-p4/p-3/p-2 对应 n-card content-style 三档（16px/12px/8px）
+  'card-p4': 'p-4',
+  'card-p3': 'p-3',
+  'card-p2': 'p-2',
+  // A-P1-05 标题体系：page-title 引用 text-h2(24px)、section-title 引用 text-h3(20px)，font-weight/颜色保持原值
+  'page-title': 'text-h2 font-semibold text-text1',
+  'section-title': 'text-h3 font-semibold text-text2'
 }
 
 const rules: Preset<Record<string, unknown>>['rules'] = [

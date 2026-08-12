@@ -43,7 +43,7 @@ onUnmounted(() => {
     <div class="text-7xl font-bold text-brand select-none">404</div>
 
     <!-- 文案 -->
-    <p class="text-base text-text2 text-center max-w-md leading-relaxed">
+    <p class="text-body text-text2 text-center max-w-md leading-relaxed">
       页面不存在或已被移动。你可以返回首页继续浏览，
       <span class="text-text3">或等待 <span class="font-semibold text-text1">{{ countdown }}</span> 秒后自动跳转。</span>
     </p>

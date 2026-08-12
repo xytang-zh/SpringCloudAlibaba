@@ -106,8 +106,8 @@ onActivated(() => {
             <h1 class="text-2xl font-bold text-gray-900">
               {{ author.nickname ?? author.username }}
             </h1>
-            <n-text depth="3" class="text-sm block mt-1">@{{ author.username }}</n-text>
-            <n-text v-if="author.bio" depth="2" class="text-sm block mt-2">{{ author.bio }}</n-text>
+            <n-text depth="3" class="text-body block mt-1">@{{ author.username }}</n-text>
+            <n-text v-if="author.bio" depth="2" class="text-body block mt-2">{{ author.bio }}</n-text>
           </div>
           <n-button
             :type="followed ? 'default' : 'primary'"
@@ -119,15 +119,15 @@ onActivated(() => {
         </div>
         <div class="flex gap-8 mt-6 pt-6 border-t border-gray-100">
           <div>
-            <n-text class="text-lg font-bold text-gray-800 block">{{ author.followCount ?? 0 }}</n-text>
+            <n-text class="text-body-lg font-bold text-gray-800 block">{{ author.followCount ?? 0 }}</n-text>
             <n-text depth="3" class="text-xs">关注</n-text>
           </div>
           <div>
-            <n-text class="text-lg font-bold text-gray-800 block">{{ author.followerCount ?? 0 }}</n-text>
+            <n-text class="text-body-lg font-bold text-gray-800 block">{{ author.followerCount ?? 0 }}</n-text>
             <n-text depth="3" class="text-xs">粉丝</n-text>
           </div>
           <div>
-            <n-text class="text-lg font-bold text-gray-800 block">{{ list.length }}</n-text>
+            <n-text class="text-body-lg font-bold text-gray-800 block">{{ list.length }}</n-text>
             <n-text depth="3" class="text-xs">已加载文章</n-text>
           </div>
         </div>
@@ -163,7 +163,7 @@ onActivated(() => {
         <ArticleCard v-for="article in list" :key="article.id" :article="article" />
       </div>
       <n-empty v-else-if="!loading" description="该作者还没有发布文章" class="py-16" />
-      <div v-if="list.length" class="py-6 text-center text-sm text-gray-400">
+      <div v-if="list.length" class="py-6 text-center text-body text-gray-400">
         <template v-if="loading">加载中...</template>
         <template v-else-if="!hasMore">— 没有更多内容了 —</template>
       </div>

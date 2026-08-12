@@ -198,13 +198,22 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 </script>
 
 <template>
-  <div class="detail-page">
+  <!-- A-P2-03 断点 token 化：原 @media(max-width:1023px)/@media(max-width:767px) 已改为移动优先原子类 -->
+  <!-- 断点语义（uno-preset screens）：默认 <768px 单列 / md(768px) 两栏(content+comment) / lg(1024px) 三栏(toc 回流) -->
+  <!-- A-P1-01 padding 语义化：1rem 1rem 3rem → pt-4 px-4 pb-12；1.5rem 2rem 4rem → md:pt-6 md:px-8 md:pb-16 -->
+  <div class="detail-page pt-4 px-4 pb-12 md:pt-6 md:px-8 md:pb-16">
     <div
-      class="detail-layout"
-      :class="{ 'detail-layout--collapsed': tocCollapsed }"
+      class="detail-layout grid grid-cols-1 gap-8 items-start transition-none md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:gap-10 lg:transition-[grid-template-columns] lg:duration-[250ms]"
+      :class="tocCollapsed ? 'lg:grid-cols-[0fr_minmax(0,2fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]'"
     >
-      <aside class="toc-sidebar" :class="{ 'toc-sidebar--visible': !tocCollapsed }">
-        <div class="toc-sidebar__inner">
+      <!-- toc 侧栏：<lg 为 fixed 抽屉（默认隐藏，tocCollapsed 控制 translateX）；lg 回流为网格第三列 -->
+      <aside
+        class="toc-sidebar fixed left-0 top-14 bottom-0 w-60 z-[25] bg-card shadow-drawer transition-transform duration-200 lg:static lg:min-w-0 lg:overflow-hidden lg:w-auto lg:bg-transparent lg:shadow-none lg:transition-none lg:translate-x-0"
+        :class="tocCollapsed ? '-translate-x-full' : 'translate-x-0'"
+      >
+        <div
+          class="toc-sidebar__inner static h-full max-h-none border-r-0 px-5 py-6 lg:sticky lg:top-[88px] lg:max-h-[calc(100vh-112px)] lg:overflow-y-auto lg:h-auto lg:pr-2 lg:pt-4 lg:pl-0 lg:pb-0 lg:border-r lg:border-neutral-border-light"
+        >
           <TocNav :toc="toc" :active-id="activeId" />
         </div>
       </aside>
@@ -285,7 +294,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
         <n-button
           circle
           type="primary"
-          class="toc-toggle"
+          class="toc-toggle left-4 bottom-4 md:left-5 md:bottom-6"
           :title="tocCollapsed ? '显示目录' : '隐藏目录'"
           @click="tocCollapsed = !tocCollapsed"
         >
@@ -296,7 +305,8 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
       </main>
 
       <aside class="comment-col">
-        <div class="comment-col__inner">
+        <!-- A-P2-03：<md 不 sticky（单列堆叠评论），md+ 恢复 sticky 吸顶 -->
+        <div class="comment-col__inner static max-h-none pl-0 md:sticky md:top-[88px] md:max-h-[calc(100vh-112px)] md:overflow-y-auto md:pl-2">
           <CommentPanel
             v-if="article"
             :article-id="article.id"
@@ -310,35 +320,8 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 </template>
 
 <style scoped>
-.detail-page {
-  padding: 1.5rem 2rem 4rem;
-}
-.detail-layout {
-  /* 主内容区宽度撑满父容器（去掉原 1440px 上限）；正文列限宽由 .content-col__inner 控制 */
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
-  gap: 2.5rem;
-  align-items: start;
-  transition: grid-template-columns 0.25s ease;
-}
-.detail-layout--collapsed {
-  grid-template-columns: 0fr minmax(0, 2fr) minmax(0, 1fr);
-}
-
-.toc-sidebar {
-  min-width: 0;
-  overflow: hidden;
-}
-.toc-sidebar__inner {
-  position: sticky;
-  top: 88px;
-  max-height: calc(100vh - 112px);
-  overflow-y: auto;
-  padding-right: 0.5rem;
-  border-right: 1px solid var(--color-border-light);
-  padding-top: 1rem;
-}
-
+/* A-P1-05 说明：以下 .article-title/.article-meta__* 的裸 font-size（1.9rem/0.95rem/0.75rem/0.8rem）为
+   详情页标题/元信息的专用字号，不在 text-* 语义档位内，保留待 A-P1-04 markdown 统一时一并收敛 */
 .content-col {
   position: relative;
   min-width: 0;
@@ -348,6 +331,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
   margin: 0 auto;
 }
 .article-title {
+  /* 待 A-P1-04 markdown 统一 */
   font-size: 1.9rem;
   font-weight: 700;
   line-height: 1.35;
@@ -374,11 +358,13 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
   font-weight: 600;
 }
 .article-meta__author-name {
+  /* 待 A-P1-04 markdown 统一 */
   font-size: 0.95rem;
   font-weight: 600;
   color: inherit;
 }
 .article-meta__author-bio {
+  /* 待 A-P1-04 markdown 统一 */
   font-size: 0.75rem;
   color: var(--color-text3);
   max-width: 260px;
@@ -389,6 +375,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 }
 .article-meta__author {
   font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
+  /* 待 A-P1-04 markdown 统一 */
   font-size: 0.8rem;
   color: var(--color-brand);
   font-weight: 600;
@@ -398,6 +385,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 }
 .article-meta__tag {
   font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
+  /* 待 A-P1-04 markdown 统一 */
   font-size: 0.75rem;
   color: var(--color-text3);
 }
@@ -416,75 +404,15 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
   border-color: var(--color-like);
 }
 
+/* 布局类（grid 列数/gap/抽屉位置）已 token 化为模板原子类（A-P2-03），
+   此处仅保留无断点依赖的定位/阴影样式 */
 .toc-toggle {
   position: fixed;
-  left: 1.25rem;
-  bottom: 1.5rem;
   z-index: 30;
   box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
 }
 
 .comment-col {
   min-width: 0;
-}
-.comment-col__inner {
-  position: sticky;
-  top: 88px;
-  max-height: calc(100vh - 112px);
-  overflow-y: auto;
-  padding-left: 0.5rem;
-}
-
-@media (max-width: 1023px) {
-  .detail-layout {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    transition: none;
-  }
-  .detail-layout--collapsed {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  }
-  .toc-sidebar {
-    position: fixed;
-    left: 0;
-    top: 56px;
-    bottom: 0;
-    width: 240px;
-    z-index: 25;
-    background: var(--color-card);
-    box-shadow: 0 0 24px rgba(0, 0, 0, 0.12);
-    transform: translateX(-100%);
-    transition: transform 0.2s ease;
-  }
-  .toc-sidebar--visible {
-    transform: translateX(0);
-  }
-  .toc-sidebar__inner {
-    position: static;
-    max-height: none;
-    height: 100%;
-    border-right: none;
-    padding: 1.5rem 1.25rem;
-  }
-}
-
-/* 小屏（<768px）：单列，评论堆叠到内容下方 */
-@media (max-width: 767px) {
-  .detail-page {
-    padding: 1rem 1rem 3rem;
-  }
-  .detail-layout,
-  .detail-layout--collapsed {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2rem;
-  }
-  .comment-col__inner {
-    position: static;
-    max-height: none;
-    padding-left: 0;
-  }
-  .toc-toggle {
-    left: 1rem;
-    bottom: 1rem;
-  }
 }
 </style>

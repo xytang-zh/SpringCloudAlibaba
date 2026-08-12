@@ -98,7 +98,7 @@ function formatTime(value?: string): string {
     <!-- 标题与结果数 -->
     <div class="flex items-center justify-between mb-6">
       <h2 class="page-title">搜索「{{ keyword }}」</h2>
-      <n-text depth="3" class="text-sm">
+      <n-text depth="3" class="text-body">
         共 {{ activeType === 'article' ? articleTotal : commentTotal }} 条结果
       </n-text>
     </div>
@@ -139,10 +139,10 @@ function formatTime(value?: string): string {
           :bordered="true"
           @click="goDetail(item.id)"
         >
-          <h3 class="text-lg font-semibold text-gray-800 mb-2" v-html="highlightHtml(item.title)" />
+          <h3 class="text-body-lg font-semibold text-gray-800 mb-2" v-html="highlightHtml(item.title)" />
           <div
             v-if="item.contentSnippet"
-            class="text-sm text-gray-500 line-clamp-2 block mb-3"
+            class="text-body text-gray-500 line-clamp-2 block mb-3"
             v-html="highlightHtml(item.contentSnippet)"
           />
           <div class="flex items-center gap-4 text-xs text-gray-400">
@@ -153,7 +153,7 @@ function formatTime(value?: string): string {
         </n-card>
 
         <!-- 触底加载状态 -->
-        <div v-if="articleList.length" class="py-6 text-center text-sm text-gray-400">
+        <div v-if="articleList.length" class="py-6 text-center text-body text-gray-400">
           <template v-if="articleLoading">加载中...</template>
           <template v-else-if="!articleHasMore">— 没有更多内容了 —</template>
         </div>
@@ -189,7 +189,7 @@ function formatTime(value?: string): string {
           :bordered="true"
           @click="goDetail(item.articleId)"
         >
-          <div class="text-sm text-gray-700 mb-2" v-html="highlightHtml(item.content)" />
+          <div class="text-body text-gray-700 mb-2" v-html="highlightHtml(item.content)" />
           <div class="flex items-center gap-3 text-xs text-gray-400">
             <span class="font-medium text-gray-500">{{ item.nickname }}</span>
             <span>来自：{{ item.articleTitle }}</span>
@@ -198,7 +198,7 @@ function formatTime(value?: string): string {
         </n-card>
 
         <!-- 触底加载状态 -->
-        <div v-if="commentList.length" class="py-6 text-center text-sm text-gray-400">
+        <div v-if="commentList.length" class="py-6 text-center text-body text-gray-400">
           <template v-if="commentLoading">加载中...</template>
           <template v-else-if="!commentHasMore">— 没有更多内容了 —</template>
         </div>

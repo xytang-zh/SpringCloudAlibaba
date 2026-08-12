@@ -94,7 +94,7 @@ onMounted(async () => {
         <n-text class="text-3xl font-bold block mb-1" :class="card.color">
           {{ summary[card.key] }}
         </n-text>
-        <n-text depth="3" class="text-sm">{{ card.label }}</n-text>
+        <n-text depth="3" class="text-body">{{ card.label }}</n-text>
       </n-card>
     </div>
 
@@ -110,7 +110,7 @@ onMounted(async () => {
         <n-text class="text-3xl font-bold block mb-1" :class="card.color">
           {{ stats[card.key] }}
         </n-text>
-        <n-text depth="3" class="text-sm">{{ card.label }}</n-text>
+        <n-text depth="3" class="text-body">{{ card.label }}</n-text>
       </n-card>
     </div>
     <n-skeleton v-else text :repeat="6" class="mt-4" />

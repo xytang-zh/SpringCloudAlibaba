@@ -4,7 +4,8 @@
     <div class="max-w-[1440px] mx-auto h-full px-4 grid grid-cols-[1fr_auto_1fr] items-center gap-x-4">
       <!-- 左列：Blog 文本（左对齐，点击回首页） -->
       <div class="justify-self-start">
-        <n-button text class="text-xl font-bold text-text1 shrink-0 hover:text-brand-pressed !p-0" @click="goHome">
+        <!-- A-P1-05 站名字号语义化：text-xl → text-h3（20px 等价）；!p-0 保留：必须覆盖 Naive UI 按钮默认 padding，否则顶栏「Blog」文本垂直偏移 -->
+        <n-button text class="text-h3 font-bold text-text1 shrink-0 hover:text-brand-pressed !p-0" @click="goHome">
           Blog
         </n-button>
       </div>
@@ -183,7 +184,7 @@ const dropdownOptions = computed(() => [
             default: () => (nicknameText.value.charAt(0) || 'U')
           }),
           h('div', { class: 'min-w-0' }, [
-            h('div', { class: 'text-sm font-medium text-text1 truncate' }, nicknameText.value)
+            h('div', { class: 'text-body font-medium text-text1 truncate' }, nicknameText.value)
           ])
         ]),
         h('div', { class: 'flex items-center justify-between mt-3 text-center' }, [

@@ -153,6 +153,7 @@ const browseTimeText = computed(() => {
   >
     <!-- 作者区：点击进入作者主页 -->
     <div class="flex items-center gap-2 px-5 pt-4">
+      <!-- !p-0 保留：头像按钮须覆盖 Naive UI 默认 padding，否则头像与卡片左缘产生偏移 -->
       <n-button text class="!p-0" @click.stop="goAuthor">
         <n-avatar round size="small" :src="authorAvatar">
           {{ authorLabel.charAt(0) }}
@@ -166,12 +167,12 @@ const browseTimeText = computed(() => {
     <!-- 标题 + 内容区：点击新标签页打开详情；flex-1 撑满可变空间，保证同列卡片底部对齐 -->
     <div class="px-5 py-3 cursor-pointer flex-1" @click="goDetail">
       <h3
-        class="text-lg font-bold text-text1 hover:text-brand-pressed transition-colors line-clamp-1"
+        class="text-body-lg font-bold text-text1 hover:text-brand-pressed transition-colors line-clamp-1"
         :title="article.title"
       >
         {{ article.title }}
       </h3>
-      <n-text v-if="article.excerpt" depth="2" class="text-sm line-clamp-1 block mt-1">
+      <n-text v-if="article.excerpt" depth="2" class="text-body line-clamp-1 block mt-1">
         {{ article.excerpt }}
       </n-text>
     </div>
