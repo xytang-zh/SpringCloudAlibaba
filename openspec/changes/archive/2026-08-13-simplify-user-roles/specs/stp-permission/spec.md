@@ -1,0 +1,81 @@
+## MODIFIED Requirements
+
+### Requirement: 角色与权限经 Dubbo 查询，超管按角色判定
+
+系统 SHALL 在 StpInterface 查询用户角色与权限时，通过 Dubbo 调用 system 服务的 `UserRpcService` 获取真实数据；管理员判定 SHALL 基于返回的角色列表中是否包含 `admin`，命中时 SHALL 返回全权限通配符与 `admin` 角色；system 服务未启动或 RPC 调用超时时，SHALL 返回空列表并记录 WARN 日志，不阻断登录与请求处理。
+
+#### Scenario: 管理员角色查询命中通配符
+
+- **WHEN** 用户角色列表包含 `admin`（如 admin123）
+- **THEN** 权限查询返回 `*:*:*` 通配符，角色查询返回 `admin`
+
+#### Scenario: 普通用户角色查询返回真实数据
+
+- **WHEN** 以普通用户（`user` 角色）会话触发角色/权限查询
+- **THEN** 返回该用户在数据库中 role_id 关联得到的角色码列表与对应权限点
+
+#### Scenario: system 服务不可用时降级
+
+- **WHEN** system 服务未启动或 RPC 调用超时
+- **THEN** 角色/权限查询返回空列表并记录 WARN 日志，`@SaCheck*` 校验按无权限处理，服务不报错、不阻断
+
+### Requirement: 角色与权限结果缓存到 Redis
+
+系统 SHALL 将非管理员用户的角色/权限查询结果缓存到 Redis，Key 分别为 `spring-cloud:auth:user:roles:{userId}` 与 `spring-cloud:auth:user:perms:{userId}`，TTL 30 分钟 ±10% 随机；缓存命中时直接返回，未命中才调用 Dubbo 并将结果回填缓存；`admin` 角色用户的通配符结果 SHALL 直接返回、不参与缓存。
+
+#### Scenario: 缓存命中直接返回
+
+- **WHEN** 同一非管理员用户因多次请求重复触发角色/权限查询
+- **THEN** 第二次起从 Redis 读取结果，不再调用 Dubbo
+
+#### Scenario: 缓存未命中回源并回填
+
+- **WHEN** 用户首次触发角色/权限查询（无缓存）
+- **THEN** 调用 Dubbo 获取结果并写入 Redis（TTL 30 分钟 ±10% 随机）
+
+#### Scenario: 管理员通配符不缓存
+
+- **WHEN** admin 角色用户触发权限查询
+- **THEN** 直接返回 `*:*:*` 通配符，不写入 Redis 缓存
+
+### Requirement: 权限点来自角色→常量映射
+
+系统 SHALL 在 system 服务中按「角色→权限常量映射 + 等级继承」返回用户权限点：`user` 角色含 `blog:article:read`、`blog:comment:create`、`blog:article:create`、`blog:article:update:own`、`blog:article:delete:own`（原 AUTHOR 能力并入 user）；`admin` 拥有全部权限点（含 `system:user:manage`），不再存在 `super_admin` 角色行。
+
+#### Scenario: user 角色权限点
+
+- **WHEN** 查询 user 角色用户的权限码列表
+- **THEN** 返回 `[blog:article:read, blog:comment:create, blog:article:create, blog:article:update:own, blog:article:delete:own]`
+
+#### Scenario: admin 角色权限点
+
+- **WHEN** 查询 admin 角色用户的权限码列表
+- **THEN** 返回全部权限点，包含 user 的全部权限与 `system:user:manage`
+
+### Requirement: 核心管理端点执行角色校验
+
+系统 SHALL 对评论管理列表与删除等管理端点标注 `@SaCheckRole`（`ADMIN`）：角色为 `user` 的用户访问返回 HTTP 403（业务码 2xxx）；`admin` 角色用户放行。
+
+#### Scenario: 普通用户访问评论管理接口被拒
+
+- **WHEN** user 角色用户调用评论管理列表接口
+- **THEN** 返回 HTTP 403，业务码 2xxx
+
+#### Scenario: admin 角色访问评论管理接口放行
+
+- **WHEN** admin 角色用户调用同一接口
+- **THEN** 正常返回业务结果，不报权限错误
+
+### Requirement: 权限点来自角色→菜单映射
+
+系统 SHALL 按「角色 → 菜单 perms」链路返回用户权限点：用户权限点由其角色关联的菜单下挂按钮权限码（`system_menu.perms`）推导；`admin` 角色 SHALL 恒返回全权限通配符。
+
+#### Scenario: 普通角色权限点来自菜单
+
+- **WHEN** 查询普通角色（`user`）用户的权限码列表
+- **THEN** 返回其角色关联菜单中按钮节点的 perms 集合（如 `blog:article:read`、`blog:comment:create`、`system:user:manage`）
+
+#### Scenario: 管理员权限点恒为通配符
+
+- **WHEN** 查询 admin 角色用户的权限码列表
+- **THEN** 返回 `*:*:*`，不依赖具体菜单 perms
