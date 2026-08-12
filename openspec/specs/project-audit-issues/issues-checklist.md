@@ -43,7 +43,7 @@
 | B-P1-03 | 🟠 P1 | 写文章未保存离开页面无提示，内容直接丢失 | 0.4d | ⏳ 待处理 | | | | | ⬜ |
 | B-P1-04 | 🟠 P1 | 关注页 userInfo 未加载处理缺失导致空串传参 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
 | B-P1-05 | 🟠 P1 | 点赞/收藏乐观更新防并发不完善，计数可错乱负数 | 0.5d | ⏳ 待处理 | | | | | ⬜ |
-| B-P1-06 | 🟠 P1 | /messages 路由缺少登录态拦截（meta.requiresAuth） | 0.1d | ⏳ 待处理 | | | | | ⬜ |
+| B-P1-06 | 🟠 P1 | /messages 路由缺少登录态拦截（meta.requiresAuth） | 0.1d | 🔄 处理中 | | Trae | | fix-p1-frontend-messages-auth | ⬜ |
 | B-P1-07 | 🟠 P1 | 监控页 WebSocket 连接 URL 未携带 Token 鉴权 | 0.3d | ⏳ 待处理 | | | | | ⬜ |
 | B-P1-08 | 🟠 P1 | 作者主页/详情页参数 id 变化时页面不重新加载 | 0.3d | ⏳ 待处理 | | | | | ⬜ |
 | B-P2-01 | 🟡 P2 | 作者主页关注状态 followed 恒为 false，刷新丢失 | 0.3d | ⏳ 待处理 | | | | | ⬜ |
@@ -73,8 +73,8 @@
 | [C-P0-02](spec.md#c-p0-02) | 🔴 P0 | 缓存一致性严重缺失（权限 + 文章列表），变更后 30 分钟不一致 | 1d | ✅ 已修复待验 | 1.2 | Trae | f92de0a | fix-p0-cache-dubbo | ⬜ |
 | [C-P0-03](spec.md#c-p0-03) | 🔴 P0 | Dubbo 调用 4 处无兜底，RPC 失败中断主流程 + notifyFollowed RuntimeException 过宽 | 0.5d | ✅ 已修复待验 | 0.5 | Trae | f92de0a | fix-p0-cache-dubbo | ⬜ |
 | C-P0-04 | 🔴 P0 | 管理接口缺少权限注解（Role/Menu/kickout）存在越权漏洞 | 0.5d | ✅ 已修复待验 | 0.5 | Trae | 5d95f08 | fix-p0-security-permissions | ⬜ |
-| C-P1-01 | 🟠 P1 | Follow 列表分页 N+1 查询（每页 10 条产生 20 条 COUNT SQL） | 0.5d | ⏳ 待处理 | | | | | ⬜ |
-| C-P1-02 | 🟠 P1 | 网关 TraceId/Path/Log 过滤器非全局，新路由易遗漏 | 0.5d | ⏳ 待处理 | | | | | ⬜ |
+| C-P1-01 | 🟠 P1 | Follow 列表分页 N+1 查询（每页 10 条产生 20 条 COUNT SQL） | 0.5d | 🔄 处理中 | | Trae | | fix-p1-backend-follow-nplusone | ⬜ |
+| C-P1-02 | 🟠 P1 | 网关 TraceId/Path/Log 过滤器非全局，新路由易遗漏 | 0.5d | ✅ 已修复待验 | ~0.5d | Trae | fab0be6 | fix-p1-backend-gateway-globalfilter | ⬜ |
 | C-P1-03 | 🟠 P1 | 缺少 Refresh Token 刷新端点，登录生成 refreshToken 但无消费 | 1d | ✅ 已修复待验 | 1.1 | Trae | ae4c9b6 | fix-p1-backend-refresh-token | ⬜ |
 | C-P1-04 | 🟠 P1 | Redis 操作 5 处无异常捕获，缓存故障导致雪崩 500 | 1d | ✅ 已修复待验 | 1.0 | Trae | 12f4ae0 | fix-p1-backend-redis-operator | ⬜ |
 | C-P1-05 | 🟠 P1 | MenuController.myMenus 绕过 Sa-Token，直接信任 X-Login-Id Header | 0.2d | ✅ 已修复待验 | 0.2 | Trae | 930feb6 | fix-p1-backend-d67-baseline | ⬜ |
