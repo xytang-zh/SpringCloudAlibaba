@@ -163,7 +163,7 @@ async function submitReply() {
   }
 }
 
-/** 点赞/取消点赞（乐观更新）：本地先翻转，接口失败回滚 */
+/** 点赞/取消点赞（乐观更新）：CAS 锁防重入 + 旧值缓存 + 失败回滚不负数 + 响应驱动覆盖 */
 async function toggleLike(comment: CommentVO) {
   if (!requireLogin()) {
     return
@@ -173,17 +173,30 @@ async function toggleLike(comment: CommentVO) {
   }
   liking.value = [...liking.value, comment.id]
   const prev = { liked: comment.liked, likeCount: comment.likeCount }
-  comment.liked = !comment.liked
-  comment.likeCount += comment.liked ? 1 : -1
+  comment.liked = !prev.liked
+  comment.likeCount = Math.max(prev.likeCount + (comment.liked ? 1 : -1), 0)
   try {
-    const liked = await commentApi.toggleCommentLike(comment.id)
-    if (liked !== comment.liked) {
+    const result = await commentApi.toggleCommentLike(comment.id)
+    if (typeof result === 'object' && result !== null) {
+      const obj = result as any
+      if (typeof obj.liked === 'boolean') {
+        comment.liked = obj.liked
+      }
+      if (typeof obj.likeCount === 'number') {
+        comment.likeCount = Math.max(obj.likeCount, 0)
+      } else {
+        comment.likeCount = Math.max(prev.likeCount + (comment.liked ? 1 : -1), 0)
+      }
+    } else {
+      const liked = Boolean(result)
       comment.liked = liked
-      comment.likeCount += liked ? 1 : -1
+      if (liked !== prev.liked) {
+        comment.likeCount = Math.max(prev.likeCount + (liked ? 1 : -1), 0)
+      }
     }
   } catch {
     comment.liked = prev.liked
-    comment.likeCount = prev.likeCount
+    comment.likeCount = Math.max(prev.likeCount, 0)
   } finally {
     liking.value = liking.value.filter((id) => id !== comment.id)
   }

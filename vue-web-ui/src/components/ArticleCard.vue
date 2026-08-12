@@ -38,6 +38,10 @@ defineSlots<{ actions?: () => unknown }>()
 const likeCount = ref(props.article.likes)
 /** 收藏数本地显示（乐观更新） */
 const favoriteCount = ref(props.article.favorites)
+/** CAS 锁：点赞进行中（防快速连点并发） */
+const isLiking = ref(false)
+/** CAS 锁：收藏进行中（防快速连点并发） */
+const isFavoriting = ref(false)
 
 /** article 变化（如分页复用）时同步本地计数 */
 watch(
@@ -70,22 +74,56 @@ function goAuthor() {
   router.push(`/users/${props.article.authorId}`)
 }
 
-/** 点赞/取消：成功后 ±1 更新本地计数 */
+/** 点赞/取消：CAS 锁防并发 + 乐观更新旧值缓存 + 失败回滚不负数 + 响应驱动 */
 async function onLike() {
   if (!requireLogin()) {
     return
   }
-  const result = await articleApi.toggleLike(props.article.id)
-  likeCount.value += result ? 1 : -1
+  if (isLiking.value) {
+    return
+  }
+  isLiking.value = true
+  const old = likeCount.value
+  likeCount.value = old + 1
+  try {
+    const result = await articleApi.toggleLike(props.article.id)
+    if (typeof result === 'object' && result !== null && typeof (result as any).likeCount !== undefined) {
+      likeCount.value = Math.max((result as any).likeCount as number, 0)
+    } else {
+      const liked = Boolean(result)
+      likeCount.value = Math.max(old + (liked ? 1 : -1), 0)
+    }
+  } catch {
+    likeCount.value = Math.max(old, 0)
+  } finally {
+    isLiking.value = false
+  }
 }
 
-/** 收藏/取消收藏：成功后 ±1 更新本地计数 */
+/** 收藏/取消收藏：CAS 锁防并发 + 乐观更新旧值缓存 + 失败回滚不负数 + 响应驱动 */
 async function onFavorite() {
   if (!requireLogin()) {
     return
   }
-  const result = await articleApi.toggleFavorite(props.article.id)
-  favoriteCount.value += result ? 1 : -1
+  if (isFavoriting.value) {
+    return
+  }
+  isFavoriting.value = true
+  const old = favoriteCount.value
+  favoriteCount.value = old + 1
+  try {
+    const result = await articleApi.toggleFavorite(props.article.id)
+    if (typeof result === 'object' && result !== null && typeof (result as any).favoriteCount !== undefined) {
+      favoriteCount.value = Math.max((result as any).favoriteCount as number, 0)
+    } else {
+      const favorited = Boolean(result)
+      favoriteCount.value = Math.max(old + (favorited ? 1 : -1), 0)
+    }
+  } catch {
+    favoriteCount.value = Math.max(old, 0)
+  } finally {
+    isFavoriting.value = false
+  }
 }
 
 /** 时间格式化：ISO 时间裁剪为 "YYYY-MM-DD" */
@@ -152,11 +190,11 @@ const browseTimeText = computed(() => {
         <n-icon :component="EyeOutline" />
         <n-text depth="3">{{ article.views }}</n-text>
       </div>
-      <n-button text size="tiny" class="!m-0" @click.stop="onLike">
+      <n-button text size="tiny" class="!m-0" :disabled="isLiking" @click.stop="onLike">
         <template #icon><n-icon :component="ThumbsUpOutline" /></template>
         <span>{{ likeCount }}</span>
       </n-button>
-      <n-button text size="tiny" class="!m-0" @click.stop="onFavorite">
+      <n-button text size="tiny" class="!m-0" :disabled="isFavoriting" @click.stop="onFavorite">
         <template #icon><n-icon :component="StarOutline" /></template>
         <span>{{ favoriteCount }}</span>
       </n-button>

@@ -2,7 +2,7 @@
 /**
  * 关注页（用户中心）：Tab 切换展示我关注的人 / 关注我的人。
  */
-import { onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { userApi } from '@sca/api'
 import { useUserStore } from '@/store/user'
 import type { UserVO } from '@sca/types'
@@ -22,6 +22,8 @@ const loading = ref(false)
 const page = ref(1)
 /** 每页条数 */
 const size = 10
+/** 当前登录用户 ID（响应式依赖 userInfo，就绪后自动触发加载） */
+const myId = computed(() => userStore.userInfo?.id)
 
 /** Tab 配置 */
 const tabs = [
@@ -29,15 +31,18 @@ const tabs = [
   { key: 'followers' as Tab, label: '关注我的人' }
 ]
 
-/** 加载当前 Tab 数据 */
+/** 加载当前 Tab 数据（userInfo 未就绪时直接返回，避免空串请求） */
 async function load() {
+  if (!myId.value) {
+    loading.value = false
+    return
+  }
   loading.value = true
   try {
-    const myId = userStore.userInfo?.id ?? ''
     const data =
       tab.value === 'following'
-        ? await userApi.following(myId, page.value, size)
-        : await userApi.followers(myId, page.value, size)
+        ? await userApi.following(myId.value, page.value, size)
+        : await userApi.followers(myId.value, page.value, size)
     users.value = data.records
     total.value = data.total
   } finally {
@@ -45,13 +50,12 @@ async function load() {
   }
 }
 
-/** Tab 切换：重置页码并重新加载 */
+/** myId 就绪后自动加载；Tab 切换重置页码并加载 */
+watch(myId, (v) => v && load(), { immediate: true })
 watch(tab, () => {
   page.value = 1
   load()
 })
-
-onMounted(load)
 </script>
 
 <template>

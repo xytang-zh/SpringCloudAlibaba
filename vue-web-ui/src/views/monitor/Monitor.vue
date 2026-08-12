@@ -15,12 +15,16 @@ import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/compon
 import type { EChartsOption } from 'echarts'
 import { monitorApi, type MonitorSnapshot, type AlertVO, type AlertRuleVO, type AlertRuleDTO } from '@sca/api'
 import { useWebSocket } from '@/hooks/useWebSocket'
+import { useUserStore } from '@/store/user'
+import { getToken } from '@sca/utils'
 
 // 按需注册 ECharts 模块（避免全量引入）
 use([CanvasRenderer, LineChart, GridComponent, TooltipComponent, LegendComponent])
 
 /** 当前 Tab：realtime=实时大盘 history=历史曲线 alerts=告警 rules=告警规则 */
 const activeTab = ref<'realtime' | 'history' | 'alerts' | 'rules'>('realtime')
+
+const userStore = useUserStore()
 
 /** 实时快照（WebSocket 推送更新） */
 const snapshot = ref<MonitorSnapshot | null>(null)
@@ -322,9 +326,15 @@ onMounted(async () => {
   loadHistory()
   loadRules()
 
-  // WebSocket 实时推送（组件卸载时自动关闭）
+  // WebSocket 实时推送（方案 A query token，兼容网关 Sa-Token 读 query 转会话；组件卸载时自动关闭）
+  const rawToken = userStore.token || getToken()
+  const wsProtocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
+  const wsBaseUrl = `${wsProtocol}://${window.location.host}/ws/monitor`
+  const wsUrl = rawToken
+    ? `${wsBaseUrl}?token=${encodeURIComponent(rawToken)}`
+    : wsBaseUrl
   useWebSocket({
-    url: `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/ws/monitor`,
+    url: wsUrl,
     onMessage: (data) => {
       try {
         snapshot.value = JSON.parse(data) as MonitorSnapshot

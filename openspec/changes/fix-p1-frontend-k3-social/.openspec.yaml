@@ -1,0 +1,10 @@
+schema: spec-driven
+created: 2026-08-12
+goal: |
+  B-P1-04：关注页 Follows.vue 等 userInfo 加载完再发请求，空串/undefined 不请求；
+  B-P1-05：点赞/收藏 CAS 锁防并发 + 乐观更新旧值缓存 + 失败回滚不负数 + 响应驱动覆盖；
+  B-P1-07：监控页 WebSocket URL 带 token query + useWebSocket 指数退避重连 + onBeforeUnmount 关闭
+skip_specs: true
+description: "[B-P1-04+B-P1-05+B-P1-07] 社交动作链三修：关注页空串防错 + 点赞/收藏 CAS 回滚不负数 + 监控 WS 带 Token。涉及 Follows/CommentPanel/ArticleCard/ArticleDetail/Monitor 5 视图 + useWebSocket hook，与 K1/K2 不冲突"
+specs:
+  - project-audit-issues
