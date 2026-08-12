@@ -5,7 +5,7 @@ import type { MenuVO } from '@sca/types'
 /**
  * 路由表（CSDN 风格单栏，个人主页采用动态路由）：
  * - 公开单栏页（PublicLayout：顶栏 + 内容）：首页/搜索
- * - 独立布局页（PublicLayout 内，保留顶栏）：详情/作者主页/消息
+ * - 独立布局页（PublicLayout 内，保留顶栏）：详情/作者主页
  * - 登录页独立布局
  * - 个人主页（DashboardLayout，requiresAuth）为动态路由：登录后按 /menus/my 返回的菜单树
  *   addRoute 注册为 /home 前缀，未分配的角色无法访问对应页面
@@ -47,7 +47,10 @@ const routes: RouteRecordRaw[] = [
         path: 'messages',
         name: 'Messages',
         component: () => import('@/views/Messages.vue'),
-        meta: { title: '消息通知' }
+        meta: {
+          title: '消息中心',
+          requiresAuth: true
+        }
       }
     ]
   },
@@ -220,13 +223,13 @@ export async function ensureDynamicRoutes() {
  * - 进入个人主页（/home）时确保动态路由已注册（登录后首次进入才注册），
  *   未分配菜单的角色不会注册对应路由，直接输 URL 会命中 NotFound 渲染（不再 redirect '/'
  *   B-P0-01 兜底策略：守卫二次匹配 replace true，避免 redirectedFrom 与历史冲突）
- * - 公开页（首页/搜索/详情/作者主页/消息）无 requiresAuth，游客直接可达
+ * - 公开页（首页/搜索/详情/作者主页）无 requiresAuth，游客直接可达
  */
 router.beforeEach(async (to) => {
   document.title = to.meta.title ? `${to.meta.title} - Sca 博客` : 'Sca 博客'
 
-  // 1. 登录态拦截：未登录访问受保护页一律重定向登录页
-  if (to.meta.requiresAuth && !getToken()) {
+  // 1. 登录态拦截：未登录访问受保护页一律重定向登录页（双保险：meta.requiresAuth || /messages* 路径前缀）
+  if ((to.meta.requiresAuth || to.path.startsWith('/messages')) && !getToken()) {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
 

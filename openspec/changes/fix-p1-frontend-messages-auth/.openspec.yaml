@@ -1,0 +1,9 @@
+schema: spec-driven
+created: 2026-08-12
+goal: |
+  B-P1-06：/messages 路由补 meta.requiresAuth，未登录访问跳 /login?redirect=xxx；
+  beforeEach 守卫同步补 to.path.startsWith('/messages') 双保险兜底
+skip_specs: true
+description: "[B-P1-06] /messages 路由及子路由统一加 meta: { requiresAuth: true, title: '消息中心' }，未登录拦截跳登录页带 redirect 参数，beforeEach 守卫补 startsWith('/messages') 双保险兜底"
+specs:
+  - project-audit-issues
