@@ -69,7 +69,7 @@ public class AuthController {
 
     @Operation(summary = "使用 Refresh Token 刷新访问令牌（一次性消费 + Rotate）")
     @OperationLog(module = "auth", operation = "AUTH_REFRESH")
-    @PostMapping("/auth/refresh")
+    @PostMapping("/refresh")
     public R<LoginVO> refresh(@RequestBody @Valid RefreshTokenDTO dto, HttpServletRequest request) {
         String ip = resolveIp(request);
         String ua = request.getHeader("User-Agent");

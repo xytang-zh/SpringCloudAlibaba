@@ -121,14 +121,14 @@ management:
 gateway:
   security:
     ignore-paths:
-      - /api/auth/**          # 登录/验证码/注册/SSO/OAuth2 公开端点
-      # 仅放行公开浏览端点（blog 自身 SaTokenConfig 对 GET articles/columns/search 游客放行）；
+      - /api/auth/**          # 登录/验证码/注册/SSO/OAuth2 公开端点（含 /refresh，StripPrefix=2→下游 /** 对齐 AuthController 无类前缀）
+      # 仅放行公开浏览端点（blog 自身 SaTokenConfig 对 GET articles/search 游客放行）；
       # 过宽放行（如 /api/article/**）会导致 browse-history/my/stats 等登录接口经网关不透传 X-Login-Id
-      - /api/article/articles/**   # 文章列表/详情/评论分页（游客可读）
-      - /api/article/columns/**    # 专栏列表/详情（游客可读）
-      - /api/article/search        # 全文搜索（游客可读）
-      - /api/comments/articles/**/comments  # 评论分页（游客可读，RESTful 子资源）
-      - /api/system/public/** # 系统公开接口
+      - /api/article/articles/**   # 文章列表/详情（游客可读，StripPrefix=2→下游 /articles/**，对齐 ArticleController @RequestMapping("/articles")）
+      - /api/article/articles/search  # 全文搜索（游客可读，StripPrefix=2→下游 /articles/search，对齐 ArticleController /articles + @GetMapping("/search")）
+      - /api/comments/search       # 评论搜索（游客可读，StripPrefix=2→下游 /search，对齐 CommentController @GetMapping("/search")）
+      - /api/comments/articles/**/comments  # 评论分页（游客可读，RESTful 子资源，StripPrefix=2→/articles/{id}/comments）
+      - /api/system/enums/**  # 枚举元数据（游客可读，StripPrefix=2→下游 /enums/**，对齐 EnumController @RequestMapping("/enums")）
       - /actuator/health      # 健康检查
       - /doc.html             # Knife4j 接口文档
       - /v3/api-docs/**       # OpenAPI 文档

@@ -36,7 +36,9 @@ class SaAuthWebFilterOptionsTest {
         ignorePaths.setIgnorePaths(List.of(
                 "/api/auth/**",
                 "/api/article/articles/**",
-                "/api/system/public/**"
+                "/api/article/articles/search",
+                "/api/comments/search",
+                "/api/system/enums/**"
         ));
         SaAuthWebFilter saAuthWebFilter = new SaAuthWebFilter(ignorePaths, new ObjectMapper());
 
