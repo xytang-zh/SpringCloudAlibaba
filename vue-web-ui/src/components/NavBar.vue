@@ -68,11 +68,12 @@
  *   我的收藏/退出 菜单），点击头像直达个人主页 /home（内部重定向 /home/profile）；
  *   未登录展示「登录」按钮；「退出」清理登录态后整页刷新回首页
  */
-import { computed, h, onMounted, ref, watch } from 'vue'
+import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NAvatar } from 'naive-ui'
 import { useUserStore } from '@/store/user'
 import { messageApi } from '@sca/api'
+import { getToken } from '@sca/utils'
 import { Add, Notifications, Search } from '@/components/icons'
 import { ROUTE } from '@/constants/routes'
 
@@ -109,6 +110,119 @@ onMounted(() => {
   }
 })
 watch(() => route.path, refreshBadges)
+
+// ============ 未读数 SSE 实时订阅（B-P2-11，EventSource 单向推送，顶栏红点免切路由实时更新） ============
+/** 最大重连次数：连续失败达到上限后停止重连（对齐 useWebSocket 的 MAX_RETRY_ATTEMPTS 模式） */
+const MAX_RETRY_ATTEMPTS = 8
+/** 首重连基础延迟（毫秒），指数退避 1s→2s→4s→8s 封顶 */
+const BASE_RETRY_MS = 1000
+/** 重连退避封顶（毫秒），对齐 useWebSocket 的 8000 封顶 */
+const MAX_BACKOFF_MS = 8000
+/** 未读数 SSE 事件名（与后端 NotificationSseRegistry 推送事件名对齐） */
+const SSE_UNREAD_EVENT = 'notification:unread-count'
+/** 当前 EventSource 连接（同一时刻最多一个，重复连接前先关闭旧连接） */
+let eventSource: EventSource | null = null
+/** 重连定时器（登出/卸载时清理，防内存泄漏） */
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+/** 连续重连次数（连接成功后清零；达到上限停止重连） */
+let retryAttempts = 0
+/** 手动关闭标记：登出/卸载后不再重连 */
+let sseManualClosed = false
+
+/** 登录后建立 SSE 订阅（先清理旧连接与定时器，重置重连计数） */
+function startSse() {
+  stopSse()
+  sseManualClosed = false
+  retryAttempts = 0
+  connectSse()
+}
+
+/**
+ * 建立 EventSource 连接。
+ * @note EventSource 无法自定义请求头，Token 走 query 参数；网关 token-name=Authorization
+ * （含 Bearer 前缀，与 Monitor.vue 的 token 取源一致），故参数名为 Authorization 而非 token——
+ * 实测网关对 ?token= 返回 401，对 ?Authorization=Bearer {token} 鉴权通过。
+ */
+function connectSse() {
+  if (sseManualClosed) {
+    return
+  }
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer)
+    reconnectTimer = null
+  }
+  const rawToken = userStore.token || getToken()
+  if (!rawToken) {
+    return
+  }
+  // baseUrl 与 Monitor.vue 同源方案：window.location（dev 由 vite 代理 /api 到网关，生产同域 nginx）
+  const baseUrl = `${window.location.protocol}//${window.location.host}`
+  eventSource = new EventSource(
+    `${baseUrl}/api/blog/notifications/stream?Authorization=${encodeURIComponent(rawToken)}`
+  )
+  eventSource.onopen = () => {
+    // 连接成功：重连计数清零（对齐 useWebSocket onopen 行为）
+    retryAttempts = 0
+  }
+  eventSource.onmessage = (event) => {
+    // 仅处理未读数事件（后端心跳 comment 事件为默认 'message' 类型，直接忽略）
+    if (event.type !== SSE_UNREAD_EVENT) {
+      return
+    }
+    try {
+      // 后端 data 为数字（JSON 数值），解析后与权威未读数对齐，不做本地 +1 猜测
+      const payload = JSON.parse(event.data) as unknown
+      msgUnread.value = Number(payload)
+    } catch (err) {
+      // 静默合法：非 JSON 异常载荷忽略，保持当前红点
+    }
+  }
+  eventSource.onerror = () => {
+    // 断开：关闭旧连接并按指数退避重连（1s→2s→4s→8s 封顶，连续 8 次失败停止）
+    eventSource?.close()
+    eventSource = null
+    scheduleSseReconnect()
+  }
+}
+
+/** 指数退避重连：复用 useWebSocket 的退避模式（EventSource 与 WebSocket API 不同，独立实现） */
+function scheduleSseReconnect() {
+  if (sseManualClosed) {
+    return
+  }
+  if (retryAttempts >= MAX_RETRY_ATTEMPTS) {
+    // 达到上限：停止重连（不再发起新连接，路由切换 refreshBadges 仍兜底刷新红点）
+    sseManualClosed = true
+    return
+  }
+  retryAttempts += 1
+  const backoff = Math.min(BASE_RETRY_MS * 2 ** (retryAttempts - 1), MAX_BACKOFF_MS)
+  reconnectTimer = setTimeout(connectSse, backoff)
+}
+
+/** 关闭 SSE 连接并清理定时器（登录失效/组件卸载时调用，防内存泄漏） */
+function stopSse() {
+  sseManualClosed = true
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer)
+    reconnectTimer = null
+  }
+  eventSource?.close()
+  eventSource = null
+}
+
+// 登录态变化：登录后建立 SSE 订阅，登出后关闭（覆盖 handleLogout 场景，无需重复处理）；
+// immediate 保证已登录刷新页面/首屏挂载时也建立连接
+watch(isLoggedIn, (loggedIn) => {
+  if (loggedIn) {
+    startSse()
+  } else {
+    stopSse()
+  }
+})
+
+/** 卸载时关闭连接并清理定时器（项目强制：组件卸载必须清理长连接，防内存泄漏） */
+onBeforeUnmount(stopSse)
 
 /** 搜索关键字（回车触发搜索） */
 const keyword = ref('')

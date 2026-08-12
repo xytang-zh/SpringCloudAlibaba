@@ -5,6 +5,7 @@ import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * 博客业务域服务启动类。
@@ -19,6 +20,7 @@ import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 @SpringBootApplication(scanBasePackages = {"com.xytang.blog", "com.xytang.common"})
 @EnableDiscoveryClient
 @EnableDubbo
+@EnableScheduling
 @MapperScan("com.xytang.blog.mapper")
 public class SpringCloudBlogApplication {
 

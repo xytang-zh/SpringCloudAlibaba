@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.xytang.blog.entity.Message;
 import com.xytang.blog.mapper.MessageMapper;
 import com.xytang.blog.service.NotificationService;
+import com.xytang.blog.service.NotificationSseRegistry;
 import com.xytang.blog.vo.MessageVO;
 import com.xytang.common.core.constant.DubboConstant;
 import com.xytang.common.core.exception.BizException;
@@ -47,6 +48,8 @@ public class NotificationServiceImpl implements NotificationService {
 
     private final MessageMapper messageMapper;
     private final RedisOperator redisOperator;
+    /** 未读数 SSE 注册表（仅推送在线连接，无连接零开销） */
+    private final NotificationSseRegistry notificationSseRegistry;
 
     /** 用户简要信息 RPC（system 服务提供，跨服务获取触发方昵称/头像） */
     @DubboReference(
@@ -88,6 +91,10 @@ public class NotificationServiceImpl implements NotificationService {
         messageMapper.insert(message);
         // 3. 未读数 INCR（Key 不存在时从 0 加 1；Redis 故障降级 0，DB 回源最终一致）
         redisOperator.increment(unreadKey(dto.getReceiverId()));
+        // 4. 实时推送未读数（仅当接收方存在活跃 SSE 连接时查询计数，注册表为空零开销）
+        if (notificationSseRegistry.hasConnection(dto.getReceiverId())) {
+            notificationSseRegistry.pushUnreadCount(dto.getReceiverId(), getUnreadCount(dto.getReceiverId()));
+        }
     }
 
     /**

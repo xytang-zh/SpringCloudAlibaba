@@ -130,6 +130,10 @@ spring:
               uri: lb://spring-cloud-blog
               predicates:
                 - Path=/api/blog/**
+              metadata:
+                # 生效：SCG HttpClient（Netty）路由级覆盖｜链路：覆盖上方全局 httpclient.response-timeout=PT5S，
+                # SSE 长连接 /api/blog/notifications/stream 免被 5s 超时掐断（毫秒=1h，仅本路由生效）
+                response-timeout: 3600000
               filters:
                 - StripPrefix=2
                 # 限流：博客写接口（发布/互动）防滥用（用户维度 60/s 突发 120）
