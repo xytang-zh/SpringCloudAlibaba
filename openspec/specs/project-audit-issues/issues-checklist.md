@@ -46,15 +46,15 @@
 | B-P1-06 | 🟠 P1 | /messages 路由缺少登录态拦截（meta.requiresAuth） | 0.1d | ✅ 已修复待验 | ~0.1d | Trae | 63dbb94 | fix-p1-frontend-messages-auth | ⬜ |
 | B-P1-07 | 🟠 P1 | 监控页 WebSocket 连接 URL 未携带 Token 鉴权 | 0.3d | ✅ 已修复待验 | ~0.3d | Trae | 5320846 | fix-p1-frontend-k3-social | ⬜ |
 | B-P1-08 | 🟠 P1 | 作者主页/详情页参数 id 变化时页面不重新加载 | 0.3d | ✅ 已修复待验 | ~0.3d | Trae | 0cd7eaa | fix-p1-frontend-k2-write-author-reload | ⬜ |
-| B-P2-01 | 🟡 P2 | 作者主页关注状态 followed 恒为 false，刷新丢失 | 0.3d | 🔄 处理中 | | Trae | | fix-p2-frontend-author-ux-swallow | ⬜ |
-| B-P2-02 | 🟡 P2 | 密码修改成功后未通知后端 logout，旧 Token 仍可被利用 | 0.2d | 🔄 处理中 | | Trae | | fix-p2-frontend-auth-consistency | ⬜ |
-| B-P2-03 | 🟡 P2 | 评论删除后未同步更新文章详情页评论计数 | 0.2d | 🔄 处理中 | | Trae | | fix-p2-frontend-auth-consistency | ⬜ |
+| B-P2-01 | 🟡 P2 | 作者主页关注状态 followed 恒为 false，刷新丢失 | 0.3d | ✅ 已修复待验 | 0.3d | Trae | c72d43c | fix-p2-frontend-author-ux-swallow | ⬜ |
+| B-P2-02 | 🟡 P2 | 密码修改成功后未通知后端 logout，旧 Token 仍可被利用 | 0.2d | ✅ 已修复待验 | 0.3d | Trae | c72d43c | fix-p2-frontend-auth-consistency | ⬜ |
+| B-P2-03 | 🟡 P2 | 评论删除后未同步更新文章详情页评论计数 | 0.2d | ✅ 已修复待验 | 0.2d | Trae | c72d43c | fix-p2-frontend-auth-consistency | ⬜ |
 | B-P2-04 | 🟡 P2 | 草稿/文章删除操作缺少二次确认提示 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
 | B-P2-05 | 🟡 P2 | 监控页告警 Tab 切换未自动触发加载 | 0.1d | ⏳ 待处理 | | | | | ⬜ |
 | B-P2-06 | 🟡 P2 | 搜索页空关键字展示"未找到文章"误导用户 | 0.1d | ⏳ 待处理 | | | | | ⬜ |
-| B-P2-07 | 🟡 P2 | uploadImage 未限制文件大小（5MB）和类型 | 0.3d | 🔄 处理中 | | Trae | | fix-p2-frontend-author-ux-swallow | ⬜ |
-| B-P2-08 | 🟡 P2 | 批量 API .catch(() => {}) 静默吞异常，问题排查困难 | 0.5d | 🔄 处理中 | | Trae | | fix-p2-frontend-author-ux-swallow | ⬜ |
-| B-P2-09 | 🟡 P2 | 登录态判断依赖两处数据源（Pinia vs localStorage）不一致 | 0.3d | 🔄 处理中 | | Trae | | fix-p2-frontend-auth-consistency | ⬜ |
+| B-P2-07 | 🟡 P2 | uploadImage 未限制文件大小（5MB）和类型 | 0.3d | ✅ 已修复待验 | 0.3d | Trae | c72d43c | fix-p2-frontend-author-ux-swallow | ⬜ |
+| B-P2-08 | 🟡 P2 | 批量 API .catch(() => {}) 静默吞异常，问题排查困难 | 0.5d | ✅ 已修复待验 | 0.5d | Trae | c72d43c | fix-p2-frontend-author-ux-swallow | ⬜ |
+| B-P2-09 | 🟡 P2 | 登录态判断依赖两处数据源（Pinia vs localStorage）不一致 | 0.3d | ✅ 已修复待验 | 0.3d | Trae | c72d43c | fix-p2-frontend-auth-consistency | ⬜ |
 | B-P2-10 | 🟡 P2 | 登出后整页刷新 window.location.href = '/' 过于粗暴 | 0.3d | ⏳ 待处理 | | | | | ⬜ |
 | B-P2-11 | 🟡 P2 | 消息未读数仅路由变化刷新，新消息到达无实时更新 | 0.5d | ⏳ 待处理 | | | | | ⬜ |
 | B-P2-12 | 🟡 P2 | 首页/搜索页无限滚动触发过于频繁，快速滚动并发请求 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
