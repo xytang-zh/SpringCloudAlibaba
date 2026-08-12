@@ -12,10 +12,6 @@ public final class AuthConstants {
     private AuthConstants() {
     }
 
-    /** 登录失败计数 Key 前缀：auth:login:fail:{username} */
-    public static final String LOGIN_FAIL_PREFIX = "auth:login:fail:";
-    /** 登录锁定标记 Key 前缀：auth:login:lock:{username} */
-    public static final String LOGIN_LOCK_PREFIX = "auth:login:lock:";
     /** 图形验证码 Key 前缀：auth:captcha:{key} */
     public static final String CAPTCHA_PREFIX = "auth:captcha:";
     /** 验证码图片 Key 前缀：auth:captcha:image:{key} */

@@ -28,4 +28,9 @@ public final class CacheKeyConstants {
     public static final String SA_TOKEN_LOGIN = "satoken:login:token:";
     /** Sa-Token SSO 票据缓存（授权码，一次性消费） */
     public static final String SA_SSO_TICKET = "sa:sso:ticket:";
+
+    /** 登录失败计数 Key 前缀：auth:login:fail:{username}（auth 风控计数与 system 解锁共同消费） */
+    public static final String LOGIN_FAIL_PREFIX = "auth:login:fail:";
+    /** 登录锁定标记 Key 前缀：auth:login:lock:{username}（auth 风控锁定与 system 解锁共同消费） */
+    public static final String LOGIN_LOCK_PREFIX = "auth:login:lock:";
 }

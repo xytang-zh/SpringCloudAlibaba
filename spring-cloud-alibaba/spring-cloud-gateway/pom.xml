@@ -47,6 +47,18 @@
             <artifactId>spring-cloud-alibaba-sentinel-gateway</artifactId>
         </dependency>
 
+        <!-- 网关四件套：限流 + 熔断（版本均由父 POM BOM 管理，禁止写 version） -->
+        <!-- data-redis-reactive：RequestRateLimiter 限流计数的 Redis 客户端（版本由 spring-boot-dependencies BOM 管理） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis-reactive</artifactId>
+        </dependency>
+        <!-- reactor-resilience4j：CircuitBreaker 熔断（版本由 spring-cloud-dependencies BOM 管理） -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-circuitbreaker-reactor-resilience4j</artifactId>
+        </dependency>
+
         <!-- Sa-Token（响应式适配） -->
         <dependency>
             <groupId>cn.dev33</groupId>

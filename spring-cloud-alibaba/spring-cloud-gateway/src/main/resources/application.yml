@@ -53,6 +53,15 @@ spring:
         # 生效：Nacos config 客户端 + @RefreshScope 标注的 Bean｜链路：Nacos 配置变更后推送，容器重建刷新 Bean
         refresh-enabled: true                       # 开启动态刷新
     gateway:
+      # 生效：SCG HttpClient（Netty）｜链路：网关与下游建连超时上限 3s，防止下游挂起耗尽连接池
+      httpclient:
+        connect-timeout: 3000
+        # 生效：SCG HttpClient｜链路：下游完整响应超时（含 header/body）5s，超时按 504 GW_DOWNSTREAM_TIMEOUT 走 GatewayExceptionHandler
+        response-timeout: PT5S
+      filter:
+        request-rate-limiter:
+          # 生效：RequestRateLimiterGatewayFilterFactory｜链路：限流 Key 为空（Redis 故障时计数不可用）放行而非拒绝，对齐「网关 Redis 挂不雪崩」原则
+          deny-empty-key: false
       server:
         webflux:
           metrics:
@@ -68,6 +77,12 @@ spring:
                 - Path=/api/auth/**
               filters:
                 - StripPrefix=2      # 剥离前缀 /api/auth，转发为 /**（下游不感知前缀）
+                # 限流：登录/注册等写接口防爆破（登录用户按用户维度 60/s 突发 120，游客按 IP 维度）
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: '#{@userKeyResolver}'     # SpEL 引用 UserKeyResolver Bean（用户/IP 双维度）
+                    redis-rate-limiter.replenishRate: 60    # 令牌桶补充速率：每秒 60 个
+                    redis-rate-limiter.burstCapacity: 120   # 令牌桶容量：突发 120 个
             # 系统管理路由：/api/system/** → spring-cloud-system
             - id: system-service
               uri: lb://spring-cloud-system
@@ -75,6 +90,17 @@ spring:
                 - Path=/api/system/**
               filters:
                 - StripPrefix=2
+                # 限流：用户管理写接口防滥用（用户维度 60/s 突发 120）
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: '#{@userKeyResolver}'
+                    redis-rate-limiter.replenishRate: 60
+                    redis-rate-limiter.burstCapacity: 120
+                # 熔断：下游故障时快速失败，转发本地降级端点返回 503（避免 504 超时重试风暴）
+                - name: CircuitBreaker
+                  args:
+                    name: system-service
+                    fallbackUri: forward:/fallback/busy
             # 文章服务路由：/api/article/** → spring-cloud-blog（article 合并入 blog）
             - id: article-service
               uri: lb://spring-cloud-blog
@@ -82,6 +108,11 @@ spring:
                 - Path=/api/article/**
               filters:
                 - StripPrefix=2
+                # 熔断：下游 blog 故障时快速失败 → 本地降级端点 503（验收拍 2 停 blog 后 GET /api/article/articles/1 走此降级）
+                - name: CircuitBreaker
+                  args:
+                    name: article-service
+                    fallbackUri: forward:/fallback/busy
             # 评论服务路由：/api/comments/** → spring-cloud-blog（comment 合并入 blog）
             - id: comment-service
               uri: lb://spring-cloud-blog
@@ -89,6 +120,11 @@ spring:
                 - Path=/api/comments/**
               filters:
                 - StripPrefix=2
+                # 熔断：下游 blog 故障时快速失败 → 本地降级端点 503
+                - name: CircuitBreaker
+                  args:
+                    name: comment-service
+                    fallbackUri: forward:/fallback/busy
             # 博客服务路由：/api/blog/** → spring-cloud-blog
             - id: blog-service
               uri: lb://spring-cloud-blog
@@ -96,12 +132,26 @@ spring:
                 - Path=/api/blog/**
               filters:
                 - StripPrefix=2
+                # 限流：博客写接口（发布/互动）防滥用（用户维度 60/s 突发 120）
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: '#{@userKeyResolver}'
+                    redis-rate-limiter.replenishRate: 60
+                    redis-rate-limiter.burstCapacity: 120
+                # 熔断：下游故障时快速失败 → 本地降级端点 503
+                - name: CircuitBreaker
+                  args:
+                    name: blog-service
+                    fallbackUri: forward:/fallback/busy
             # 监控 WebSocket 路由：/ws/monitor/** → spring-cloud-system（服务器监控实时推送）
             # lb:ws:// 表示 WebSocket 升级请求经 Nacos 服务发现转发，不剥离前缀（下游注册 /ws/monitor 端点）
             - id: monitor-ws
               uri: lb:ws://spring-cloud-system
               predicates:
                 - Path=/ws/monitor/**
+  codec:
+    # 生效：CodecConfigurer（WebFlux 编解码器）｜链路：限制请求/响应体最大内存缓冲 5MB，超限抛 DataBufferLimitException 拒绝
+    max-in-memory-size: 5MB
 
 # ==================== Actuator 监控端点 ====================
 management:

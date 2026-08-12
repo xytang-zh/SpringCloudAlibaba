@@ -5,16 +5,18 @@ import com.xytang.auth.constant.AuthConstants;
 import com.xytang.auth.entity.AuthUser;
 import com.xytang.auth.mapper.AuthUserMapper;
 import com.xytang.auth.service.LoginRiskService;
+import com.xytang.common.core.constant.CacheKeyConstants;
 import com.xytang.common.core.exception.AccountLockedException;
+import com.xytang.common.redis.util.RedisOperator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
-import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 登录风控：失败计数、账号锁定、IP 黑名单。
@@ -29,7 +31,7 @@ public class LoginRiskServiceImpl implements LoginRiskService {
 
     private static final int SECONDS_PER_MINUTE = 60;
 
-    private final StringRedisTemplate stringRedisTemplate;
+    private final RedisOperator redisOperator;
     private final AuthUserMapper authUserMapper;
 
     /**
@@ -39,10 +41,13 @@ public class LoginRiskServiceImpl implements LoginRiskService {
      */
     @Override
     public void assertNotLocked(String username) {
-        String lockKey = AuthConstants.LOGIN_LOCK_PREFIX + username;
-        String locked = stringRedisTemplate.opsForValue().get(lockKey);
+        String lockKey = CacheKeyConstants.LOGIN_LOCK_PREFIX + username;
+        String locked = redisOperator.get(lockKey);
         if (locked != null) {
-            Long ttl = stringRedisTemplate.getExpire(lockKey, TimeUnit.SECONDS);
+            // RedisOperator 无 getExpire，经 execute 回调读 TTL（秒）；Redis 故障降级返回 -1 视为 0 分钟
+            Long ttl = redisOperator.execute(
+                    (RedisCallback<Long>) connection -> connection.ttl(lockKey.getBytes(StandardCharsets.UTF_8)),
+                    -1L);
             log.warn("[LoginRisk] account locked: username={} ttlSec={}", username, ttl);
             throw new AccountLockedException("账号已锁定，请 "
                 + (ttl == null ? 0 : (ttl + SECONDS_PER_MINUTE) / SECONDS_PER_MINUTE) + " 分钟后重试");
@@ -52,29 +57,31 @@ public class LoginRiskServiceImpl implements LoginRiskService {
     /**
      * 记录一次登录失败：计数 +1（首次设置 TTL 窗口），达到阈值写入锁定标记（默认 15 分钟）。
      *
+     * <p>Redis 故障时 {@link RedisOperator} 统一降级（计数返回 0、写失败仅告警），
+     * 按「缓存故障不雪崩」原则放行登录，不因风控计数失败阻断主流程。</p>
+     *
      * @param username 登录账号
      */
     @Override
     public void recordFailure(String username) {
-        String failKey = AuthConstants.LOGIN_FAIL_PREFIX + username;
+        String failKey = CacheKeyConstants.LOGIN_FAIL_PREFIX + username;
         // 1. 失败计数 +1；首次失败时设置 TTL，保证计数窗口期内有效
-        Long count = stringRedisTemplate.opsForValue().increment(failKey);
-        if (count != null && count == 1L) {
-            stringRedisTemplate.expire(failKey, Duration.ofMinutes(AuthConstants.LOGIN_LOCK_MINUTES));
+        long count = redisOperator.increment(failKey);
+        if (count == 1L) {
+            redisOperator.expire(failKey, Duration.ofMinutes(AuthConstants.LOGIN_LOCK_MINUTES));
         }
         // 2. 达到阈值则写入锁定标记（与计数同 TTL，锁定 15 分钟）
-        if (count != null && count >= AuthConstants.LOGIN_MAX_FAIL_COUNT) {
-            String lockKey = AuthConstants.LOGIN_LOCK_PREFIX + username;
-            stringRedisTemplate.opsForValue().set(
-                    lockKey, "1",
+        if (count >= AuthConstants.LOGIN_MAX_FAIL_COUNT) {
+            String lockKey = CacheKeyConstants.LOGIN_LOCK_PREFIX + username;
+            redisOperator.set(lockKey, "1",
                     Duration.ofMinutes(AuthConstants.LOGIN_LOCK_MINUTES));
             log.warn("[LoginRisk] account locked by failures: username={} count={}", username, count);
         }
         // 3. 同步落库：每次失败更新失败计数，达到阈值另写入锁定截止时间
-        LocalDateTime lockUntil = (count != null && count >= AuthConstants.LOGIN_MAX_FAIL_COUNT)
+        LocalDateTime lockUntil = (count >= AuthConstants.LOGIN_MAX_FAIL_COUNT)
                 ? LocalDateTime.now().plusMinutes(AuthConstants.LOGIN_LOCK_MINUTES)
                 : null;
-        persistLockState(username, count == null ? 0 : count.intValue(), lockUntil);
+        persistLockState(username, (int) count, lockUntil);
     }
 
     /**
@@ -84,8 +91,8 @@ public class LoginRiskServiceImpl implements LoginRiskService {
      */
     @Override
     public void clearFailure(String username) {
-        stringRedisTemplate.delete(AuthConstants.LOGIN_FAIL_PREFIX + username);
-        stringRedisTemplate.delete(AuthConstants.LOGIN_LOCK_PREFIX + username);
+        redisOperator.delete(CacheKeyConstants.LOGIN_FAIL_PREFIX + username);
+        redisOperator.delete(CacheKeyConstants.LOGIN_LOCK_PREFIX + username);
         // 同步清空落库锁定状态与失败计数
         persistLockState(username, 0, null);
     }
