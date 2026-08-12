@@ -169,7 +169,7 @@ instance.interceptors.response.use(
       if (shouldTryRefresh(config, r, status)) {
         if (!isRefreshing) {
           doRefresh().catch(() => {
-            // redirect 已在 failPendingRequestsAndRedirect 内触发，避免双次
+            // 静默合法：仅用于重置刷新锁，失败跳转与清理已在 failPendingRequestsAndRedirect 内触发，避免双次提示
           })
         }
         // 返回 Promise，挂到队列：刷新成功后重放 config，失败 reject

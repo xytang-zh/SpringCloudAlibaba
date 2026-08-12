@@ -39,8 +39,15 @@ async function uploadAvatar({ file }: UploadCustomRequestOptions) {
     const url = await fileApi.uploadImage(file.file as File)
     form.avatar = url
     message.success('头像已上传，保存后生效')
-  } catch {
-    message.error('头像上传失败，请重试')
+  } catch (e: unknown) {
+    const code = e instanceof Error ? e.message : ''
+    if (code === 'FILE_TOO_LARGE') {
+      message.error('头像不可超过 5MB')
+    } else if (code === 'INVALID_IMAGE_TYPE') {
+      message.error('头像仅支持 JPG/PNG/GIF/WebP')
+    } else {
+      message.error('头像上传失败，请重试')
+    }
   }
 }
 

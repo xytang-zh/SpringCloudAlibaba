@@ -5,7 +5,7 @@
  * - 公开文章列表：该作者已发布文章卡片流（无限滚动）
  * - 关注按钮：已登录可关注/取消（幂等）；未登录点击引导登录
  */
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, onActivated } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createDiscreteApi } from 'naive-ui'
 import { articleApi, userApi } from '@sca/api'
@@ -45,9 +45,11 @@ async function loadAuthor(id: string) {
     const result = await userApi.getUser(id, { skipErrorHandler: true })
     if (requestId !== String(route.params.id)) return
     author.value = result
+    if (typeof result.isFollowed === 'boolean') {
+      followed.value = result.isFollowed
+    }
   } catch (_e) {
     console.warn('拉取作者信息失败:', _e)
-    // 后端公开用户接口未就绪或游客无权限时静默降级，不阻塞文章列表展示
   } finally {
     if (requestId === String(route.params.id)) {
       loadingAuthor.value = false
@@ -77,8 +79,18 @@ async function onToggleFollow() {
   const currentAuthorId = String(route.params.id)
   const result = await userApi.toggleFollow(currentAuthorId)
   followed.value = result
+  if (author.value) {
+    const before = author.value.followerCount ?? 0
+    author.value.followerCount = Math.max(0, before + (result ? 1 : -1))
+  }
   message.success(result ? '已关注' : '已取消关注')
 }
+
+onActivated(() => {
+  if (isLoggedIn.value && author.value) {
+    loadAuthor(String(route.params.id))
+  }
+})
 </script>
 
 <template>

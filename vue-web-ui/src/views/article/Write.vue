@@ -65,8 +65,15 @@ const handleUploadImg: UploadImgEvent = async (files, callback) => {
     try {
       const url = await fileApi.uploadImage(file)
       uploaded.push({ url, alt: file.name, title: file.name })
-    } catch (_e) {
-      message.error(`图片「${file.name}」上传失败`)
+    } catch (e: unknown) {
+      const code = e instanceof Error ? e.message : ''
+      if (code === 'FILE_TOO_LARGE') {
+        message.error(`图片「${file.name}」不可超过 5MB`)
+      } else if (code === 'INVALID_IMAGE_TYPE') {
+        message.error(`图片「${file.name}」仅支持 JPG/PNG/GIF/WebP`)
+      } else {
+        message.error(`图片「${file.name}」上传失败`)
+      }
     }
   }
   if (uploaded.length) {

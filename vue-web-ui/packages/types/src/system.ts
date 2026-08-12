@@ -18,6 +18,8 @@ export interface UserVO {
   followCount?: number
   /** 粉丝数 */
   followerCount?: number
+  /** 当前登录用户是否已关注该作者（作者主页场景由后端返回，前端用于初始化关注态） */
+  isFollowed?: boolean
   /** 获赞数（该用户所有文章被点赞总数） */
   likeCount?: number
   /** 角色 ID（单角色，雪花 ID 为 string，禁止转 number） */

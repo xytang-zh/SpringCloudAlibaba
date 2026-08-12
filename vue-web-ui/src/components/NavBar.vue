@@ -102,7 +102,7 @@ onMounted(() => {
   // 已登录则预拉取完整资料（含粉丝/关注/获赞统计），供头像下拉卡片展示
   if (isLoggedIn.value) {
     userStore.fetchProfile().catch(() => {
-      // 统计拉取失败静默，卡片以 0 兜底，不影响顶栏主体
+      // 静默合法：仅用于重置 loading，统计展示失败 0 兜底，不影响顶栏主体功能
     })
   }
 })
