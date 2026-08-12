@@ -1,0 +1,180 @@
+/**
+ * Markdown 正文主题化样式（A-P1-04，与 global.css 同级）。
+ * @description 仅服务于 ArticleMarkdown 组件渲染的 .md-body 容器（v-html 输出），
+ * 由 ArticleMarkdown.vue 的 <style lang="scss"> @use 引入（D1/D2 决策：packages/ui 未导出 styles 目录，
+ * 故放根应用资产目录；scoped → 全局的隔离等价替代，所有选择器以 .md-body 前缀开头规避属性选择器丢失）。
+ * 配色全部引用 uno-preset buildColorVarsCSS 注入的 --color-* 变量（红线段：禁止硬编码色值）；
+ * 标题字号对齐 N2 的 fontSize token（h1=32/h2=24/h3=20/h4=16px）。
+ * 深色主题：项目暂无 data-theme 切换机制（D4 决策），底部预留 [data-theme='dark'] 覆盖块，待主题系统接入后替换。
+ */
+
+.md-body {
+  color: var(--color-text1);
+  /* 正文基准字号：与 N2 fontSize body-lg（16px）对齐，webpack 默认 16px 等价原值 */
+  font-size: 16px;
+  line-height: 1.7;
+  word-break: break-word;
+}
+
+/* ---- 标题链：字号对应 N2 fontSize token（32/24/20/16px），h1/h2 保留下边框 ---- */
+.md-body h1,
+.md-body h2,
+.md-body h3,
+.md-body h4 {
+  font-weight: 700;
+  line-height: 1.4;
+  margin: 2em 0 0.8em;
+  /* 锚点定位时避开吸顶顶栏（h-14=56px + 间距），原 scoped 值等价迁移 */
+  scroll-margin-top: 88px;
+}
+.md-body h1 {
+  font-size: 32px;
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 0.4em;
+}
+.md-body h2 {
+  font-size: 24px;
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 0.35em;
+}
+.md-body h3 {
+  font-size: 20px;
+}
+.md-body h4 {
+  font-size: 16px;
+}
+
+/* ---- 行内元素 ---- */
+.md-body p {
+  margin: 0.9em 0;
+}
+.md-body a {
+  color: var(--color-brand);
+}
+.md-body a:hover {
+  text-decoration: underline;
+}
+.md-body strong {
+  font-weight: 600;
+}
+.md-body blockquote {
+  border-left: 3px solid var(--color-brand);
+  background: var(--color-brand-bg);
+  margin: 1em 0;
+  padding: 0.6em 1em;
+  border-radius: 0 6px 6px 0;
+  color: var(--color-text3);
+}
+.md-body ul,
+.md-body ol {
+  padding-left: 1.6em;
+  margin: 0.8em 0;
+}
+.md-body li {
+  margin: 0.3em 0;
+}
+.md-body li::marker {
+  color: var(--color-brand);
+}
+/* 行内代码（非代码块内）：品牌色浅底 + 品牌色文字 */
+.md-body code:not(pre code) {
+  font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
+  font-size: 0.875em;
+  background: var(--color-brand-bg);
+  color: var(--color-brand);
+  padding: 0.15em 0.4em;
+  border-radius: 4px;
+}
+
+/* ---- 代码块（hljs 输出 <pre class="hljs"><code>），深色编辑器底 ---- */
+.md-body pre.hljs {
+  background: var(--color-code-bg);
+  color: var(--color-code-text);
+  border-radius: 8px;
+  padding: 1em 1.2em;
+  overflow-x: auto;
+  margin: 1.2em 0;
+  font-size: 0.9em;
+  line-height: 1.6;
+}
+.md-body pre code {
+  font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+/* ---- 表格 / 图片 / 分隔线 ---- */
+.md-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.2em 0;
+  font-size: 0.92em;
+}
+.md-body th,
+.md-body td {
+  border: 1px solid var(--color-border);
+  padding: 0.5em 0.9em;
+}
+.md-body th {
+  background: var(--color-page);
+  font-weight: 600;
+}
+.md-body tr:nth-child(2n) {
+  background: var(--color-page);
+}
+.md-body img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+.md-body hr {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  margin: 2em 0;
+}
+
+/* ---- highlight.js token 配色（深色主题）：原 scoped 值等价迁移到 --color-code-*，
+   9 组类 → 8 种独立色值（keyword/name 同色、meta/tag 同色），逐类映射不改变视觉 ---- */
+.md-body .hljs-keyword,
+.md-body .hljs-selector-tag,
+.md-body .hljs-built_in,
+.md-body .hljs-name {
+  color: var(--color-code-keyword);
+}
+.md-body .hljs-string,
+.md-body .hljs-regexp {
+  color: var(--color-code-string);
+}
+.md-body .hljs-number,
+.md-body .hljs-literal {
+  color: var(--color-code-number);
+}
+.md-body .hljs-comment {
+  color: var(--color-code-comment);
+  font-style: italic;
+}
+.md-body .hljs-title,
+.md-body .hljs-title.function_,
+.md-body .hljs-title.class_ {
+  color: var(--color-code-title);
+}
+.md-body .hljs-attr,
+.md-body .hljs-attribute {
+  color: var(--color-code-attr);
+}
+.md-body .hljs-meta,
+.md-body .hljs-doctag,
+.md-body .hljs-tag {
+  color: var(--color-code-meta);
+}
+.md-body .hljs-variable,
+.md-body .hljs-params {
+  color: var(--color-code-variable);
+}
+
+/* ---- 深色主题预留（D4 决策）：项目暂无 data-theme 切换，待主题系统接入后在此覆盖。
+   代码块本身已是深色（--color-code-*），dark 下通常无需变更；正文/标题/表格的浅色 token
+   届时替换为 dark 档（如 --color-text1 对应 text1-dark 值） ---- */
+[data-theme='dark'] .md-body {
+  color: var(--color-text1);
+}

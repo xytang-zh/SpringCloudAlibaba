@@ -121,7 +121,8 @@ onMounted(() => {
       </n-button>
     </div>
 
-    <n-empty v-if="!loading && messages.length === 0" description="暂无消息" class="py-16" />
+    <!-- A-P2-02 空态语义化：原 padding 档位 → blank-page（列表页空态档） -->
+    <n-empty v-if="!loading && messages.length === 0" description="暂无消息" class="blank-page" />
 
     <div v-else class="space-y-2">
       <n-card

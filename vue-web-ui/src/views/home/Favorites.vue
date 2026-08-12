@@ -40,7 +40,7 @@ onMounted(load)
       <div v-if="articles.length" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         <ArticleCard v-for="article in articles" :key="article.id" :article="article" />
       </div>
-      <n-empty v-else description="还没有收藏文章" class="py-16" />
+      <n-empty v-else description="还没有收藏文章" class="blank-page" />
     </n-spin>
     <div v-if="total > size" class="mt-4 flex justify-center">
       <n-pagination

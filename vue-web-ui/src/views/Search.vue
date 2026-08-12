@@ -112,7 +112,7 @@ function formatTime(value?: string): string {
     <!-- ============ 文章搜索结果 ============ -->
     <template v-if="activeType === 'article'">
       <!-- 空关键字引导：优先于未找到/列表分支，避免渲染空白 -->
-      <div v-if="!keyword.trim()" class="py-16">
+      <div v-if="!keyword.trim()" class="blank-page">
         <n-empty description="请输入关键字开始搜索" />
       </div>
 
@@ -126,7 +126,7 @@ function formatTime(value?: string): string {
       </div>
 
       <!-- 空结果 -->
-      <div v-else-if="keyword && articleList.length === 0" class="py-16">
+      <div v-else-if="keyword && articleList.length === 0" class="blank-page">
         <n-empty description="未找到相关文章，换个关键词试试" />
       </div>
 
@@ -163,7 +163,7 @@ function formatTime(value?: string): string {
     <!-- ============ 评论搜索结果 ============ -->
     <template v-else>
       <!-- 空关键字引导：优先于未找到/列表分支，避免渲染空白 -->
-      <div v-if="!keyword.trim()" class="py-16">
+      <div v-if="!keyword.trim()" class="blank-page">
         <n-empty description="请输入关键字开始搜索" />
       </div>
 
@@ -176,7 +176,7 @@ function formatTime(value?: string): string {
       </div>
 
       <!-- 空结果 -->
-      <div v-else-if="keyword && commentList.length === 0" class="py-16">
+      <div v-else-if="keyword && commentList.length === 0" class="blank-page">
         <n-empty description="未找到相关评论，换个关键词试试" />
       </div>
 

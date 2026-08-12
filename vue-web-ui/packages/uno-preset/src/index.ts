@@ -27,6 +27,23 @@ export const designTokens = {
     'login-gradient-start': '#6366f1',
     'login-gradient-end': '#7c3aed',
     'stat-card-bg': '#f0fdfa',
+    // A-P2-05 搜索命中高亮：浅黄底 + 深棕字（原 src/assets/global.css .search-highlight 硬编码值，等价迁移）
+    'search-highlight-bg': '#fde68a',
+    'search-highlight-text': '#92400e',
+    // A-P1-04 markdown 代码块配色（hljs 深色主题，Tokyo-Night 系）：原 ArticleMarkdown scoped 硬编码值等价迁移。
+    // 其中 code-bg 块底 / code-text 默认文字 / code-keyword 关键字 / code-string 字符串 / code-comment 注释 / code-number 数字
+    // 为设计 D3 的 6 类核心 token；code-title/code-attr/code-meta/code-variable 为剩余 hljs 分组色，
+    // 不登记会破坏视觉等价（原 9 组类共 8 种独立色值），故一并注册
+    'code-bg': '#1e1e2e',
+    'code-text': '#cdd6f4',
+    'code-keyword': '#c792ea',
+    'code-string': '#9ece6a',
+    'code-comment': '#6b7089',
+    'code-number': '#f78c6c',
+    'code-title': '#82aaff',
+    'code-attr': '#c3e88d',
+    'code-meta': '#89ddff',
+    'code-variable': '#ffcb6b',
     text1: '#18181b',
     text2: '#3f3f46',
     text3: '#71717a',
@@ -80,6 +97,18 @@ export const designTokens = {
     md: '768px',
     lg: '1024px',
     xl: '1280px'
+  },
+  /**
+   * 层级语义 token（A-P2-01）：UnoCSS 自动生成 z-modal / z-dropdown / z-nav / z-footer / z-default 原子类。
+   * 语义映射：modal=1000（应用级最高档，浮层控件）、dropdown=500（抽屉/下拉浮层）、nav=100（吸顶顶栏）、footer=10（页脚抬升）、default=1（默认抬升）。
+   * 页面禁止硬编码 z-20 / z-[25] 等裸值，统一引用本组语义类。
+   */
+  zIndex: {
+    modal: 1000,
+    dropdown: 500,
+    nav: 100,
+    footer: 10,
+    default: 1
   }
 } as const
 
@@ -114,6 +143,18 @@ function buildColorVarsCSS(): string {
     `  --color-login-gradient-start: ${c['login-gradient-start']};`,
     `  --color-login-gradient-end: ${c['login-gradient-end']};`,
     `  --color-stat-card-bg: ${c['stat-card-bg']};`,
+    `  --color-search-highlight-bg: ${c['search-highlight-bg']};`,
+    `  --color-search-highlight-text: ${c['search-highlight-text']};`,
+    `  --color-code-bg: ${c['code-bg']};`,
+    `  --color-code-text: ${c['code-text']};`,
+    `  --color-code-keyword: ${c['code-keyword']};`,
+    `  --color-code-string: ${c['code-string']};`,
+    `  --color-code-comment: ${c['code-comment']};`,
+    `  --color-code-number: ${c['code-number']};`,
+    `  --color-code-title: ${c['code-title']};`,
+    `  --color-code-attr: ${c['code-attr']};`,
+    `  --color-code-meta: ${c['code-meta']};`,
+    `  --color-code-variable: ${c['code-variable']};`,
     '}'
   ].join('\n')
 }
@@ -134,7 +175,13 @@ const shortcuts: Record<string, string> = {
   'card-p2': 'p-2',
   // A-P1-05 标题体系：page-title 引用 text-h2(24px)、section-title 引用 text-h3(20px)，font-weight/颜色保持原值
   'page-title': 'text-h2 font-semibold text-text1',
-  'section-title': 'text-h3 font-semibold text-text2'
+  'section-title': 'text-h3 font-semibold text-text2',
+  // A-P2-02 空态语义档位：blank-page 大面积页面空态（列表页内容区，py-24=6rem 垂直留白）/
+  // blank-card 卡片内空态（有外层容器时，py-12=3rem 紧凑档）。
+  // 注：design D6 原命名 empty-page/empty-card 与 presetUno 内置 empty: 伪类变体（:empty）冲突——
+  // 类名会被变体解析 hijack 成 empty: + card 组合（.empty-card:empty），快捷键永不命中，故改名 blank-*
+  'blank-page': 'py-24 flex flex-col items-center',
+  'blank-card': 'py-12 flex flex-col items-center'
 }
 
 const rules: Preset<Record<string, unknown>>['rules'] = [

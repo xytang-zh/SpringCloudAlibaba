@@ -207,8 +207,9 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
       :class="tocCollapsed ? 'lg:grid-cols-[0fr_minmax(0,2fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]'"
     >
       <!-- toc 侧栏：<lg 为 fixed 抽屉（默认隐藏，tocCollapsed 控制 translateX）；lg 回流为网格第三列 -->
+      <!-- A-P2-01 层级语义化：z-[25] → z-dropdown（uno-preset zIndex token，抽屉浮层档 500） -->
       <aside
-        class="toc-sidebar fixed left-0 top-14 bottom-0 w-60 z-[25] bg-card shadow-drawer transition-transform duration-200 lg:static lg:min-w-0 lg:overflow-hidden lg:w-auto lg:bg-transparent lg:shadow-none lg:transition-none lg:translate-x-0"
+        class="toc-sidebar fixed left-0 top-14 bottom-0 w-60 z-dropdown bg-card shadow-drawer transition-transform duration-200 lg:static lg:min-w-0 lg:overflow-hidden lg:w-auto lg:bg-transparent lg:shadow-none lg:transition-none lg:translate-x-0"
         :class="tocCollapsed ? '-translate-x-full' : 'translate-x-0'"
       >
         <div
@@ -285,16 +286,18 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 
             <n-empty
               v-else-if="!loading"
-              class="py-24"
+              class="blank-card"
               description="文章不存在或已下架"
             />
           </n-spin>
         </div>
 
+        <!-- A-P2-01：目录开关按钮必须高于移动端抽屉（z-dropdown=500），否则抽屉展开时自身被遮挡
+          无法收起（抽屉内无其他关闭入口）→ 用应用级最高档 z-modal（1000，仍低于 Naive overlay 2000+） -->
         <n-button
           circle
           type="primary"
-          class="toc-toggle left-4 bottom-4 md:left-5 md:bottom-6"
+          class="toc-toggle left-4 bottom-4 md:left-5 md:bottom-6 z-modal"
           :title="tocCollapsed ? '显示目录' : '隐藏目录'"
           @click="tocCollapsed = !tocCollapsed"
         >
@@ -407,8 +410,8 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 /* 布局类（grid 列数/gap/抽屉位置）已 token 化为模板原子类（A-P2-03），
    此处仅保留无断点依赖的定位/阴影样式 */
 .toc-toggle {
+  /* A-P2-01：z-index 已由模板原子类 z-modal（1000）承担（须高于抽屉 z-dropdown=500），此处仅保留定位/阴影 */
   position: fixed;
-  z-index: 30;
   box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
 }
 

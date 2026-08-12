@@ -45,7 +45,7 @@ function changeSort(s: 'time' | 'hot') {
     </div>
 
     <!-- 空态 -->
-    <n-empty v-else-if="!loading" description="暂无内容，敬请期待" class="py-16" />
+    <n-empty v-else-if="!loading" description="暂无内容，敬请期待" class="blank-page" />
 
     <!-- 触底加载状态：加载中显示「加载中...」，无更多显示「没有更多了」 -->
     <div v-if="list.length" class="py-6 text-center text-body text-gray-400">

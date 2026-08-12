@@ -162,7 +162,7 @@ onActivated(() => {
       <div v-if="list.length" class="space-y-4">
         <ArticleCard v-for="article in list" :key="article.id" :article="article" />
       </div>
-      <n-empty v-else-if="!loading" description="该作者还没有发布文章" class="py-16" />
+      <n-empty v-else-if="!loading" description="该作者还没有发布文章" class="blank-page" />
       <div v-if="list.length" class="py-6 text-center text-body text-gray-400">
         <template v-if="loading">加载中...</template>
         <template v-else-if="!hasMore">— 没有更多内容了 —</template>

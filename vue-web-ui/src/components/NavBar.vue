@@ -1,5 +1,6 @@
 <template>
-  <header class="h-14 bg-card rounded-lg border border-neutral shadow-card sticky top-2.5 z-20">
+  <!-- A-P2-01 层级语义化：z-20 → z-nav（uno-preset zIndex token，吸顶顶栏档 100） -->
+  <header class="h-14 bg-card rounded-lg border border-neutral shadow-card sticky top-2.5 z-nav">
     <!-- grid 三列（1fr/auto/1fr）：左右各占 1fr 对称，搜索框在整页真实水平居中 -->
     <div class="max-w-[1440px] mx-auto h-full px-4 grid grid-cols-[1fr_auto_1fr] items-center gap-x-4">
       <!-- 左列：Blog 文本（左对齐，点击回首页） -->

@@ -4,10 +4,12 @@
  * 避免各页面重复维护 scoped 版本。
  */
 
-/* 搜索命中高亮：浅黄底 + 深棕字，与 renderHighlight 输出的 .search-highlight 类对应 */
+/* 搜索命中高亮：浅黄底 + 深棕字，与 renderHighlight 输出的 .search-highlight 类对应。
+   A-P2-05：色值已 token 化为 --color-search-highlight-bg/-text（uno-preset buildColorVarsCSS 注入），
+   禁止在此写回 hex，改色统一走 packages/uno-preset/src/index.ts */
 .search-highlight {
-  background: #fde68a;
-  color: #92400e;
+  background: var(--color-search-highlight-bg);
+  color: var(--color-search-highlight-text);
   border-radius: 2px;
   padding: 0 1px;
 }

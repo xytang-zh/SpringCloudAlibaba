@@ -38,7 +38,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="w-full flex flex-col items-center justify-center py-16 gap-4">
+  <!-- A-P2-02 空态语义化：原 padding 档位 → blank-page（页面级空态档），保留居中/间距修饰 -->
+  <div class="w-full blank-page justify-center gap-4">
     <!-- 大号 404 标题（品牌色 + 粗体） -->
     <div class="text-7xl font-bold text-brand select-none">404</div>
 

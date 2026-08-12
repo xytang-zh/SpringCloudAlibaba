@@ -422,7 +422,7 @@ onMounted(async () => {
               <n-empty v-else description="暂无应用实例数据" class="py-8" />
             </n-card>
           </div>
-          <n-empty v-else-if="!loading" description="暂无监控数据（请确认后端监控服务已启动）" class="py-16" />
+          <n-empty v-else-if="!loading" description="暂无监控数据（请确认后端监控服务已启动）" class="blank-page" />
         </n-spin>
       </n-tab-pane>
 
@@ -450,7 +450,8 @@ onMounted(async () => {
               class="h-72"
               autoresize
             />
-            <n-empty v-else description="暂无历史数据（采样任务运行中）" class="py-16" />
+            <!-- A-P2-02：卡片内空态 → blank-card（py-12 紧凑档） -->
+            <n-empty v-else description="暂无历史数据（采样任务运行中）" class="blank-card" />
           </n-spin>
         </n-card>
       </n-tab-pane>

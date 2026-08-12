@@ -72,7 +72,7 @@ onMounted(loadPage)
           :browse-time="item.browseTime"
         />
       </div>
-      <n-empty v-else-if="!loading" description="暂无浏览记录" class="py-16" />
+      <n-empty v-else-if="!loading" description="暂无浏览记录" class="blank-page" />
     </n-spin>
 
     <div v-if="records.length" class="text-center py-4">

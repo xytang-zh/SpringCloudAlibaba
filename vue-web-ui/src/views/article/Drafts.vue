@@ -88,7 +88,7 @@ onMounted(load)
           </div>
         </n-card>
       </div>
-      <n-empty v-else description="暂无草稿" class="py-16" />
+      <n-empty v-else description="暂无草稿" class="blank-page" />
     </n-spin>
 
     <div v-if="total > size" class="mt-4 flex justify-center">
