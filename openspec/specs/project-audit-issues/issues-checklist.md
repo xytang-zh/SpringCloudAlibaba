@@ -73,7 +73,7 @@
 | [C-P0-02](spec.md#c-p0-02) | 🔴 P0 | 缓存一致性严重缺失（权限 + 文章列表），变更后 30 分钟不一致 | 1d | ✅ 已修复待验 | 1.2 | Trae | f92de0a | fix-p0-cache-dubbo | ⬜ |
 | [C-P0-03](spec.md#c-p0-03) | 🔴 P0 | Dubbo 调用 4 处无兜底，RPC 失败中断主流程 + notifyFollowed RuntimeException 过宽 | 0.5d | ✅ 已修复待验 | 0.5 | Trae | f92de0a | fix-p0-cache-dubbo | ⬜ |
 | C-P0-04 | 🔴 P0 | 管理接口缺少权限注解（Role/Menu/kickout）存在越权漏洞 | 0.5d | ✅ 已修复待验 | 0.5 | Trae | 5d95f08 | fix-p0-security-permissions | ⬜ |
-| C-P1-01 | 🟠 P1 | Follow 列表分页 N+1 查询（每页 10 条产生 20 条 COUNT SQL） | 0.5d | 🔄 处理中 | | Trae | | fix-p1-backend-follow-nplusone | ⬜ |
+| C-P1-01 | 🟠 P1 | Follow 列表分页 N+1 查询（每页 10 条产生 20 条 COUNT SQL） | 0.5d | ✅ 已修复待验 | ~0.5d | Trae | 5b24027 | fix-p1-backend-follow-nplusone | ⬜ |
 | C-P1-02 | 🟠 P1 | 网关 TraceId/Path/Log 过滤器非全局，新路由易遗漏 | 0.5d | ✅ 已修复待验 | ~0.5d | Trae | fab0be6 | fix-p1-backend-gateway-globalfilter | ⬜ |
 | C-P1-03 | 🟠 P1 | 缺少 Refresh Token 刷新端点，登录生成 refreshToken 但无消费 | 1d | ✅ 已修复待验 | 1.1 | Trae | ae4c9b6 | fix-p1-backend-refresh-token | ⬜ |
 | C-P1-04 | 🟠 P1 | Redis 操作 5 处无异常捕获，缓存故障导致雪崩 500 | 1d | ✅ 已修复待验 | 1.0 | Trae | 12f4ae0 | fix-p1-backend-redis-operator | ⬜ |
