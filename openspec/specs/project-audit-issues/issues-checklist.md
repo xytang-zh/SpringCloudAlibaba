@@ -41,10 +41,10 @@
 | B-P1-01 | 🟠 P1 | 登录表单未集成 Naive UI rules 校验，全手动 if 判断 | 0.5d | ✅ 已修复待验 | ~0.5d | Trae | 0cd7eaa | fix-p1-frontend-k1-login-author | ⬜ |
 | B-P1-02 | 🟠 P1 | 文章详情页作者信息缺失（头像占位 + 不跳转） | 0.3d | ✅ 已修复待验 | ~0.3d | Trae | 0cd7eaa | fix-p1-frontend-k1-login-author | ⬜ |
 | B-P1-03 | 🟠 P1 | 写文章未保存离开页面无提示，内容直接丢失 | 0.4d | ✅ 已修复待验 | ~0.4d | Trae | 0cd7eaa | fix-p1-frontend-k2-write-author-reload | ⬜ |
-| B-P1-04 | 🟠 P1 | 关注页 userInfo 未加载处理缺失导致空串传参 | 0.2d | 🔄 处理中 | | Trae | | fix-p1-frontend-k3-social | ⬜ |
-| B-P1-05 | 🟠 P1 | 点赞/收藏乐观更新防并发不完善，计数可错乱负数 | 0.5d | 🔄 处理中 | | Trae | | fix-p1-frontend-k3-social | ⬜ |
+| B-P1-04 | 🟠 P1 | 关注页 userInfo 未加载处理缺失导致空串传参 | 0.2d | ✅ 已修复待验 | ~0.2d | Trae | 5320846 | fix-p1-frontend-k3-social | ⬜ |
+| B-P1-05 | 🟠 P1 | 点赞/收藏乐观更新防并发不完善，计数可错乱负数 | 0.5d | ✅ 已修复待验 | ~0.5d | Trae | 5320846 | fix-p1-frontend-k3-social | ⬜ |
 | B-P1-06 | 🟠 P1 | /messages 路由缺少登录态拦截（meta.requiresAuth） | 0.1d | ✅ 已修复待验 | ~0.1d | Trae | 63dbb94 | fix-p1-frontend-messages-auth | ⬜ |
-| B-P1-07 | 🟠 P1 | 监控页 WebSocket 连接 URL 未携带 Token 鉴权 | 0.3d | 🔄 处理中 | | Trae | | fix-p1-frontend-k3-social | ⬜ |
+| B-P1-07 | 🟠 P1 | 监控页 WebSocket 连接 URL 未携带 Token 鉴权 | 0.3d | ✅ 已修复待验 | ~0.3d | Trae | 5320846 | fix-p1-frontend-k3-social | ⬜ |
 | B-P1-08 | 🟠 P1 | 作者主页/详情页参数 id 变化时页面不重新加载 | 0.3d | ✅ 已修复待验 | ~0.3d | Trae | 0cd7eaa | fix-p1-frontend-k2-write-author-reload | ⬜ |
 | B-P2-01 | 🟡 P2 | 作者主页关注状态 followed 恒为 false，刷新丢失 | 0.3d | ⏳ 待处理 | | | | | ⬜ |
 | B-P2-02 | 🟡 P2 | 密码修改成功后未通知后端 logout，旧 Token 仍可被利用 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
