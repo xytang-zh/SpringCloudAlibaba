@@ -1,6 +1,7 @@
 package com.xytang.blog.rpc;
 
 import com.xytang.blog.service.NotificationService;
+import com.xytang.common.core.constant.DubboConstant;
 import com.xytang.common.dubbo.NotificationRpcDTO;
 import com.xytang.common.dubbo.NotificationRpcService;
 import lombok.RequiredArgsConstructor;
@@ -13,7 +14,7 @@ import org.apache.dubbo.config.annotation.DubboService;
  * + Redis 未读计数（本服务本地实现，随社交模块迁入 blog）。调用方应 try-catch 兜底，
  * 通知失败不影响主流程。</p>
  */
-@DubboService
+@DubboService(version = DubboConstant.V1)
 @RequiredArgsConstructor
 public class NotificationRpcServiceImpl implements NotificationRpcService {
 

@@ -5,6 +5,7 @@ import cn.hutool.core.util.RandomUtil;
 import cn.hutool.json.JSONUtil;
 import com.xytang.common.core.constant.CacheKeyConstants;
 import com.xytang.common.core.constant.CommonConstants;
+import com.xytang.common.core.constant.DubboConstant;
 import com.xytang.common.dubbo.UserRpcService;
 import com.xytang.common.redis.util.RedisOperator;
 import lombok.extern.slf4j.Slf4j;
@@ -37,7 +38,12 @@ public class StpInterfaceImpl implements StpInterface {
     private static final long CACHE_TTL_JITTER = 180L;
 
     /** Dubbo 引用（Dubbo 官方字段注入惯例，非 Autowired；check=false：system 未启动不阻塞本服务启动） */
-    @DubboReference(version = "1.0.0", check = false, timeout = 3000, retries = 0)
+    @DubboReference(
+            version = DubboConstant.V1,
+            check = false,
+            timeout = DubboConstant.DEFAULT_TIMEOUT,
+            retries = DubboConstant.DEFAULT_RETRIES_WRITE
+    )
     private UserRpcService userRpcService;
 
     private final RedisOperator redisOperator;

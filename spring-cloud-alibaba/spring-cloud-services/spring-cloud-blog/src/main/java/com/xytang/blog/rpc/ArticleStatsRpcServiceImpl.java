@@ -3,6 +3,7 @@ package com.xytang.blog.rpc;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.xytang.blog.entity.Article;
 import com.xytang.blog.mapper.ArticleMapper;
+import com.xytang.common.core.constant.DubboConstant;
 import com.xytang.common.dubbo.ArticleStatsRpcService;
 import lombok.RequiredArgsConstructor;
 import org.apache.dubbo.config.annotation.DubboService;
@@ -15,7 +16,7 @@ import java.time.LocalDateTime;
  * <p>文章数据（blog_article）在 blog 服务，system 经本接口跨服务读取，避免直连 blog 库；
  * 实体 {@code @TableLogic} 已自动排除逻辑删除记录。</p>
  */
-@DubboService
+@DubboService(version = DubboConstant.V1)
 @RequiredArgsConstructor
 public class ArticleStatsRpcServiceImpl implements ArticleStatsRpcService {
 

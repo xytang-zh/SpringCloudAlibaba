@@ -8,6 +8,7 @@ import com.xytang.blog.entity.Message;
 import com.xytang.blog.mapper.MessageMapper;
 import com.xytang.blog.service.NotificationService;
 import com.xytang.blog.vo.MessageVO;
+import com.xytang.common.core.constant.DubboConstant;
 import com.xytang.common.core.exception.BizException;
 import com.xytang.common.core.response.BizCode;
 import com.xytang.common.core.response.PageResult;
@@ -48,7 +49,12 @@ public class NotificationServiceImpl implements NotificationService {
     private final RedisOperator redisOperator;
 
     /** 用户简要信息 RPC（system 服务提供，跨服务获取触发方昵称/头像） */
-    @DubboReference
+    @DubboReference(
+            version = DubboConstant.V1,
+            check = false,
+            timeout = DubboConstant.DEFAULT_TIMEOUT,
+            retries = DubboConstant.DEFAULT_RETRIES_WRITE
+    )
     private SocialRpcService socialRpcService;
 
     /**

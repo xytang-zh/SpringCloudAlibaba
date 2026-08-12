@@ -9,6 +9,7 @@ import com.xytang.blog.mapper.FollowMapper;
 import com.xytang.blog.service.FollowService;
 import com.xytang.blog.service.NotificationService;
 import com.xytang.blog.vo.UserVO;
+import com.xytang.common.core.constant.DubboConstant;
 import com.xytang.common.core.exception.BizException;
 import com.xytang.common.core.exception.UserNotFoundException;
 import com.xytang.common.core.response.BizCode;
@@ -53,7 +54,12 @@ public class FollowServiceImpl implements FollowService {
     private final ArticleMapper articleMapper;
 
     /** 用户基础信息 RPC（system 服务提供，跨服务读取 system_user） */
-    @DubboReference
+    @DubboReference(
+            version = DubboConstant.V1,
+            check = false,
+            timeout = DubboConstant.DEFAULT_TIMEOUT,
+            retries = DubboConstant.DEFAULT_RETRIES_WRITE
+    )
     private SocialRpcService socialRpcService;
 
     /**

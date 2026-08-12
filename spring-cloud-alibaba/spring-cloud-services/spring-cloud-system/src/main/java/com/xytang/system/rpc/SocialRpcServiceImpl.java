@@ -1,5 +1,6 @@
 package com.xytang.system.rpc;
 
+import com.xytang.common.core.constant.DubboConstant;
 import com.xytang.common.dubbo.SocialRpcService;
 import com.xytang.common.dubbo.UserBriefDTO;
 import com.xytang.system.mapper.UserMapper;
@@ -15,7 +16,7 @@ import java.util.List;
  * （blog_follow）已迁入 blog 服务，isFollowing 由 blog 本地 FollowService 承担，本接口不再提供。
  * 仅返回展示所需字段（账号/昵称/头像/简介），不透传密码等敏感信息。</p>
  */
-@DubboService
+@DubboService(version = DubboConstant.V1)
 @RequiredArgsConstructor
 public class SocialRpcServiceImpl implements SocialRpcService {
 

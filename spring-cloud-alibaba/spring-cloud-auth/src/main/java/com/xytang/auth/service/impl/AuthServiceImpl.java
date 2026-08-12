@@ -19,6 +19,7 @@ import com.xytang.auth.service.LoginRiskService;
 import com.xytang.auth.vo.LoginVO;
 import com.xytang.auth.vo.UserInfoVO;
 import com.xytang.common.core.constant.CommonConstants;
+import com.xytang.common.core.constant.DubboConstant;
 import com.xytang.common.core.exception.AuthException;
 import com.xytang.common.core.exception.UserNotFoundException;
 import com.xytang.common.core.response.BizCode;
@@ -59,7 +60,12 @@ public class AuthServiceImpl implements AuthService {
     private static final int REFRESH_TOKEN_LENGTH = 64;
     private static final long DEFAULT_ROLE_CACHE_TTL_MS = 3600_000L;
 
-    @DubboReference(version = "1.0.0", check = false, timeout = 3000, retries = 0)
+    @DubboReference(
+            version = DubboConstant.V1,
+            check = false,
+            timeout = DubboConstant.DEFAULT_TIMEOUT,
+            retries = DubboConstant.DEFAULT_RETRIES_WRITE
+    )
     @SuppressWarnings("SpringJavaAutowiredFieldsWarningInspection")
     private UserRpcService userRpcService;
 
