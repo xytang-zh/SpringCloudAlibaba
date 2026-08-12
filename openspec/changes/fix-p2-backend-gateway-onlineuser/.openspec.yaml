@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-08-12
+goal: C-P2-01 网关白名单路径3对不匹配404 + C-P2-02 白名单过期Token误拦 + C-P2-07 在线用户KEYS阻塞换SCAN
+skip_specs: true
+description: 一次性修网关白名单路径（3处404）、SaAuthWebFilter白名单过期Token不拦、在线用户StpUtil.searchTokenValue替换为RedisOperator.scanKeys；涉及spring-cloud-gateway/application.yml + SaAuthWebFilter + spring-cloud-system/StatsServiceImpl
+specs: [project-audit-issues]

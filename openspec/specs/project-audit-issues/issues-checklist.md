@@ -79,13 +79,13 @@
 | C-P1-04 | 🟠 P1 | Redis 操作 5 处无异常捕获，缓存故障导致雪崩 500 | 1d | ✅ 已修复待验 | 1.0 | Trae | 12f4ae0 | fix-p1-backend-redis-operator | ⬜ |
 | C-P1-05 | 🟠 P1 | MenuController.myMenus 绕过 Sa-Token，直接信任 X-Login-Id Header | 0.2d | ✅ 已修复待验 | 0.2 | Trae | 930feb6 | fix-p1-backend-d67-baseline | ⬜ |
 | C-P1-06 | 🟠 P1 | 全局异常处理器缺少 6 类关键异常（Rpc/DupKey/404/405 等） | 0.5d | ✅ 已修复待验 | 0.5 | Trae | 930feb6 | fix-p1-backend-d67-baseline | ⬜ |
-| C-P2-01 | 🟡 P2 | 网关白名单路径与下游 Controller 映射不匹配（3 处 404） | 0.5d | 🔄 处理中 | | Trae | | | ⬜ |
-| C-P2-02 | 🟡 P2 | SaAuthWebFilter 白名单携带过期 Token 误拦截，无法重新登录 | 0.3d | 🔄 处理中 | | Trae | | | ⬜ |
+| C-P2-01 | 🟡 P2 | 网关白名单路径与下游 Controller 映射不匹配（3 处 404） | 0.5d | ✅ 已修复待验 | 0.5d | Trae | 4620c4f | fix-p2-backend-gateway-onlineuser | ⬜ |
+| C-P2-02 | 🟡 P2 | SaAuthWebFilter 白名单携带过期 Token 误拦截，无法重新登录 | 0.3d | ✅ 已修复待验 | 0.3d | Trae | 4620c4f | fix-p2-backend-gateway-onlineuser | ⬜ |
 | C-P2-03 | 🟡 P2 | 所有 Dubbo Service/Reference 缺少 version 版本管理 | 0.3d | ✅ 已修复待验 | 0.3d | Trae | a673aa2 | fix-p2-backend-dubbo-uniform-version | ⬜ |
 | C-P2-04 | 🟡 P2 | 登录风控（auth 服务）与解锁（system 服务）Redis 数据不互通 | 0.5d | ⏳ 待处理 | | | | | ⬜ |
 | C-P2-05 | 🟡 P2 | 网关缺少限流/熔断/全局超时/请求体大小限制配置 | 0.5d | ⏳ 待处理 | | | | | ⬜ |
 | C-P2-06 | 🟡 P2 | MongoDB 未配置时抛 CONTENT_NOT_FOUND(404) 错误码误导运维 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
-| C-P2-07 | 🟡 P2 | 在线用户数遍历全量 Token，1 万在线需 3-5 秒后台首页 | 0.3d | 🔄 处理中 | | Trae | | | ⬜ |
+| C-P2-07 | 🟡 P2 | 在线用户数遍历全量 Token，1 万在线需 3-5 秒后台首页 | 0.3d | ✅ 已修复待验 | 0.3d | Trae | 4620c4f | fix-p2-backend-gateway-onlineuser | ⬜ |
 | C-P2-08 | 🟡 P2 | 专栏接口缺失但网关白名单已放行（ColumnsController 不存在） | 0.2d | ⏳ 待处理 | | | | | ⬜ |
 | C-P2-09 | 🟡 P2 | 枚举元数据接口缺登录校验，公开统计信息边界未定义 | 0.2d | ⏳ 待处理 | | | | | ⬜ |
 | C-P2-10 | 🟡 P2 | Auth 服务缺少枚举元数据接口，前端登录页枚举来源不统一 | 0.3d | ⏳ 待处理 | | | | | ⬜ |
