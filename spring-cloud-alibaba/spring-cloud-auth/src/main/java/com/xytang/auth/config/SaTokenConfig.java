@@ -18,11 +18,12 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class SaTokenConfig implements WebMvcConfigurer {
 
-    // 匿名白名单：登录/注册/验证码/SSO/OAuth2/监控/文档等无需登录即可访问
+    // 匿名白名单：登录/注册/验证码/SSO/OAuth2/监控/文档/公开枚举等无需登录即可访问
     private static final String[] WHITELIST = new String[] {
         "/login",
         "/register",
         "/captcha",
+        "/enums",
         "/sso/**",
         "/oauth2/**",
         "/actuator/**",

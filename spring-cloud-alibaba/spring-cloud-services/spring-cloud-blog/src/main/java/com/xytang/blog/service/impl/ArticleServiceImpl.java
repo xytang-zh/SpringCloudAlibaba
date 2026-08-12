@@ -251,7 +251,8 @@ public class ArticleServiceImpl implements ArticleService {
         }
         MongoLogWriter writer = mongoWriter();
         if (writer == null) {
-            throw new BizException(BizCode.CONTENT_NOT_FOUND);
+            // Mongo 未装配（草稿能力不可用）：503 语义而非 404，提示用户稍后再试
+            throw new BizException(BizCode.SERVICE_UNAVAILABLE, "日志存储暂不可用");
         }
         ArticleDraftDoc doc = toDraftDoc(dto, authorId, null);
         writer.saveArticleDraft(doc);
@@ -310,7 +311,8 @@ public class ArticleServiceImpl implements ArticleService {
             ArticleDraftDoc doc = toDraftDoc(dto, article.getAuthorId(), article.getId());
             MongoLogWriter writer = mongoWriter();
             if (writer == null) {
-                throw new BizException(BizCode.CONTENT_NOT_FOUND);
+                // Mongo 未装配（草稿能力不可用）：503 语义而非 404，提示用户稍后再试
+                throw new BizException(BizCode.SERVICE_UNAVAILABLE, "日志存储暂不可用");
             }
             writer.saveArticleDraft(doc);
             articleMapper.deleteById(article.getId());
@@ -334,8 +336,13 @@ public class ArticleServiceImpl implements ArticleService {
      */
     private ArticleVO updateDraft(ArticleCreateDTO dto, Long articleId, Long userId) {
         MongoLogWriter writer = mongoWriter();
-        ArticleDraftDoc draft = writer == null ? null : writer.findArticleDraftById(String.valueOf(articleId));
+        if (writer == null) {
+            // Mongo 未装配（草稿能力不可用）：503 语义而非 404，提示用户稍后再试
+            throw new BizException(BizCode.SERVICE_UNAVAILABLE, "日志存储暂不可用");
+        }
+        ArticleDraftDoc draft = writer.findArticleDraftById(String.valueOf(articleId));
         if (draft == null) {
+            // 草稿确实不存在时仍为 404（与文章不存在语义一致）
             throw new BizException(BizCode.CONTENT_NOT_FOUND);
         }
         if (!Objects.equals(draft.getAuthorId(), userId)) {

@@ -129,6 +129,7 @@ gateway:
       - /api/comments/search       # 评论搜索（游客可读，StripPrefix=2→下游 /search，对齐 CommentController @GetMapping("/search")）
       - /api/comments/articles/**/comments  # 评论分页（游客可读，RESTful 子资源，StripPrefix=2→/articles/{id}/comments）
       - /api/system/enums/**  # 枚举元数据（游客可读，StripPrefix=2→下游 /enums/**，对齐 EnumController @RequestMapping("/enums")）
+      - /api/blog/enums       # 枚举元数据（游客可读，StripPrefix=2→下游 /enums，对齐 blog EnumController @RequestMapping("/enums")）
       - /actuator/health      # 健康检查
       - /doc.html             # Knife4j 接口文档
       - /v3/api-docs/**       # OpenAPI 文档

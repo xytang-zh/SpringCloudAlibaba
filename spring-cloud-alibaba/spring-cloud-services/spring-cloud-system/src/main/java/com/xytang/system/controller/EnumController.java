@@ -18,6 +18,9 @@ import java.util.List;
 /**
  * 枚举元数据接口：返回 system 服务全部业务枚举的 {@code [{type, code, label}]}，
  * 供前端下拉框/筛选器动态渲染，避免前端硬编码状态映射。
+ *
+ * <p>公开边界：本接口为公开元数据接口，游客可读（网关白名单 {@code /api/system/enums/**} 已放行），
+ * 无需登录；仅暴露枚举字典，不含任何业务数据。</p>
  */
 @Tag(name = "枚举元数据", description = "业务枚举元数据（下拉框/筛选动态渲染用）")
 @RestController

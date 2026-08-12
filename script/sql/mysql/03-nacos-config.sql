@@ -68,13 +68,10 @@ gateway:
   security:
     ignore-paths:
       - /api/auth/**
-      # 仅放行公开浏览端点（blog 自身 SaTokenConfig 对 GET articles/columns/search 游客放行）；
+      # 仅放行公开浏览端点（blog 自身 SaTokenConfig 对 GET articles/search 游客放行）；
       # 过宽放行（如 /api/article/**）会导致 browse-history/my/stats 等登录接口经网关不透传 X-Login-Id
       - /api/article/articles/**
-      - /api/article/columns/**
-      - /api/article/search
       - /api/comments/articles/**/comments  # 评论分页（游客可读，RESTful 子资源）
-      - /api/system/public/**
       - /actuator/health
       - /doc.html
       - /v3/api-docs/**

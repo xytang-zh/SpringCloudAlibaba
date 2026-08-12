@@ -20,12 +20,13 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class SaTokenConfig implements WebMvcConfigurer {
 
-    /** 免登录白名单：监控端点、Swagger 文档、静态资源与错误页 */
+    /** 免登录白名单：监控端点、Swagger 文档、公开枚举、静态资源与错误页 */
     private static final String[] WHITELIST = new String[] {
         "/actuator/**",
         "/doc.html",
         "/swagger-ui/**",
         "/v3/api-docs/**",
+        "/enums",
         "/favicon.ico",
         "/error"
     };

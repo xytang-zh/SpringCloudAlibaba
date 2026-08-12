@@ -71,7 +71,8 @@ public enum BizCode implements ErrorCode {
     CONFIG_ERROR(50003, 500, "系统繁忙，请稍后再试", "系统配置异常: {}"),
     GW_ROUTE_NOT_FOUND(50004, 404, "请求路径不存在", "路由不存在: {}"),
     GW_DOWNSTREAM_TIMEOUT(50005, 504, "下游服务响应超时", "下游服务响应超时: {}"),
-    GW_DOWNSTREAM_UNAVAILABLE(50006, 503, "下游服务不可用", "下游服务不可用: {}");
+    GW_DOWNSTREAM_UNAVAILABLE(50006, 503, "下游服务不可用", "下游服务不可用: {}"),
+    SERVICE_UNAVAILABLE(50007, 503, "服务暂不可用", "依赖组件不可用: {}");
 
     private final int code;
     private final int httpStatus;
