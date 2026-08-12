@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-08-12
+goal: C-P1-01 Follow 列表分页 N+1 问题修复；每页 10 条从 20+ COUNT SQL 降至 ≤ 4 次，性能 ≥ 5×
+skip_specs: true
+description: FollowService 分页接口 for 循环内 10 次 selectById + 10 次 count 聚合改为 IN 批量查询 + 单次 GROUP BY 聚合
+specs: [project-audit-issues]

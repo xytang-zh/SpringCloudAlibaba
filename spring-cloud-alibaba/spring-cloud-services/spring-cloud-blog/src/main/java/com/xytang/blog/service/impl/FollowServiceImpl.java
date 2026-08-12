@@ -23,9 +23,14 @@ import org.apache.dubbo.rpc.RpcException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
 
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -39,6 +44,9 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class FollowServiceImpl implements FollowService {
+
+    /** 批量扫描用户阈值：避免极端场景一次 IN 过多 ID，当前 MVP 单页 ≤100 无需分片，仅用于消除 MagicNumber */
+    private static final int SCAN_BATCH_USER = 500;
 
     private final FollowMapper followMapper;
     private final NotificationService notificationService;
@@ -178,7 +186,9 @@ public class FollowServiceImpl implements FollowService {
         if (users.isEmpty()) {
             throw new UserNotFoundException();
         }
-        UserVO vo = toVO(users.get(0));
+        Map<Long, Long> followCountMap = batchFollowCountMap(Set.of(userId));
+        Map<Long, Long> followerCountMap = batchFollowerCountMap(Set.of(userId));
+        UserVO vo = toVO(users.get(0), followCountMap, followerCountMap);
         vo.setLikeCount(articleMapper.selectLikeCountSum(userId));
         return vo;
     }
@@ -216,9 +226,13 @@ public class FollowServiceImpl implements FollowService {
         if (ids.isEmpty()) {
             return List.of();
         }
+        // 两次 GROUP BY 聚合计数：替代原先每条记录两次 COUNT（10 条记录 = 20 次 SQL → 现在固定 2 次）
+        Set<Long> idSet = ids.stream().limit(SCAN_BATCH_USER).collect(Collectors.toSet());
+        Map<Long, Long> followCountMap = batchFollowCountMap(idSet);
+        Map<Long, Long> followerCountMap = batchFollowerCountMap(idSet);
         try {
             return socialRpcService.getBriefByIds(ids).stream()
-                    .map(this::toVO)
+                    .map(u -> toVO(u, followCountMap, followerCountMap))
                     .collect(Collectors.toList());
         } catch (RpcException e) {
             log.warn("resolveUsers RPC 失败，降级为空列表，ids={}", ids, e);
@@ -226,18 +240,57 @@ public class FollowServiceImpl implements FollowService {
         }
     }
 
-    // 实体转 VO：顺带统计关注数/粉丝数（当前逐用户计数，用户量大时可改为聚合查询优化）
-    private UserVO toVO(UserBriefDTO user) {
+    /**
+     * 批量统计「每个用户关注了多少人」并转 Map，无关注记录默认 0。
+     *
+     * @param userIds 待统计用户 ID 集合
+     * @return userId → followCount（出度）Map，never null
+     */
+    private Map<Long, Long> batchFollowCountMap(Set<Long> userIds) {
+        if (CollectionUtils.isEmpty(userIds)) {
+            return Collections.emptyMap();
+        }
+        List<Map<String, Object>> rows = followMapper.selectFollowCountGroupByUserIds(userIds);
+        Map<Long, Long> map = new HashMap<>(userIds.size());
+        for (Map<String, Object> row : rows) {
+            Long userId = ((Number) row.get("user_id")).longValue();
+            Long cnt = ((Number) row.get("cnt")).longValue();
+            map.put(userId, cnt);
+        }
+        return map;
+    }
+
+    /**
+     * 批量统计「每个用户有多少粉丝」并转 Map，无粉丝记录默认 0。
+     *
+     * @param userIds 待统计用户 ID 集合
+     * @return userId → followerCount（入度）Map，never null
+     */
+    private Map<Long, Long> batchFollowerCountMap(Set<Long> userIds) {
+        if (CollectionUtils.isEmpty(userIds)) {
+            return Collections.emptyMap();
+        }
+        List<Map<String, Object>> rows = followMapper.selectFollowerCountGroupByUserIds(userIds);
+        Map<Long, Long> map = new HashMap<>(userIds.size());
+        for (Map<String, Object> row : rows) {
+            Long userId = ((Number) row.get("user_id")).longValue();
+            Long cnt = ((Number) row.get("cnt")).longValue();
+            map.put(userId, cnt);
+        }
+        return map;
+    }
+
+    // DTO 转 VO：关注数/粉丝数从批量聚合 Map 中 O(1) 取值，避免逐用户 COUNT SQL
+    private UserVO toVO(UserBriefDTO user, Map<Long, Long> followCountMap, Map<Long, Long> followerCountMap) {
+        Long id = user.getId();
         return UserVO.builder()
-            .id(user.getId())
+            .id(id)
             .username(user.getUsername())
             .nickname(user.getNickname())
             .avatar(user.getAvatar())
             .bio(user.getBio())
-            .followCount(followMapper.selectCount(new LambdaQueryWrapper<Follow>()
-                    .eq(Follow::getFollowerId, user.getId())))
-            .followerCount(followMapper.selectCount(new LambdaQueryWrapper<Follow>()
-                    .eq(Follow::getFolloweeId, user.getId())))
+            .followCount(followCountMap.getOrDefault(id, 0L))
+            .followerCount(followerCountMap.getOrDefault(id, 0L))
             .build();
     }
 }
