@@ -111,8 +111,13 @@ function formatTime(value?: string): string {
 
     <!-- ============ 文章搜索结果 ============ -->
     <template v-if="activeType === 'article'">
+      <!-- 空关键字引导：优先于未找到/列表分支，避免渲染空白 -->
+      <div v-if="!keyword.trim()" class="py-16">
+        <n-empty description="请输入关键字开始搜索" />
+      </div>
+
       <!-- 加载骨架 -->
-      <div v-if="articleLoading && articleList.length === 0" class="space-y-4">
+      <div v-else-if="articleLoading && articleList.length === 0" class="space-y-4">
         <n-card v-for="i in 4" :key="i" :bordered="true">
           <n-skeleton text :repeat="1" width="55%" class="mb-3" />
           <n-skeleton text :repeat="2" width="90%" class="mb-4" />
@@ -157,8 +162,13 @@ function formatTime(value?: string): string {
 
     <!-- ============ 评论搜索结果 ============ -->
     <template v-else>
+      <!-- 空关键字引导：优先于未找到/列表分支，避免渲染空白 -->
+      <div v-if="!keyword.trim()" class="py-16">
+        <n-empty description="请输入关键字开始搜索" />
+      </div>
+
       <!-- 加载骨架 -->
-      <div v-if="commentLoading && commentList.length === 0" class="space-y-4">
+      <div v-else-if="commentLoading && commentList.length === 0" class="space-y-4">
         <n-card v-for="i in 4" :key="i" :bordered="true">
           <n-skeleton text :repeat="2" width="90%" class="mb-3" />
           <n-skeleton text :repeat="1" width="40%" />

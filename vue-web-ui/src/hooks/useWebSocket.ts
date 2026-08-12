@@ -1,4 +1,8 @@
 import { onBeforeUnmount, ref } from 'vue'
+import { createDiscreteApi } from 'naive-ui'
+
+/** 最大重连次数：连续失败达到上限后停止重连并提示用户手动刷新（防止无限重连轰炸） */
+const MAX_RETRY_ATTEMPTS = 8
 
 /** WebSocket 组合式函数配置 */
 export interface UseWebSocketOptions {
@@ -20,6 +24,8 @@ export interface UseWebSocketOptions {
  * 超过 messageTimeout 未收到任何消息则主动重连。组件卸载时自动关闭，避免内存泄漏。
  */
 export function useWebSocket(options: UseWebSocketOptions) {
+  // discrete API：composable 无组件上下文，需用 createDiscreteApi 弹全局 message（对齐 Monitor.vue 用法）
+  const { message } = createDiscreteApi(['message'])
   const connected = ref(false)
   let ws: WebSocket | null = null
   let heartbeatTimer: ReturnType<typeof setInterval> | null = null
@@ -72,6 +78,12 @@ export function useWebSocket(options: UseWebSocketOptions) {
     if (manualClosed) {
       return
     }
+    // 重连次数达到上限：停止重连并提示（上限后不再发起新连接，需用户手动刷新页面试试）
+    if (retryAttempts >= MAX_RETRY_ATTEMPTS) {
+      manualClosed = true
+      message.error('连接失败，请刷新页面重试')
+      return
+    }
     retryAttempts += 1
     const backoff = Math.min(baseRetryMs * Math.pow(2, retryAttempts - 1), 8000)
     reconnectTimer = setTimeout(() => {
@@ -92,7 +104,26 @@ export function useWebSocket(options: UseWebSocketOptions) {
     }
     ws.onmessage = (event) => {
       resetTimeout()
-      options.onMessage(event.data as string)
+      const raw = event.data as string
+      // 401 帧识别：服务端推送的认证失效帧（JSON code===401）→ 停止重连并提示，避免无意义的重试
+      try {
+        const parsed = JSON.parse(raw) as unknown
+        if (
+          parsed !== null &&
+          typeof parsed === 'object' &&
+          'code' in parsed &&
+          (parsed as { code?: number }).code === 401
+        ) {
+          manualClosed = true
+          message.error('认证失效，请刷新重试')
+          stopHeartbeat()
+          ws?.close()
+          return
+        }
+      } catch (err) {
+        // 静默合法：非 JSON 帧（心跳 pong / 普通文本），不参与 401 识别
+      }
+      options.onMessage(raw)
     }
     ws.onclose = () => {
       connected.value = false

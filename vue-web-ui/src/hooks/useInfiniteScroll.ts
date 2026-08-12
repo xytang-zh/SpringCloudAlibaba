@@ -10,7 +10,7 @@ export interface UseInfiniteScrollOptions {
   pageSize?: number
   /** 滚动容器 ref（缺省监听 window 滚动） */
   container?: Ref<HTMLElement | null>
-  /** 触底阈值（px，距底部小于该值触发加载，默认 80） */
+  /** 触底阈值（px，距底部小于该值触发加载，默认 300） */
   threshold?: number
 }
 
@@ -37,7 +37,10 @@ export function useInfiniteScroll<T>(
   /** 每页条数 */
   const pageSize = options.pageSize ?? 10
 
-  /** 加载下一页并追加到列表；加载中或无更多时直接返回 */
+  /**
+   * 加载下一页并追加到列表；加载中或无更多时直接返回。
+   * 并发安全：loading 锁 + hasMore 双守卫，滚动事件高频触发也不会重复请求。
+   */
   async function loadMore() {
     if (loading.value || !hasMore.value) {
       return
@@ -68,7 +71,8 @@ export function useInfiniteScroll<T>(
     const scrollHeight = el ? el.scrollHeight : document.documentElement.scrollHeight
     const scrollTop = el ? el.scrollTop : window.scrollY
     const clientHeight = el ? el.clientHeight : window.innerHeight
-    const threshold = options.threshold ?? 80
+    // 阈值 300px：提前触发加载，给网络请求留出时间，减少触底等待感
+    const threshold = options.threshold ?? 300
     if (scrollHeight - scrollTop - clientHeight < threshold) {
       loadMore()
     }

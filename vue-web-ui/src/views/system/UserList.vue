@@ -205,9 +205,11 @@ function reset() {
   load()
 }
 
-/** 翻页：更新页码并重新加载 */
+/** 翻页：更新页码并重新加载（guard：页码小于 1 时不更新，防越界请求） */
 function onPageChange(page: number) {
-  pagination.page = page
+  if (page >= 1) {
+    pagination.page = page
+  }
   load()
 }
 

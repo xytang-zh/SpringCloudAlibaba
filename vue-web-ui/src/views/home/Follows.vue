@@ -87,7 +87,12 @@ watch(tab, () => {
     </n-spin>
 
     <div v-if="total > size" class="mt-4 flex justify-center">
-      <n-pagination v-model:page="page" :page-size="size" :item-count="total" @update:page="load" />
+      <n-pagination
+        v-model:page="page"
+        :page-size="size"
+        :item-count="total"
+        @update:page="(p: number) => { if (p >= 1) page = p; load() }"
+      />
     </div>
   </div>
 </template>

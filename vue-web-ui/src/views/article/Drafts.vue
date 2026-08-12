@@ -34,11 +34,18 @@ async function load() {
   }
 }
 
-/** 删除草稿并刷新列表 */
+/** 删除草稿（NPopconfirm 确认后回调）：成功后本地过滤该条并同步总数，失败提示且列表不变 */
 async function handleDelete(draft: ArticleVO) {
-  await articleApi.deleteArticle(draft.id)
-  message.success('草稿已删除')
-  load()
+  try {
+    await articleApi.deleteArticle(draft.id)
+    message.success('草稿已删除')
+    // 本地过滤代替整页刷新，避免丢失滚动位置
+    drafts.value = drafts.value.filter((item) => item.id !== draft.id)
+    total.value -= 1
+  } catch (err) {
+    // 删除失败：仅提示，列表保持原样
+    message.error('删除失败，请稍后重试')
+  }
 }
 
 /** 跳转编辑器并携带草稿 ID 继续编辑 */
@@ -71,7 +78,13 @@ onMounted(load)
           </div>
           <div class="flex gap-2 shrink-0 ml-4">
             <n-button size="tiny" @click="goEdit(draft)">继续编辑</n-button>
-            <n-button size="tiny" type="error" quaternary @click="handleDelete(draft)">删除</n-button>
+            <!-- 删除二次确认：确认回调内才执行删除（对齐 UserList NPopconfirm 模式） -->
+            <n-popconfirm @positive-click="handleDelete(draft)">
+              <template #trigger>
+                <n-button size="tiny" type="error" quaternary>删除</n-button>
+              </template>
+              确认删除这篇文章？此操作不可恢复。
+            </n-popconfirm>
           </div>
         </n-card>
       </div>
@@ -79,7 +92,12 @@ onMounted(load)
     </n-spin>
 
     <div v-if="total > size" class="mt-4 flex justify-center">
-      <n-pagination v-model:page="page" :page-size="size" :item-count="total" @update:page="load" />
+      <n-pagination
+        v-model:page="page"
+        :page-size="size"
+        :item-count="total"
+        @update:page="(p: number) => { if (p >= 1) page = p; load() }"
+      />
     </div>
   </div>
 </template>

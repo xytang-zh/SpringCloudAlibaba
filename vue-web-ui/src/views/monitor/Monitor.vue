@@ -5,7 +5,7 @@
  * - 历史曲线按 1h/24h/7d + 指标选择降采样查询
  * - 告警 Tab 分页展示，未读角标 = 告警中数量
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { createDiscreteApi } from 'naive-ui'
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
@@ -140,6 +140,8 @@ const alertPage = ref({ page: 1, size: 10, total: 0 })
 const activeCount = ref(0)
 /** 告警加载中 */
 const alertLoading = ref(false)
+/** 告警 Tab 是否已加载过（懒加载标志：只置 true 一次，切换离开再切回不重复请求） */
+const alertsLoaded = ref(false)
 
 /** 告警级别文案 */
 function levelLabel(level: number): string {
@@ -165,6 +167,8 @@ async function loadAlerts() {
     alertPage.value.total = result.total
     const active = await monitorApi.pageAlerts({ page: 1, size: 1, status: 'ACTIVE' })
     activeCount.value = active.total
+    // 仅成功后置位：失败时用户切走再切回可重新触发加载
+    alertsLoaded.value = true
   } catch {
     alerts.value = []
   } finally {
@@ -172,9 +176,12 @@ async function loadAlerts() {
   }
 }
 
-/** 翻页 */
+/** 告警 Tab 懒加载：首次切到 alerts 才拉取，之后切回不再重复请求（翻页仍走 changePage） */
+watch(() => activeTab.value, (tab) => { if (tab === 'alerts' && !alertsLoaded.value) { loadAlerts() } })
+
+/** 翻页（clamp：页码下限 1，防非法值触发越界请求） */
 function changePage(page: number) {
-  alertPage.value.page = page
+  alertPage.value.page = Math.max(1, page)
   loadAlerts()
 }
 

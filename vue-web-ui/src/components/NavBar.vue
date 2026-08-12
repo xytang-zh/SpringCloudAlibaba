@@ -218,6 +218,8 @@ function handleDropdown(key: string) {
 async function handleLogout() {
   await userStore.logout()
   router.push('/')
+  // 滚动归零：SPA 路由切换不自动重置滚动位置，手动回顶避免新页面停留在旧滚动位置
+  window.scrollTo(0, 0)
 }
 </script>
 

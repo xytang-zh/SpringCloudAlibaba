@@ -47,9 +47,9 @@ async function load() {
   }
 }
 
-/** 翻页 */
+/** 翻页（clamp：页码下限 1，防非法值触发越界请求） */
 function changePage(next: number) {
-  page.value = next
+  page.value = Math.max(1, next)
   load()
 }
 
