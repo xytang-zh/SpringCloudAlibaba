@@ -5,7 +5,8 @@
  * 故放根应用资产目录；scoped → 全局的隔离等价替代，所有选择器以 .md-body 前缀开头规避属性选择器丢失）。
  * 配色全部引用 uno-preset buildColorVarsCSS 注入的 --color-* 变量（红线段：禁止硬编码色值）；
  * 标题字号对齐 N2 的 fontSize token（h1=32/h2=24/h3=20/h4=16px）。
- * 深色主题：项目暂无 data-theme 切换机制（D4 决策），底部预留 [data-theme='dark'] 覆盖块，待主题系统接入后替换。
+ * 深色主题（D4 决策已落地，frontend-ui-refine）：全部样式走 --color-* 变量，明暗双档由
+ * uno-preset :root/[data-theme='dark'] 覆盖块自动切换，无需本文件编写 dark 专属规则。
  */
 
 .md-body {
@@ -172,9 +173,6 @@
   color: var(--color-code-variable);
 }
 
-/* ---- 深色主题预留（D4 决策）：项目暂无 data-theme 切换，待主题系统接入后在此覆盖。
-   代码块本身已是深色（--color-code-*），dark 下通常无需变更；正文/标题/表格的浅色 token
-   届时替换为 dark 档（如 --color-text1 对应 text1-dark 值） ---- */
-[data-theme='dark'] .md-body {
-  color: var(--color-text1);
-}
+/* ---- 深色主题（D4 决策已落地，frontend-ui-refine）：本文件全部颜色均引用 --color-* 变量，
+   明暗双档由 uno-preset 的 [data-theme='dark'] 覆盖块统一切换，无需重复编写 dark 规则；
+   代码块本身已是深色（--color-code-* 双档同值），正文/标题/表格随 text1/ border 等变量自动适配 ---- */

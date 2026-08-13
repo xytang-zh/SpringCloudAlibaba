@@ -1,5 +1,7 @@
 package com.xytang.blog.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -51,16 +53,20 @@ public class Comment implements Serializable {
     private String userAgent;
     /** 点赞数 */
     private Long likes;
-    /** 创建时间 */
+    /** 创建时间（MyBatis-Plus 自动填充，插入后内存实体即刻可用，创建接口返回完整 VO） */
+    @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;
-    /** 更新时间 */
+    /** 更新时间（MyBatis-Plus 自动填充） */
+    @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
 
-    /** 乐观锁版本号（MyBatis-Plus @Version 更新时自动 +1，防止并发覆盖） */
+    /** 乐观锁版本号（MyBatis-Plus 自动填充 0，@Version 更新时自动 +1，防止并发覆盖） */
+    @TableField(fill = FieldFill.INSERT)
     @Version
     private Integer version;
 
-    /** 逻辑删除标记（0=未删 1=已删，MyBatis-Plus 查询自动过滤） */
+    /** 逻辑删除标记（0=未删 1=已删，MyBatis-Plus 自动填充 0，查询自动过滤） */
+    @TableField(fill = FieldFill.INSERT)
     @TableLogic
     private Integer deleted;
 }

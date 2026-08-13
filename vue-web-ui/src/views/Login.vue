@@ -13,7 +13,8 @@ import { useUserStore } from '@/store/user'
 import { authApi } from '@sca/api'
 import type { CaptchaVO } from '@sca/types'
 import { PASSWORD_PATTERN, PASSWORD_RULE_MESSAGE } from '@sca/utils'
-import { ImageOutline, LockClosedOutline, PersonOutline } from '@/components/icons'
+import { ImageOutline, LockClosedOutline, MoonOutline, PersonOutline, SunnyOutline } from '@/components/icons'
+import { isDark, toggleTheme } from '@/hooks/useTheme'
 
 const { message } = createDiscreteApi(['message'])
 
@@ -194,13 +195,27 @@ onMounted(() => {
 
 <template>
   <div class="login-page">
+    <!-- 主题开关（frontend-ui-refine）：登录页无 NavBar，固定右上角悬浮入口，渐变底上用白字图标。
+         浅色显月亮（切深色）、深色显太阳（切浅色），语义与 NavBar 开关一致 -->
+    <n-button
+      quaternary
+      circle
+      size="small"
+      :title="isDark ? '切换到浅色' : '切换到深色'"
+      class="login-theme-toggle"
+      @click="toggleTheme"
+    >
+      <template #icon>
+        <n-icon :component="isDark ? SunnyOutline : MoonOutline" :size="20" />
+      </template>
+    </n-button>
     <!-- A-P1-01 padding 语义化：40px → p-10（scoped 内 padding 裸值已移除） -->
     <div class="login-card p-10">
       <!-- 登录态卡片 -->
       <template v-if="mode === 'login'">
         <div class="login-title">
-          <h1>个人博客</h1>
-          <p>登录后开启完整的博客体验</p>
+          <h1 class="text-display">个人博客</h1>
+          <p class="text-body">登录后开启完整的博客体验</p>
         </div>
         <n-form
           label-placement="top"
@@ -272,8 +287,8 @@ onMounted(() => {
       <!-- 注册态卡片 -->
       <template v-else>
         <div class="login-title">
-          <h1>注册账号</h1>
-          <p>注册后开启完整的博客体验</p>
+          <h1 class="text-display">注册账号</h1>
+          <p class="text-body">注册后开启完整的博客体验</p>
         </div>
         <n-form
           label-placement="top"
@@ -340,13 +355,25 @@ onMounted(() => {
   justify-content: center;
   background: linear-gradient(135deg, var(--color-login-gradient-start) 0%, var(--color-login-gradient-end) 100%);
 }
+.login-theme-toggle {
+  /* 渐变底上悬浮：白字图标 + 轻白底，明暗两态渐变上均可辨识 */
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(4px);
+}
+.login-theme-toggle:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
 .login-card {
   width: 420px;
   max-width: calc(100vw - 32px);
   /* A-P1-01：padding 已语义化为模板 p-10（40px），此处不再保留裸值 */
   background: var(--color-card);
   border-radius: 12px;
-  box-shadow: 0 4px 16px rgba(24, 24, 27, 0.12);
+  box-shadow: var(--shadow-pop);
 }
 .login-title {
   text-align: center;
@@ -354,12 +381,10 @@ onMounted(() => {
 }
 .login-title h1 {
   margin: 0;
-  font-size: 28px;
   color: var(--color-text1);
 }
 .login-title p {
   margin: 6px 0 0;
-  font-size: 13px;
   color: var(--color-text3);
 }
 .login-switch {

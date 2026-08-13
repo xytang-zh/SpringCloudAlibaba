@@ -6,14 +6,13 @@
  * - 评论命中展示内容高亮 + 所属文章标题，点击跳转文章详情
  */
 import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { searchApi } from '@sca/api'
 import { renderHighlight } from '@sca/utils'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import type { ArticleSearchHit, CommentSearchHit } from '@sca/types'
 
 const route = useRoute()
-const router = useRouter()
 
 /** 搜索关键字（来自 URL ?q=） */
 const keyword = computed(() => (route.query.q as string) ?? '')
@@ -74,9 +73,12 @@ watch(
   { immediate: true }
 )
 
-/** 跳转文章详情（文章命中 / 评论命中均进入所属文章） */
+/**
+ * 跳转文章详情（文章命中 / 评论命中均进入所属文章）。
+ * 新标签页打开与首页 ArticleCard 行为一致（保留搜索结果页阅读位置）。
+ */
 function goDetail(id: string) {
-  router.push(`/articles/${id}`)
+  window.open(`/articles/${id}`, '_blank')
 }
 
 /** 渲染高亮片段（XSS 安全：先转义原文再替换 <em> 为高亮 <mark>） */
@@ -139,13 +141,13 @@ function formatTime(value?: string): string {
           :bordered="true"
           @click="goDetail(item.id)"
         >
-          <h3 class="text-body-lg font-semibold text-gray-800 mb-2" v-html="highlightHtml(item.title)" />
+          <h3 class="text-body-lg font-semibold text-text1 mb-2" v-html="highlightHtml(item.title)" />
           <div
             v-if="item.contentSnippet"
-            class="text-body text-gray-500 line-clamp-2 block mb-3"
+            class="text-body text-text3 line-clamp-2 block mb-3"
             v-html="highlightHtml(item.contentSnippet)"
           />
-          <div class="flex items-center gap-4 text-xs text-gray-400">
+          <div class="flex items-center gap-4 text-xs text-text3">
             <span>{{ item.views }} 阅读</span>
             <span>{{ item.likes }} 点赞</span>
             <span v-if="item.publishTime">{{ formatTime(item.publishTime) }}</span>
@@ -153,7 +155,7 @@ function formatTime(value?: string): string {
         </n-card>
 
         <!-- 触底加载状态 -->
-        <div v-if="articleList.length" class="py-6 text-center text-body text-gray-400">
+        <div v-if="articleList.length" class="py-6 text-center text-body text-text3">
           <template v-if="articleLoading">加载中...</template>
           <template v-else-if="!articleHasMore">— 没有更多内容了 —</template>
         </div>
@@ -189,16 +191,16 @@ function formatTime(value?: string): string {
           :bordered="true"
           @click="goDetail(item.articleId)"
         >
-          <div class="text-body text-gray-700 mb-2" v-html="highlightHtml(item.content)" />
-          <div class="flex items-center gap-3 text-xs text-gray-400">
-            <span class="font-medium text-gray-500">{{ item.nickname }}</span>
+          <div class="text-body text-text2 mb-2" v-html="highlightHtml(item.content)" />
+          <div class="flex items-center gap-3 text-xs text-text3">
+            <span class="font-medium text-text3">{{ item.nickname }}</span>
             <span>来自：{{ item.articleTitle }}</span>
             <span v-if="item.createTime">{{ formatTime(item.createTime) }}</span>
           </div>
         </n-card>
 
         <!-- 触底加载状态 -->
-        <div v-if="commentList.length" class="py-6 text-center text-body text-gray-400">
+        <div v-if="commentList.length" class="py-6 text-center text-body text-text3">
           <template v-if="commentLoading">加载中...</template>
           <template v-else-if="!commentHasMore">— 没有更多内容了 —</template>
         </div>

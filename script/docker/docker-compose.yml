@@ -30,7 +30,7 @@ services:
     ports:
       - "127.0.0.1:3306:3306"           # 仅本机可访问，端口 3306
     volumes:
-      - ../data/mysql:/var/lib/mysql
+      - ./data/mysql:/var/lib/mysql
       # 首次启动自动执行 script/sql/mysql/ 下带数字前缀的初始化脚本（01-07 按序执行：
       # 01 建库 → 02 Nacos 表 → 03 Nacos 配置 → 04 system 业务表 → 05 blog 业务表 → 06 xxl-job → 07 种子数据）
       # 注意：官方镜像 docker-entrypoint.sh 只遍历 initdb.d 下的直接子文件（不递归子目录），
@@ -58,7 +58,7 @@ services:
     ports:
       - "127.0.0.1:6379:6379"           # 仅本机可访问，端口 6379
     volumes:
-      - ../data/redis:/data
+      - ./data/redis:/data
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "rootpass", "ping"]
       interval: 5s
@@ -106,7 +106,7 @@ services:
       - "127.0.0.1:9848:9848"
       - "127.0.0.1:9849:9849"
     volumes:
-      - ../data/nacos:/home/nacos/logs
+      - ./data/nacos:/home/nacos/logs
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8848/nacos/v1/console/health/readiness"]
       interval: 10s
@@ -127,7 +127,7 @@ services:
       - "127.0.0.1:5432:5432"           # 仅本机可访问，端口 5432
     volumes:
       # PG 18+ 官方镜像要求挂载 /var/lib/postgresql（数据落在其子目录，支持 pg_upgrade）
-      - ../data/postgres:/var/lib/postgresql
+      - ./data/postgres:/var/lib/postgresql
       - ../sql/postgres:/docker-entrypoint-initdb.d:ro   # 首次启动自动建 spring-cloud-blog 库与评论三表
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -h 127.0.0.1"]
@@ -154,7 +154,7 @@ services:
       - "127.0.0.1:9200:9200"
       - "127.0.0.1:9300:9300"
     volumes:
-      - ../data/elasticsearch:/usr/share/elasticsearch/data
+      - ./data/elasticsearch:/usr/share/elasticsearch/data
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS -u elastic:$$ELASTIC_PASSWORD http://127.0.0.1:9200/_cluster/health || exit 1"]
       interval: 10s
@@ -175,7 +175,7 @@ services:
     ports:
       - "127.0.0.1:27017:27017"         # 仅本机可访问，端口 27017
     volumes:
-      - ../data/mongodb:/data/db
+      - ./data/mongodb:/data/db
       - ../sql/mongodb:/docker-entrypoint-initdb.d:ro   # 首次启动自动建 spring-cloud-common / spring-cloud-blog 两库四集合
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok", "-u", "root", "-p", "Mongo-2026-Dev"]
@@ -199,7 +199,7 @@ services:
     ports:
       - "127.0.0.1:8099:8099"           # 仅本机可访问，端口 8099
     volumes:
-      - ../data/xxl-job:/data/applogs
+      - ./data/xxl-job:/data/applogs
 
   # MinIO 对象存储：通用图片/文件上传（S3 API 9000 / 控制台 9001）
   # 凭据经 ${MINIO_ROOT_USER}/${MINIO_ROOT_PASSWORD} 注入容器 root 账号；后端经 application.yml 的
@@ -218,7 +218,7 @@ services:
       - "127.0.0.1:9000:9000"           # S3 API（上传/下载，仅本机）
       - "127.0.0.1:9001:9001"           # 控制台（仅本机）
     volumes:
-      - ../data/minio:/data
+      - ./data/minio:/data
     healthcheck:
       test: ["CMD-SHELL", "mc alias set local http://127.0.0.1:9000 sca-minio Minio-2026-Dev >/dev/null 2>&1 && mc ready local"]
       interval: 10s

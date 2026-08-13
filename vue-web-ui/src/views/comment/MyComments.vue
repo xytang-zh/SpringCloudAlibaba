@@ -54,7 +54,7 @@ onMounted(load)
           <div class="mb-1">
             <n-text depth="3" class="text-xs">评论于「{{ comment.articleTitle }}」</n-text>
           </div>
-          <n-text class="text-body text-gray-700 block">{{ comment.content }}</n-text>
+          <n-text class="text-body text-text2 block">{{ comment.content }}</n-text>
           <n-text depth="3" class="text-xs mt-2 block">
             {{ (comment.createdAt ?? '').replace('T', ' ').slice(0, 16) }} · 赞 {{ comment.likeCount }}
           </n-text>

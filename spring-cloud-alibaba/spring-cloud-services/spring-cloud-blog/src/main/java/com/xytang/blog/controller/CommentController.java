@@ -13,6 +13,7 @@ import com.xytang.blog.vo.CommentSearchVO;
 import com.xytang.blog.vo.CommentVO;
 import com.xytang.common.core.response.PageResult;
 import com.xytang.common.core.response.R;
+import com.xytang.common.web.log.annotation.OperationLog;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -117,6 +118,8 @@ public class CommentController {
     @Operation(summary = "删除评论（本人或管理员，软删并级联子回复）")
     @DeleteMapping("/{id}")
     @SaCheckLogin
+    // 删除审计：操作人/时间/IP/目标评论 ID 经 OperationLogAspect 异步落 MongoDB common_operation_log（级联范围由 Service 结构化日志补充）
+    @OperationLog(module = "blog/comment", operation = "DELETE_COMMENT")
     public R<Void> delete(@PathVariable Long id) {
         commentService.deleteComment(id, StpUtil.getLoginIdAsLong());
         return R.ok();

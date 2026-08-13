@@ -4,9 +4,22 @@
  * 避免各页面重复维护 scoped 版本。
  */
 
+/* 全局键盘焦点环（frontend-ui-refine 4.2）：:focus-visible 仅键盘/辅助技术聚焦时触发，
+   鼠标点击不显示，避免干扰；品牌色在明暗两档（#6366f1 / #818cf8）均可见 */
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+/* 主体默认文字色走 token（frontend-ui-refine）：避免未显式设色的继承链元素（如 n-radio-button
+   未选态、原生文本节点）在深色主题下残留黑色文字；明暗两档自动切换 */
+body {
+  color: var(--color-text1);
+}
+
 /* 搜索命中高亮：浅黄底 + 深棕字，与 renderHighlight 输出的 .search-highlight 类对应。
    A-P2-05：色值已 token 化为 --color-search-highlight-bg/-text（uno-preset buildColorVarsCSS 注入），
-   禁止在此写回 hex，改色统一走 packages/uno-preset/src/index.ts */
+   禁止在此写回 hex，改色统一走 packages/uno-preset/src/index.ts（暗色档为深琥珀底+亮字，自动切换） */
 .search-highlight {
   background: var(--color-search-highlight-bg);
   color: var(--color-search-highlight-text);

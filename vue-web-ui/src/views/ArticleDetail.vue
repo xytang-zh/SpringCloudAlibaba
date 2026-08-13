@@ -181,7 +181,16 @@ async function toggleFavorite() {
   }
 }
 
+/** 详情页期间 html/body 禁滚的旧 overflow 值（卸载时恢复，保证只影响详情页） */
+const savedBodyOverflow = { html: '', body: '' }
+
 onMounted(() => {
+  // 整页禁滚的强约束：fixed 视口层已让文档流塌缩，此处再兜底锁死 html/body 滚动，
+  // 防止布局层细节（padding/border 合计）残留少量溢出而在详情页出现页面级滚动条
+  savedBodyOverflow.html = document.documentElement.style.overflowY
+  savedBodyOverflow.body = document.body.style.overflowY
+  document.documentElement.style.overflowY = 'hidden'
+  document.body.style.overflowY = 'hidden'
   onResize()
   tocCollapsed.value = !isWide.value
   window.addEventListener('resize', onResize)
@@ -194,40 +203,56 @@ onMounted(() => {
   }
 })
 
-onBeforeUnmount(() => window.removeEventListener('resize', onResize))
+onBeforeUnmount(() => {
+  document.documentElement.style.overflowY = savedBodyOverflow.html
+  document.body.style.overflowY = savedBodyOverflow.body
+  window.removeEventListener('resize', onResize)
+})
 </script>
 
 <template>
   <!-- A-P2-03 断点 token 化：原 @media(max-width:1023px)/@media(max-width:767px) 已改为移动优先原子类 -->
   <!-- 断点语义（uno-preset screens）：默认 <768px 单列 / md(768px) 两栏(content+comment) / lg(1024px) 三栏(toc 回流) -->
   <!-- A-P1-01 padding 语义化：1rem 1rem 3rem → pt-4 px-4 pb-12；1.5rem 2rem 4rem → md:pt-6 md:px-8 md:pb-16 -->
-  <div class="detail-page pt-4 px-4 pb-12 md:pt-6 md:px-8 md:pb-16">
+  <!-- 固定视口层（本页整页禁滚的关键）：fixed 对齐 PublicLayout 内容留白（top = 外层 padding 10px + NavBar 56px = 66px，
+       左右/底部同为 2.5=10px），脱离文档流后 main 塌缩、页面总高不超视口 → 整页不产生滚动条；
+       bg-card/rounded/border 补偿塌缩 n-card 的卡片观感（对齐 PublicLayout 内 n-card 的视觉） -->
+  <div
+    class="detail-page fixed left-2.5 right-2.5 top-[66px] bottom-2.5 overflow-hidden bg-card rounded-lg border border-neutral pt-4 px-4 pb-12 md:pt-6 md:px-8 md:pb-16"
+  >
+    <!-- 行高约束：auto-rows-[minmax(0,1fr)] 使 <md 两行均分（内容行/评论行，各自内部滚动），
+         md+ 单行占满容器高；各列 min-h-0 + overflow-y-auto 保证滚动只发生在列内，内容不会撑破固定容器 -->
     <div
-      class="detail-layout grid grid-cols-1 gap-8 items-start transition-none md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:gap-10 lg:transition-[grid-template-columns] lg:duration-[250ms]"
-      :class="tocCollapsed ? 'lg:grid-cols-[0fr_minmax(0,2fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]'"
+      class="detail-layout h-full grid grid-cols-1 auto-rows-[minmax(0,1fr)] gap-8 transition-none md:grid-cols-[minmax(0,2fr)_22rem] md:gap-10 lg:transition-[grid-template-columns] lg:duration-[250ms]"
+      :class="tocCollapsed ? 'lg:grid-cols-[0fr_minmax(0,2fr)_22rem]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_22rem]'"
     >
       <!-- toc 侧栏：<lg 为 fixed 抽屉（默认隐藏，tocCollapsed 控制 translateX）；lg 回流为网格第三列 -->
       <!-- A-P2-01 层级语义化：z-[25] → z-dropdown（uno-preset zIndex token，抽屉浮层档 500） -->
+      <!-- 移动端抽屉遮罩：展开时点击抽屉外任意区域收起（frontend-ui-audit：原仅开关按钮可收起，
+           遮罩 z-nav(100) 低于抽屉 z-dropdown(500)，lg+ 隐藏不遮挡内容） -->
+      <div
+        v-if="!isWide && !tocCollapsed"
+        class="toc-overlay fixed inset-0 z-nav lg:hidden"
+        @click="tocCollapsed = true"
+      />
       <aside
         class="toc-sidebar fixed left-0 top-14 bottom-0 w-60 z-dropdown bg-card shadow-drawer transition-transform duration-200 lg:static lg:min-w-0 lg:overflow-hidden lg:w-auto lg:bg-transparent lg:shadow-none lg:transition-none lg:translate-x-0"
         :class="tocCollapsed ? '-translate-x-full' : 'translate-x-0'"
       >
+        <!-- 固定视口布局：inner 撑满列高（<lg 抽屉 = 视口减顶栏 / lg 静态列 = grid 行高），目录过长时仅在列内滚动，
+             移除了旧整页滚动时代的 lg:sticky + calc(100vh-112px) 约束，高度统一由布局链提供 -->
         <div
-          class="toc-sidebar__inner static h-full max-h-none border-r-0 px-5 py-6 lg:sticky lg:top-[88px] lg:max-h-[calc(100vh-112px)] lg:overflow-y-auto lg:h-auto lg:pr-2 lg:pt-4 lg:pl-0 lg:pb-0 lg:border-r lg:border-neutral-border-light"
+          class="toc-sidebar__inner flex h-full min-h-0 overflow-y-auto border-r-0 px-5 py-6 lg:pr-2 lg:pt-4 lg:pl-0 lg:pb-0 lg:border-r lg:border-neutral-border-light"
         >
           <TocNav :toc="toc" :active-id="activeId" />
         </div>
       </aside>
 
-      <main class="content-col">
+      <main class="content-col min-h-0 overflow-y-auto">
         <div class="content-col__inner">
-          <n-button quaternary size="small" class="mb-4 px-0" @click="router.back()">
-            ← 返回列表
-          </n-button>
-
           <n-spin :show="loading">
             <template v-if="article">
-              <h1 class="article-title">{{ article.title }}</h1>
+              <h1 class="article-title text-h1">{{ article.title }}</h1>
 
               <div class="article-meta">
                 <router-link
@@ -243,18 +268,18 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
                     {{ (authorBrief?.nickname ?? authorBrief?.username ?? article.authorId.slice(0, 2)).charAt(0).toUpperCase() }}
                   </n-avatar>
                   <div class="flex flex-col min-w-0">
-                    <span class="article-meta__author-name">
+                    <span class="article-meta__author-name text-body-lg">
                       {{ authorBrief?.nickname ?? authorBrief?.username ?? `#${article.authorId.slice(0, 8)}` }}
                     </span>
-                    <span v-if="authorBrief?.bio" class="article-meta__author-bio line-clamp-1">
+                    <span v-if="authorBrief?.bio" class="article-meta__author-bio text-small line-clamp-1">
                       {{ authorBrief.bio }}
                     </span>
                   </div>
                 </router-link>
                 <span class="article-meta__divider">/</span>
-                <span class="article-meta__tag">发布于 {{ formatTime(article.publishTime) }}</span>
+                <span class="article-meta__tag text-small">发布于 {{ formatTime(article.publishTime) }}</span>
                 <span class="article-meta__divider">/</span>
-                <span class="article-meta__tag">阅读 {{ article.views }}</span>
+                <span class="article-meta__tag text-small">阅读 {{ article.views }}</span>
               </div>
 
               <ArticleMarkdown
@@ -262,7 +287,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
                 @toc-updated="onTocUpdated"
               />
 
-              <div class="article-actions">
+              <div class="article-actions gap-3">
                 <n-button
                   class="article-actions__btn"
                   :class="{ 'article-actions__btn--active': article.liked }"
@@ -308,8 +333,9 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
       </main>
 
       <aside class="comment-col">
-        <!-- A-P2-03：<md 不 sticky（单列堆叠评论），md+ 恢复 sticky 吸顶 -->
-        <div class="comment-col__inner static max-h-none pl-0 md:sticky md:top-[88px] md:max-h-[calc(100vh-112px)] md:overflow-y-auto md:pl-2">
+        <!-- 固定视口布局：评论列高度由 grid 行模板约束（<md 行 2 均分 / md+ 单行全高），inner 撑满列高，
+             CommentPanel 内部"标题+输入框固定/列表滚动"的 flex 压缩链在两种断点下均生效 -->
+        <div class="comment-col__inner h-full min-h-0 flex flex-col pl-0 md:pl-2">
           <CommentPanel
             v-if="article"
             :article-id="article.id"
@@ -323,19 +349,23 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 </template>
 
 <style scoped>
-/* A-P1-05 说明：以下 .article-title/.article-meta__* 的裸 font-size（1.9rem/0.95rem/0.75rem/0.8rem）为
-   详情页标题/元信息的专用字号，不在 text-* 语义档位内，保留待 A-P1-04 markdown 统一时一并收敛 */
+/* A-P1-05 说明：.article-title 字号已收敛为模板语义类 text-h1（frontend-ui-audit 3.2）；
+   其余裸字号（0.95/0.75/0.8rem）已在 frontend-ui-refine 迁移为模板语义类 text-body-lg / text-small */
 .content-col {
   position: relative;
   min-width: 0;
+  /* 固定视口布局：内容列在列内滚动（min-h-0 放行 grid 行高约束），滚到边界不带动页面其他区域 */
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .content-col__inner {
   max-width: 760px;
   margin: 0 auto;
 }
 .article-title {
-  /* 待 A-P1-04 markdown 统一 */
-  font-size: 1.9rem;
+  /* 字号已收敛为语义类 text-h1（32px，frontend-ui-audit 3.2：原 1.9rem≈30.4px，视觉差 ≤2px 验收内），
+     此处仅保留行高/间距/颜色，字号由模板原子类承担 */
   font-weight: 700;
   line-height: 1.35;
   color: var(--color-text1);
@@ -356,19 +386,16 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
   margin: -2px -4px;
 }
 .article-meta__avatar {
+  /* 品牌底上前景色走 token（双档同值白字，dark 下品牌底提亮仍保证可读） */
   background: var(--color-brand);
-  color: #fff;
+  color: var(--color-brand-foreground);
   font-weight: 600;
 }
 .article-meta__author-name {
-  /* 待 A-P1-04 markdown 统一 */
-  font-size: 0.95rem;
   font-weight: 600;
   color: inherit;
 }
 .article-meta__author-bio {
-  /* 待 A-P1-04 markdown 统一 */
-  font-size: 0.75rem;
   color: var(--color-text3);
   max-width: 260px;
   display: -webkit-box;
@@ -376,25 +403,15 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.article-meta__author {
-  font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
-  /* 待 A-P1-04 markdown 统一 */
-  font-size: 0.8rem;
-  color: var(--color-brand);
-  font-weight: 600;
-}
 .article-meta__divider {
   color: var(--color-text3);
 }
 .article-meta__tag {
   font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
-  /* 待 A-P1-04 markdown 统一 */
-  font-size: 0.75rem;
   color: var(--color-text3);
 }
 .article-actions {
   display: flex;
-  gap: 0.75rem;
   margin-top: 2.5rem;
   padding-top: 1.5rem;
   border-top: 1px solid var(--color-border-light);
@@ -405,6 +422,11 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 .article-actions__btn--active {
   color: var(--color-like);
   border-color: var(--color-like);
+}
+
+/* 抽屉遮罩：半透明黑 dim 语境（非语义色，不强行造 token；与 markdown 代码块 rgba 处理一致） */
+.toc-overlay {
+  background: rgba(0, 0, 0, 0.3);
 }
 
 /* 布局类（grid 列数/gap/抽屉位置）已 token 化为模板原子类（A-P2-03），

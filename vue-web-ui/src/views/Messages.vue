@@ -1,26 +1,23 @@
 <script setup lang="ts">
 /**
  * 消息通知页：站内信列表（评论/回复/点赞/收藏/关注）。
- * @description 分页加载 + 未读高亮 + 单条/全部已读 + 点击跳转目标。
+ * @description 无限滚动分页 + 未读高亮 + 单条/全部已读 + 点击跳转目标。
+ * 加载交互与首页内容流一致：useInfiniteScroll 触底自动加载（frontend-ui-audit 收口统一）。
  */
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { createDiscreteApi } from 'naive-ui'
 import { messageApi } from '@sca/api'
+import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import type { MessageVO } from '@sca/types'
-import type { PageResult } from '@sca/types'
 
 const { message } = createDiscreteApi(['message'])
 const router = useRouter()
 
-/** 消息列表（当前已加载） */
-const messages = ref<MessageVO[]>([])
-/** 分页信息 */
-const pageInfo = ref<Pick<PageResult<MessageVO>, 'total' | 'hasNext'>>({ total: 0, hasNext: false })
-/** 当前页码 */
-const page = ref(1)
-/** 加载中标识 */
-const loading = ref(false)
+/** 消息列表（无限滚动，默认每页 20 条对齐接口默认值） */
+const { list: messages, loading, hasMore } = useInfiniteScroll<MessageVO>(
+  (page, size) => messageApi.pageMessages(page, size)
+)
 /** 未读消息总数（顶部红点提示） */
 const unreadCount = ref(0)
 
@@ -33,30 +30,9 @@ const EVENT_TEXT: Record<string, string> = {
   FOLLOW: '关注了你'
 }
 
-/** 加载一页消息（追加到列表） */
-async function loadPage() {
-  if (loading.value || !pageInfo.value.hasNext && page.value > 1 && messages.value.length > 0) {
-    return
-  }
-  loading.value = true
-  try {
-    const result = await messageApi.pageMessages(page.value)
-    messages.value = page.value === 1 ? result.records : [...messages.value, ...result.records]
-    pageInfo.value = result
-  } finally {
-    loading.value = false
-  }
-}
-
 /** 刷新未读计数 */
 async function refreshUnread() {
   unreadCount.value = await messageApi.getUnreadCount()
-}
-
-/** 加载下一页（追加列表） */
-function loadMore() {
-  page.value += 1
-  loadPage()
 }
 
 /**
@@ -102,7 +78,7 @@ function formatTime(value?: string) {
 }
 
 onMounted(() => {
-  loadPage()
+  // 首屏数据由 useInfiniteScroll 的 onMounted 自动加载，此处仅拉未读计数
   refreshUnread()
 })
 </script>
@@ -139,26 +115,25 @@ onMounted(() => {
             {{ (item.senderNickname || 'U').charAt(0) }}
           </n-avatar>
           <div class="flex-1 min-w-0">
-            <div class="text-body text-gray-800">
+            <div class="text-body text-text1">
               <span class="font-medium">{{ item.senderNickname }}</span>
-              <span class="text-gray-500"> {{ EVENT_TEXT[item.eventType] ?? item.eventType }}</span>
-              <span v-if="item.targetTitle" class="text-gray-800">《{{ item.targetTitle }}》</span>
+              <span class="text-text3"> {{ EVENT_TEXT[item.eventType] ?? item.eventType }}</span>
+              <span v-if="item.targetTitle" class="text-text1">《{{ item.targetTitle }}》</span>
             </div>
-            <div class="text-xs text-gray-400 mt-1">{{ formatTime(item.createdTime) }}</div>
+            <div class="text-xs text-text3 mt-1">{{ formatTime(item.createdTime) }}</div>
           </div>
           <span
             v-if="!item.isRead"
-            class="mt-1 w-2 h-2 rounded-full bg-red-500 shrink-0"
+            class="mt-1 w-2 h-2 rounded-full bg-danger-deep shrink-0"
             title="未读"
           />
         </div>
       </n-card>
 
-      <div class="text-center pt-2">
-        <n-button v-if="pageInfo.hasNext" size="small" secondary :loading="loading" @click="loadMore">
-          加载更多
-        </n-button>
-        <span v-else-if="messages.length > 0" class="text-xs text-gray-400">没有更多了</span>
+      <!-- 触底加载状态（与首页内容流同款文案档位） -->
+      <div class="py-6 text-center text-body text-text3">
+        <template v-if="loading">加载中...</template>
+        <template v-else-if="!hasMore">没有更多了</template>
       </div>
     </div>
   </div>

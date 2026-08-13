@@ -529,7 +529,7 @@ onMounted(async () => {
 
     <!-- 重置密码弹窗 -->
     <n-modal v-model:show="showReset" preset="card" title="重置密码" style="width: 420px">
-      <p class="mb-2 text-body text-gray-500">为账号「{{ resetUsername }}」设置新明文密码</p>
+      <p class="mb-2 text-body text-text3">为账号「{{ resetUsername }}」设置新明文密码</p>
       <n-input
         v-model:value="newPassword"
         type="password"

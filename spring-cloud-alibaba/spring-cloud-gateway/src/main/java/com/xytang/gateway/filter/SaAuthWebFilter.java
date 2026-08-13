@@ -41,6 +41,11 @@ import reactor.core.scheduler.Schedulers;
  *
  * <p>说明：未采用 SaReactorFilter 的 setError（其返回值仅支持字符串、状态码固定 200），
  * 自定义 WebFilter 以实现 401 + R 结构的完整语义。</p>
+ *
+ * <p>透传特例：{@code /api/auth/**} 是唯一「保留原始 Authorization 头」的下游路径
+ * （见 {@link #isAuthServicePath(String)}）。auth 是 Token 的签发/治理服务
+ * （logout/kickout 需真实 Token 定位并删除 Redis 会话存储），移除该头会导致其登录态接口
+ * checkLogin 401；除 auth 外的所有下游服务维持「不透传原始 Token」红线。</p>
  */
 @Slf4j
 @Component
@@ -55,6 +60,9 @@ public class SaAuthWebFilter implements WebFilter, Ordered {
 
     /** 过滤器顺序：在路由转发之前执行 */
     private static final int FILTER_ORDER = Ordered.HIGHEST_PRECEDENCE;
+
+    /** auth 认证服务路径前缀（Token 签发/治理服务，Authorization 透传的唯一特例） */
+    private static final String AUTH_SERVICE_PREFIX = "/api/auth";
 
     /**
      * 鉴权过滤主流程（三步顺序严格为：OPTIONS → 白名单Lenient → 非白名单强校验）。
@@ -85,6 +93,11 @@ public class SaAuthWebFilter implements WebFilter, Ordered {
      * NotLoginException（过期/无效）捕获后游客放行（不透传 X-Login-Id，避免下游误以过期 token 当登录态），
      * 其他系统异常降级游客放行（白名单页面不因 Redis 故障 500）。</p>
      *
+     * <p>错误捕获范围仅限「鉴权阶段」：onErrorResume 只挂在 Token 校验 Mono 上，失败即降级为游客
+     * （移除 Authorization 头）放行；「路由转发链」的下游错误（如 503 找不到实例）不再被本方法拦截，
+     * 而是向上传播由 GatewayExceptionHandler 统一映射业务码 —— 若 catch 挂在整个链上，
+     * 下游故障会被误判为鉴权异常，且降级分支会重复调用 chain.filter 造成请求二次转发。</p>
+     *
      * @param exchange 请求交换
      * @param chain    过滤器链
      * @return 过滤结果
@@ -93,63 +106,109 @@ public class SaAuthWebFilter implements WebFilter, Ordered {
         if (!exchange.getRequest().getHeaders().containsKey(HttpHeaders.AUTHORIZATION)) {
             return chain.filter(exchange);
         }
-        // 白名单 + 有 Token：尝试校验并透传；过期/异常均降级游客放行（不拦截）
-        return Mono.fromCallable(() -> SaReactorSyncHolder.setContext(exchange, () -> {
+        // 鉴权阶段独立成 Mono：仅 Token 校验（Sa-Token + Redis），不含路由转发链
+        Mono<ServerWebExchange> authMono = Mono.fromCallable(() -> SaReactorSyncHolder.setContext(exchange, () -> {
             StpUtil.checkLogin();
             return StpUtil.getLoginIdAsString();
-        })).subscribeOn(Schedulers.boundedElastic())
-          .flatMap(loginId -> {
-              ServerHttpRequest mutated = exchange.getRequest().mutate()
-                      .header(HeaderConstants.X_LOGIN_ID, loginId)
-                      .headers(headers -> headers.remove(HttpHeaders.AUTHORIZATION))
-                      .build();
-              return chain.filter(exchange.mutate().request(mutated).build());
-          }).onErrorResume(NotLoginException.class, e -> {
-              // Token 过期/无效：白名单场景直接放行（视为游客），移除 Authorization 避免下游误判
-              log.debug("白名单路径携带过期/无效 Token，降级游客放行，path={} cause={}",
-                      exchange.getRequest().getPath().value(), e.getMessage());
-              ServerHttpRequest mutated = exchange.getRequest().mutate()
-                      .headers(headers -> headers.remove(HttpHeaders.AUTHORIZATION))
-                      .build();
-              return chain.filter(exchange.mutate().request(mutated).build());
-          }).onErrorResume(e -> {
-              // 其他系统异常（Redis 连接失败等）：白名单页面降级游客放行，不阻断主流程
-              log.warn("白名单鉴权异常，降级游客放行，path={} cause={}",
-                      exchange.getRequest().getPath().value(), e.getMessage());
-              ServerHttpRequest mutated = exchange.getRequest().mutate()
-                      .headers(headers -> headers.remove(HttpHeaders.AUTHORIZATION))
-                      .build();
-              return chain.filter(exchange.mutate().request(mutated).build());
-          });
+        })).subscribeOn(Schedulers.boundedElastic()).map(loginId -> buildAuthedExchange(exchange, loginId));
+        // 鉴权失败降级游客（移除 Authorization 后仅放行一次），路由失败则向上传播给 GatewayExceptionHandler
+        return authMono
+              .onErrorResume(NotLoginException.class, e -> {
+                  // Token 过期/无效：白名单场景直接放行（视为游客），移除 Authorization 避免下游误判
+                  log.debug("白名单路径携带过期/无效 Token，降级游客放行，path={} cause={}",
+                          exchange.getRequest().getPath().value(), e.getMessage());
+                  return Mono.just(stripAuthorization(exchange));
+              })
+              .onErrorResume(e -> {
+                  // 鉴权系统异常（Redis 连接失败等）：白名单页面降级游客放行，不阻断主流程
+                  log.warn("白名单鉴权异常，降级游客放行，path={} cause={}",
+                          exchange.getRequest().getPath().value(), e.getMessage());
+                  return Mono.just(stripAuthorization(exchange));
+              })
+              .flatMap(authedExchange -> chain.filter(authedExchange));
     }
 
     /**
      * 非白名单强校验：校验 Token 并透传 X-Login-Id 给下游（同时移除 Authorization 头，禁止 Token 泄露）。
+     *
+     * <p>错误捕获范围仅限「鉴权阶段」：NotLoginException → 401，其他鉴权系统异常 → 500；
+     * 「路由转发链」的下游错误（如 503 Unable to find instance）不再被本方法兜底，
+     * 而是向上传播由 GatewayExceptionHandler 精确映射业务码（503→GW_DOWNSTREAM_UNAVAILABLE），
+     * 避免下游故障被误报为「网关鉴权异常」且塞进 500。</p>
      *
      * @param exchange 请求交换
      * @param chain    过滤器链
      * @return 过滤结果
      */
     private Mono<Void> validateAndPassThrough(ServerWebExchange exchange, WebFilterChain chain) {
-        // 同步校验 Token（SaReactorSyncHolder.setContext 设置 Sa-Token 上下文并执行，
+        // 鉴权阶段独立成 Mono：同步校验 Token（SaReactorSyncHolder.setContext 设置 Sa-Token 上下文并执行，
         // Mono.fromCallable + boundedElastic 把阻塞调用调度到非事件循环线程）
-        return Mono.fromCallable(() -> SaReactorSyncHolder.setContext(exchange, () -> {
+        Mono<ServerWebExchange> authMono = Mono.fromCallable(() -> SaReactorSyncHolder.setContext(exchange, () -> {
             StpUtil.checkLogin();
             return StpUtil.getLoginIdAsString();
-        })).subscribeOn(Schedulers.boundedElastic())
-          .flatMap(loginId -> {
-              // 透传 X-Login-Id，并移除原始 Authorization 头（禁止 Token 泄露到下游）
-              ServerHttpRequest mutated = exchange.getRequest().mutate()
-                      .header(HeaderConstants.X_LOGIN_ID, loginId)
-                      .headers(headers -> headers.remove(HttpHeaders.AUTHORIZATION))
-                      .build();
-              return chain.filter(exchange.mutate().request(mutated).build());
-          }).onErrorResume(NotLoginException.class, e -> writeJson(exchange, HttpStatus.UNAUTHORIZED,
-              R.fail(BizCode.GW_TOKEN_MISSING)))
-            .onErrorResume(e -> {
-                log.error("网关鉴权异常: {}", e.getMessage(), e);
-                return writeJson(exchange, HttpStatus.INTERNAL_SERVER_ERROR, R.fail(BizCode.SYS_ERROR));
-            });
+        })).subscribeOn(Schedulers.boundedElastic()).map(loginId -> buildAuthedExchange(exchange, loginId));
+        // 鉴权失败在此终结（401/500 直接写响应），路由失败向上传播给 GatewayExceptionHandler（503→GW_DOWNSTREAM_UNAVAILABLE）
+        return authMono
+              .onErrorResume(NotLoginException.class, e -> writeJson(exchange, HttpStatus.UNAUTHORIZED,
+                      R.fail(BizCode.GW_TOKEN_MISSING)).then(Mono.empty()))
+              .onErrorResume(e -> {
+                  log.error("网关鉴权异常: {}", e.getMessage(), e);
+                  return writeJson(exchange, HttpStatus.INTERNAL_SERVER_ERROR,
+                          R.fail(BizCode.SYS_ERROR)).then(Mono.empty());
+              })
+              .flatMap(authedExchange -> chain.filter(authedExchange));
+    }
+
+    /**
+     * 构建透传 X-Login-Id 的请求交换（登录态由网关注入，除 auth 服务外移除 Authorization 防泄露）。
+     *
+     * <p>auth 路径（{@code /api/auth/**}）特例保留 Authorization：auth 是 Token 签发/治理服务，
+     * logout/kickout 需真实 Token 删除 Redis 会话存储；其余路径移除 Authorization，Token 不泄露下游。</p>
+     *
+     * @param exchange 原始请求交换
+     * @param loginId  当前登录用户 ID
+     * @return 改造后的请求交换
+     */
+    private ServerWebExchange buildAuthedExchange(ServerWebExchange exchange, String loginId) {
+        ServerHttpRequest.Builder builder = exchange.getRequest().mutate()
+                .header(HeaderConstants.X_LOGIN_ID, loginId);
+        if (!isAuthServicePath(exchange.getRequest().getPath().value())) {
+            builder.headers(headers -> headers.remove(HttpHeaders.AUTHORIZATION));
+        }
+        return exchange.mutate().request(builder.build()).build();
+    }
+
+    /**
+     * 游客放行场景的请求交换（移除 Authorization，避免下游把失效 Token 当登录态）。
+     *
+     * <p>auth 路径（{@code /api/auth/**}）特例保留 Authorization：auth 自身需区分
+     * Token 过期（21007）与未登录（21009）两种语义，移除后只能盲答 21009。</p>
+     *
+     * @param exchange 原始请求交换
+     * @return 移除 Authorization 后的请求交换（auth 路径原样返回）
+     */
+    private ServerWebExchange stripAuthorization(ServerWebExchange exchange) {
+        if (isAuthServicePath(exchange.getRequest().getPath().value())) {
+            return exchange;
+        }
+        ServerHttpRequest mutated = exchange.getRequest().mutate()
+                .headers(headers -> headers.remove(HttpHeaders.AUTHORIZATION))
+                .build();
+        return exchange.mutate().request(mutated).build();
+    }
+
+    /**
+     * 判断请求路径是否为 auth 认证服务（Authorization 透传的唯一特例）。
+     *
+     * <p>背景：auth 的 login/logout/me 需要读取真实 Token（token-name=Authorization），
+     * 网关统一移除该头会导致其登录态接口 401（见 openspec/changes/fix-auth-me-gateway-token-name）。
+     * 判定用路径前缀而非路由 id：本过滤器在路由匹配前执行，拿不到 route id。</p>
+     *
+     * @param path 请求路径
+     * @return true=auth 服务路径
+     */
+    private boolean isAuthServicePath(String path) {
+        return path.startsWith(AUTH_SERVICE_PREFIX);
     }
 
     /**

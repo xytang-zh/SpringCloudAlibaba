@@ -6,12 +6,12 @@
  * - 点赞/收藏按钮：直接调接口乐观更新，未登录引导登录（@click.stop）
  * - 阅读/时间/评论数：仅展示
  */
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { articleApi } from '@sca/api'
 import { useUserStore } from '@/store/user'
 import type { ArticleVO } from '@sca/types'
-import { EyeOutline, ThumbsUpOutline, StarOutline, ChatbubbleOutline, TimeOutline } from '@/components/icons'
+import { EyeOutline, ThumbsUp, ThumbsUpOutline, Star, StarOutline, ChatbubbleOutline, TimeOutline } from '@/components/icons'
 
 const route = useRoute()
 const router = useRouter()
@@ -42,6 +42,21 @@ const favoriteCount = ref(props.article.favorites)
 const isLiking = ref(false)
 /** CAS 锁：收藏进行中（防快速连点并发） */
 const isFavoriting = ref(false)
+
+/**
+ * 本会话点赞/收藏态（模块级，跨卡片共享）：列表接口 ArticleVO 无 liked/favorited 权威字段，
+ * 以本地 Map 记录当前会话内点击过的文章状态，驱动图标激活高亮。
+ * @note 必须用 reactive(new Map)（Vue 响应式容器）——原生 Map 的 set 不会触发引用它的 computed 重算，
+ * 曾因此出现「数字变化但图标/激活类不更新」的哑态。
+ * @note 刷新后重置为未高亮属预期（无后端权威态可回读），详情页仍以接口权威字段为准。
+ */
+const likedArticles = reactive(new Map<string, boolean>())
+const favoritedArticles = reactive(new Map<string, boolean>())
+
+/** 当前卡片是否已赞（本地态，无权威字段时恒为 false） */
+const isLiked = computed(() => likedArticles.get(props.article.id) ?? false)
+/** 当前卡片是否已藏（本地态） */
+const isFavorited = computed(() => favoritedArticles.get(props.article.id) ?? false)
 
 /** article 变化（如分页复用）时同步本地计数 */
 watch(
@@ -84,6 +99,9 @@ async function onLike() {
   }
   isLiking.value = true
   const old = likeCount.value
+  // 本地乐观态先行：激活图标高亮并 +1，接口失败回滚
+  const prevLiked = isLiked.value
+  likedArticles.set(props.article.id, !prevLiked)
   likeCount.value = old + 1
   try {
     const result = await articleApi.toggleLike(props.article.id)
@@ -94,6 +112,7 @@ async function onLike() {
       likeCount.value = Math.max(old + (liked ? 1 : -1), 0)
     }
   } catch {
+    likedArticles.set(props.article.id, prevLiked)
     likeCount.value = Math.max(old, 0)
   } finally {
     isLiking.value = false
@@ -110,6 +129,9 @@ async function onFavorite() {
   }
   isFavoriting.value = true
   const old = favoriteCount.value
+  // 本地乐观态先行：激活图标高亮并 +1，接口失败回滚
+  const prevFavorited = isFavorited.value
+  favoritedArticles.set(props.article.id, !prevFavorited)
   favoriteCount.value = old + 1
   try {
     const result = await articleApi.toggleFavorite(props.article.id)
@@ -120,6 +142,7 @@ async function onFavorite() {
       favoriteCount.value = Math.max(old + (favorited ? 1 : -1), 0)
     }
   } catch {
+    favoritedArticles.set(props.article.id, prevFavorited)
     favoriteCount.value = Math.max(old, 0)
   } finally {
     isFavoriting.value = false
@@ -191,12 +214,26 @@ const browseTimeText = computed(() => {
         <n-icon :component="EyeOutline" />
         <n-text depth="3">{{ article.views }}</n-text>
       </div>
-      <n-button text size="tiny" class="!m-0" :disabled="isLiking" @click.stop="onLike">
-        <template #icon><n-icon :component="ThumbsUpOutline" /></template>
+      <n-button
+        text
+        size="tiny"
+        class="!m-0"
+        :class="{ 'card-action--active': isLiked }"
+        :disabled="isLiking"
+        @click.stop="onLike"
+      >
+        <template #icon><n-icon :component="isLiked ? ThumbsUp : ThumbsUpOutline" /></template>
         <span>{{ likeCount }}</span>
       </n-button>
-      <n-button text size="tiny" class="!m-0" :disabled="isFavoriting" @click.stop="onFavorite">
-        <template #icon><n-icon :component="StarOutline" /></template>
+      <n-button
+        text
+        size="tiny"
+        class="!m-0"
+        :class="{ 'card-action--active': isFavorited }"
+        :disabled="isFavoriting"
+        @click.stop="onFavorite"
+      >
+        <template #icon><n-icon :component="isFavorited ? Star : StarOutline" /></template>
         <span>{{ favoriteCount }}</span>
       </n-button>
       <div class="flex items-center gap-1">
@@ -209,3 +246,10 @@ const browseTimeText = computed(() => {
     <slot name="actions" />
   </n-card>
 </template>
+
+<style scoped>
+/* 点赞/收藏激活态：与详情页 bar-btn--active / article-actions__btn--active 同用 --color-like */
+.card-action--active {
+  color: var(--color-like);
+}
+</style>

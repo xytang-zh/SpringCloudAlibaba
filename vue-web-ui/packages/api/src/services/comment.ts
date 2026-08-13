@@ -9,7 +9,7 @@ import type {
 import type { PageResult } from '@sca/types'
 
 /**
- * 文章评论分页列表（游客可访问，仅返回已审核评论）。
+ * 文章评论分页列表（游客可访问，仅返回对外可见评论——创建即 APPROVED，无审核环节；列表按发布时间倒序、最新在前）。
  * 路径为 RESTful 子资源风格（文章详情冲突规避），经网关 /api/comments/** 转发到 blog 服务。
  * @param articleId 文章 ID
  * @param query 分页参数

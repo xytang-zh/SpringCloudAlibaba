@@ -34,8 +34,10 @@ const userStore = useUserStore()
 const PAGE_SIZE = 10
 /** 评论列表（平铺，含一级与二级，渲染时按 parentId 分组） */
 const comments = ref<CommentVO[]>([])
-/** 评论总数（用于分页与"加载更多"判断） */
+/** 评论总数（用于标题展示） */
 const total = ref(0)
+/** 下一页游标：追加加载时请求服务端下一页（有更多时为 data.page + 1，无更多为 0） */
+const nextPage = ref(0)
 /** 列表加载中标识 */
 const loading = ref(false)
 /** 提交中标识（防重复提交） */
@@ -57,22 +59,32 @@ const isLoggedIn = computed(() => userStore.token !== '')
 /** 是否管理员（admin 角色，可删除任意评论） */
 const isAdmin = computed(() => userStore.roles.includes('admin'))
 
-/** 评论按父级分组：roots 为一级评论，replies 按 parentId 归集二级回复 */
+/** 评论按根评论归集：roots 为一级评论，replies 归集该根下的所有回复（含"回复的回复"，沿 parentId 链回溯到根后平铺展示，对齐评论层级.md 参考样式） */
 const grouped = computed(() => {
   const roots: CommentVO[] = []
   const replies: Record<string, CommentVO[]> = {}
+  const byId = new Map(comments.value.map((c) => [c.id, c]))
   comments.value.forEach((c) => {
-    if (c.parentId) {
-      ;(replies[c.parentId] ??= []).push(c)
-    } else {
+    if (!c.parentId) {
       roots.push(c)
+      return
     }
+    // 回复的回复 parentId 指向某条回复而非一级评论，需沿链向上回溯到根（深度钳制防脏数据成环）
+    let rootId = c.parentId
+    let cur = c
+    let depth = 0
+    while (cur.parentId && byId.has(cur.parentId) && depth < 20) {
+      rootId = cur.parentId
+      cur = byId.get(cur.parentId)!
+      depth++
+    }
+    ;(replies[rootId] ??= []).push(c)
   })
   return { roots, replies }
 })
 
-/** 是否还有更多评论（已加载数 < 总数） */
-const hasMore = computed(() => comments.value.length < total.value)
+/** 是否还有更多评论（游标非 0 = 服务端存在下一页；乐观插入会使"已加载数 < 总数"恒成立，不能用条数比较） */
+const hasMore = computed(() => nextPage.value > 0)
 
 /** 时间格式化：ISO 时间裁剪为 "YYYY-MM-DD HH:mm" */
 function formatTime(value: string): string {
@@ -89,23 +101,38 @@ function requireLogin(): boolean {
   return false
 }
 
+/** 按 id 去重：防乐观插入的评论与后续翻页返回的同一记录重叠 */
+function dedupe(list: CommentVO[]): CommentVO[] {
+  const seen = new Set<string>()
+  return list.filter((c) => {
+    if (seen.has(c.id)) {
+      return false
+    }
+    seen.add(c.id)
+    return true
+  })
+}
+
 /** 加载评论列表：append=false 重置第一页，true 追加下一页（"加载更多"） */
 async function load(append = false) {
   loading.value = true
   try {
-    const page = append ? Math.ceil(comments.value.length / PAGE_SIZE) + 1 : 1
+    // 追加时用服务端分页游标（乐观插入使已加载条数与真实页序偏差，不能靠条数推算页码）
+    const page = append ? nextPage.value : 1
     const data = await commentApi.pageComments(props.articleId, {
       page,
       size: PAGE_SIZE
     })
-    comments.value = append ? [...comments.value, ...data.records] : data.records
+    comments.value = append ? dedupe([...comments.value, ...data.records]) : data.records
     total.value = data.total
+    // 游标推进：服务端还有下一页则记录下一页页码，否则置 0 隐藏"加载更多"
+    nextPage.value = data.hasNext ? data.page + 1 : 0
   } finally {
     loading.value = false
   }
 }
 
-/** 发表一级评论：校验登录与内容非空，成功后清空输入并刷新列表（创建即对外可见） */
+/** 发表一级评论：校验登录与内容非空，成功后用接口返回值乐观插入列表顶部（创建即对外可见，降序列表最新在前） */
 async function submitComment() {
   if (!requireLogin()) {
     return
@@ -117,22 +144,24 @@ async function submitComment() {
   }
   submitting.value = true
   try {
-    await commentApi.createComment({
+    // 返回完整 CommentVO，直接插入顶部即可见，无需整表刷新（避免打断已加载的翻页内容）
+    const vo = await commentApi.createComment({
       articleId: props.articleId,
       articleTitle: props.articleTitle,
       content,
       nickname: userStore.userInfo?.nickname ?? userStore.userInfo?.username,
       avatar: userStore.userInfo?.avatar
     })
+    comments.value = [vo, ...comments.value]
+    total.value++
     newContent.value = ''
     message.success('评论发表成功')
-    await load()
   } finally {
     submitting.value = false
   }
 }
 
-/** 提交回复：指向 replyTarget 评论，成功后退出回复态并刷新列表 */
+/** 提交回复：指向 replyTarget 评论，成功后乐观插入（grouped 按 parentId 自动归集到父评论回复区顶部） */
 async function submitReply() {
   if (!replyTarget.value) {
     return
@@ -147,7 +176,9 @@ async function submitReply() {
   }
   submitting.value = true
   try {
-    await commentApi.replyComment(replyTarget.value.id, {
+    // 返回完整 CommentVO，unshift 到列表头部后 grouped 会将其归入父评论的回复区；
+    // 整表刷新会重置已加载内容（父评论翻出第一页时新回复会"消失"），故改为乐观插入
+    const vo = await commentApi.replyComment(replyTarget.value.id, {
       articleId: props.articleId,
       articleTitle: props.articleTitle,
       parentId: replyTarget.value.id,
@@ -156,10 +187,11 @@ async function submitReply() {
       nickname: userStore.userInfo?.nickname ?? userStore.userInfo?.username,
       avatar: userStore.userInfo?.avatar
     })
+    comments.value = [vo, ...comments.value]
+    total.value++
     replyContent.value = ''
     replyTarget.value = null
     message.success('回复成功')
-    await load()
   } finally {
     submitting.value = false
   }
@@ -217,7 +249,7 @@ function startReply(comment: CommentVO) {
 function confirmDelete(comment: CommentVO) {
   dialog.warning({
     title: '删除评论',
-    content: `确定删除「${comment.nickname}」的这条评论吗？若为一级评论，其下全部回复将一并删除。`,
+    content: `确定删除「${comment.nickname || '该用户'}」的这条评论吗？若为一级评论，其下全部回复将一并删除。`,
     positiveText: '删除',
     negativeText: '取消',
     onPositiveClick: () => deleteComment(comment)
@@ -272,7 +304,7 @@ onMounted(() => load())
       </n-button>
     </div>
 
-    <n-spin :show="loading">
+    <n-spin :show="loading" class="comment-panel__spin">
       <div class="comment-panel__list">
         <div v-if="!comments.length && !loading" class="comment-panel__empty">
           暂无评论，来抢沙发
@@ -281,7 +313,7 @@ onMounted(() => load())
         <div v-for="root in grouped.roots" :key="root.id" class="comment-item">
           <div class="comment-item__meta">
             <n-avatar round size="small" :src="root.avatar">
-              {{ root.nickname.charAt(0) }}
+              {{ root.nickname?.charAt(0) ?? '匿' }}
             </n-avatar>
             <span class="comment-item__nick">{{ root.nickname }}</span>
             <span class="comment-item__time">{{ formatTime(root.createdAt) }}</span>
@@ -348,12 +380,12 @@ onMounted(() => load())
             <div v-for="reply in grouped.replies[root.id]" :key="reply.id" class="reply-item">
               <div class="reply-item__meta">
                 <n-avatar round size="small" :src="reply.avatar">
-                  {{ reply.nickname.charAt(0) }}
+                  {{ reply.nickname?.charAt(0) ?? '匿' }}
                 </n-avatar>
                 <span class="reply-item__nick">
                   {{ reply.nickname }}
                   <template v-if="reply.replyTo">
-                    <span class="reply-item__at">回复</span>@{{ reply.replyTo }}
+                    <span class="reply-item__at">▶</span>{{ reply.replyTo }}
                   </template>
                 </span>
                 <span class="reply-item__time">{{ formatTime(reply.createdAt) }}</span>
@@ -438,10 +470,13 @@ onMounted(() => load())
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  /* 详情页 md+ 为固定高度容器（ArticleDetail .comment-col__inner md:h-[...]），
+     借助 flex 拉伸撑满，滚动只在列表区内部发生，输入框保持固定 */
+  height: 100%;
   min-height: 0;
 }
 .comment-panel__title {
-  font-size: 1rem;
+  font-size: var(--font-size-body-lg);
   font-weight: 600;
   color: var(--color-text1);
   display: flex;
@@ -450,7 +485,7 @@ onMounted(() => load())
 }
 .comment-panel__count {
   font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
-  font-size: 0.75rem;
+  font-size: var(--font-size-small);
   color: var(--color-text3);
   background: var(--color-border-light);
   border-radius: 999px;
@@ -461,14 +496,33 @@ onMounted(() => load())
   justify-content: flex-end;
   margin-bottom: 0.5rem;
 }
+/* n-spin 参与 flex 压缩链：面板内 title/editor/actions 固定，spin 及其容器弹性占满剩余高度 */
+.comment-panel__spin {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.comment-panel__spin :deep(.n-spin-content) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
 .comment-panel__list {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  /* 列表区独立滚动：评论较多时仅右下方区域内滚动，不影响上方输入框与整页 */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 0.25rem;
 }
 .comment-panel__empty {
   color: var(--color-text3);
-  font-size: 0.875rem;
+  font-size: var(--font-size-body);
   text-align: center;
   padding: 2rem 0;
 }
@@ -482,17 +536,17 @@ onMounted(() => load())
   gap: 0.5rem;
 }
 .comment-item__nick {
-  font-size: 0.875rem;
+  font-size: var(--font-size-body);
   font-weight: 600;
   color: var(--color-text1);
 }
 .comment-item__time {
   font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
-  font-size: 0.75rem;
+  font-size: var(--font-size-small);
   color: var(--color-text3);
 }
 .comment-item__content {
-  font-size: 0.9rem;
+  font-size: var(--font-size-body);
   color: var(--color-text2);
   line-height: 1.7;
   margin: 0.5rem 0;
@@ -501,7 +555,7 @@ onMounted(() => load())
 }
 .bar-btn {
   color: var(--color-text3);
-  font-size: 0.8rem;
+  font-size: var(--font-size-small);
 }
 .bar-btn:hover {
   color: var(--color-brand);
@@ -511,7 +565,7 @@ onMounted(() => load())
 }
 .bar-btn--danger:hover {
   color: var(--color-danger-deep);
-  background: #fef2f2;
+  background: var(--color-danger-bg);
 }
 .comment-item__reply-editor {
   margin-top: 0.6rem;
@@ -524,8 +578,11 @@ onMounted(() => load())
 }
 .comment-item__replies {
   margin: 0.75rem 0 0;
-  padding: 0.25rem 0 0.25rem 1rem;
-  border-left: 2px solid var(--color-border);
+  padding: 0.25rem 0 0.25rem 0.875rem;
+  /* Markdown 块引用风格：左边线 + 中性浅底（border-light token），所有回复平铺同一缩进层级（对齐评论层级.md 参考样式） */
+  border-left: 3px solid var(--color-border);
+  background: var(--color-border-light);
+  border-radius: 0 0.4rem 0.4rem 0;
 }
 .reply-item {
   padding: 0.6rem 0 0.6rem 0.75rem;
@@ -540,22 +597,22 @@ onMounted(() => load())
   gap: 0.5rem;
 }
 .reply-item__nick {
-  font-size: 0.8rem;
+  font-size: var(--font-size-small);
   font-weight: 600;
   color: var(--color-text1);
 }
 .reply-item__at {
-  font-size: 0.75rem;
+  font-size: var(--font-size-small);
   color: var(--color-text3);
   margin: 0 0.2rem;
 }
 .reply-item__time {
   font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
-  font-size: 0.7rem;
+  font-size: var(--font-size-small);
   color: var(--color-text3);
 }
 .reply-item__content {
-  font-size: 0.85rem;
+  font-size: var(--font-size-body);
   color: var(--color-text2);
   line-height: 1.6;
   margin: 0.4rem 0;

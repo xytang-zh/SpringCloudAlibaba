@@ -10,6 +10,9 @@ export {
   Add,
   Notifications,
   Search,
+  // 主题切换（明暗两态的图标语义随当前主题翻转：浅色显月亮=切深色，深色显太阳=切浅色）
+  MoonOutline,
+  SunnyOutline,
   // 文章卡片/详情互动
   TimeOutline,
   EyeOutline,

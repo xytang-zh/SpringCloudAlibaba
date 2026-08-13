@@ -16,6 +16,7 @@ import type { EChartsOption } from 'echarts'
 import { monitorApi, type MonitorSnapshot, type AlertVO, type AlertRuleVO, type AlertRuleDTO } from '@sca/api'
 import { useWebSocket } from '@/hooks/useWebSocket'
 import { useUserStore } from '@/store/user'
+import { isDark } from '@/hooks/useTheme'
 import { getToken } from '@sca/utils'
 
 // 按需注册 ECharts 模块（避免全量引入）
@@ -372,14 +373,14 @@ onMounted(async () => {
             <!-- 主机指标卡片 -->
             <n-card :bordered="true">
               <div class="flex items-center justify-between mb-4">
-                <n-text class="font-medium text-gray-800">
+                <n-text class="font-medium text-text1">
                   {{ snapshot.host?.hostName || '本机节点' }}
                 </n-text>
                 <n-tag size="small" round type="success">主机</n-tag>
               </div>
               <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
                 <div v-for="card in hostCards" :key="card.label">
-                  <div class="flex justify-between text-xs text-gray-400 mb-1">
+                  <div class="flex justify-between text-xs text-text3 mb-1">
                     <span>{{ card.label }}</span>
                     <span>{{ card.value }}</span>
                   </div>
@@ -396,23 +397,23 @@ onMounted(async () => {
 
             <!-- 应用实例列表 -->
             <n-card :bordered="true">
-              <n-text class="font-medium text-gray-800 block mb-3">微服务实例</n-text>
+              <n-text class="font-medium text-text1 block mb-3">微服务实例</n-text>
               <div v-if="snapshot.apps?.length" class="space-y-2">
                 <div
                   v-for="app in snapshot.apps"
                   :key="app.serviceName + app.instanceId"
-                  class="flex items-center justify-between border-b border-gray-50 pb-2"
+                  class="flex items-center justify-between border-b border-neutral-light pb-2"
                 >
                   <div class="flex items-center gap-2 min-w-0">
                     <n-tag size="small" :type="app.status === 'UP' ? 'success' : 'error'" round>
                       {{ app.status }}
                     </n-tag>
-                    <n-text class="text-body font-medium text-gray-700 truncate">
+                    <n-text class="text-body font-medium text-text2 truncate">
                       {{ app.serviceName }}
                     </n-text>
                     <n-text depth="3" class="text-xs truncate">{{ app.instanceId }}</n-text>
                   </div>
-                  <div class="flex items-center gap-4 text-xs text-gray-500 shrink-0">
+                  <div class="flex items-center gap-4 text-xs text-text3 shrink-0">
                     <span>堆 {{ app.jvmHeapMaxBytes ? ((app.jvmHeapUsedBytes / app.jvmHeapMaxBytes) * 100).toFixed(0) : '-' }}%</span>
                     <span>线程 {{ app.threadCount }}</span>
                     <span>HTTP {{ app.httpRequestsTotal }}</span>
@@ -447,6 +448,7 @@ onMounted(async () => {
             <VChart
               v-if="points.length"
               :option="chartOption"
+              :theme="isDark ? 'dark' : undefined"
               class="h-72"
               autoresize
             />
@@ -537,7 +539,7 @@ onMounted(async () => {
                 <td>
                   <n-switch :value="rule.enabled === 1" size="small" @update:value="() => toggleRule(rule)" />
                 </td>
-                <td class="text-xs text-gray-400">{{ rule.remark || '-' }}</td>
+                <td class="text-xs text-text3">{{ rule.remark || '-' }}</td>
                 <td class="text-xs">{{ rule.updateTime || '-' }}</td>
                 <td>
                   <div class="flex gap-1">

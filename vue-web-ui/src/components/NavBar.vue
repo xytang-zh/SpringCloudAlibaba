@@ -11,8 +11,8 @@
         </n-button>
       </div>
 
-      <!-- 中列：搜索框（整页水平居中，max-w-md） -->
-      <div class="w-full min-w-0 max-w-md justify-self-center">
+      <!-- 中列：搜索框（整页水平居中；窄屏收缩防三列挤压，sm+ 恢复完整宽度） -->
+      <div class="w-full min-w-0 max-w-40 sm:max-w-md justify-self-center">
         <n-input v-model:value="keyword" placeholder="搜索你感兴趣的内容…" size="small" round clearable class="search-input"
           @keyup.enter="goSearch">
           <template #prefix>
@@ -23,7 +23,20 @@
 
       <!-- 右列：图标/头像区（右对齐，图标按钮 hover 统一品牌色） -->
       <div class="flex items-center gap-1 shrink-0 justify-self-end nav-actions">
-        <n-button quaternary circle size="small" title="写文章" class="nav-icon-btn" @click="goWrite">
+        <!-- 主题开关（frontend-ui-refine）：图标语义随当前主题翻转——浅色显月亮（点击切深色）、深色显太阳（点击切浅色） -->
+        <n-button
+          quaternary
+          circle
+          size="small"
+          :title="isDark ? '切换到浅色' : '切换到深色'"
+          class="nav-icon-btn"
+          @click="toggleTheme"
+        >
+          <template #icon>
+            <n-icon :component="isDark ? SunnyOutline : MoonOutline" :size="19" />
+          </template>
+        </n-button>
+        <n-button quaternary circle size="small" title="写文章" class="nav-icon-btn hidden md:inline-flex" @click="goWrite">
           <template #icon>
             <n-icon :component="Add" :size="20" />
           </template>
@@ -37,9 +50,10 @@
         </n-badge>
 
         <template v-if="isLoggedIn">
-          <!-- 已登录：头像悬浮展开下拉（个人信息卡片 + 快捷菜单），点击头像直达个人主页 -->
-          <n-dropdown trigger="hover" :options="dropdownOptions" @select="handleDropdown">
-            <n-button text title="个人主页" class="ml-1" @click="goProfile">
+          <!-- 已登录：头像点击/悬浮展开下拉（frontend-ui-refine 4.3：原 hover-only 在触摸设备不可用，
+               改双触发；不再点击直达个人主页——下拉内「我的主页」承担导航） -->
+          <n-dropdown trigger="click" :options="dropdownOptions" @select="handleDropdown">
+            <n-button text title="个人中心" class="ml-1">
               <n-avatar round size="small" :src="userStore.userInfo?.avatar">
                 {{ (userStore.userInfo?.nickname ?? userStore.userInfo?.username ?? 'U').charAt(0) }}
               </n-avatar>
@@ -64,9 +78,10 @@
  * - 搜索框：回车跳转 /search?q=；grid 三列布局整页水平居中
  * - Add：写文章（未登录先登录并携带 redirect 回跳）
  * - Alert：消息通知页 /messages（未登录先登录并携带 redirect 回跳）
- * - 头像：已登录悬浮展开下拉（个人信息卡片 头像/昵称/粉丝/关注/获赞 + 我的主页/我的关注/
- *   我的收藏/退出 菜单），点击头像直达个人主页 /home（内部重定向 /home/profile）；
- *   未登录展示「登录」按钮；「退出」清理登录态后整页刷新回首页
+ * - 头像：已登录点击/悬浮展开下拉（个人信息卡片 头像/昵称/粉丝/关注/获赞 + 我的主页/我的关注/
+ *   我的收藏/退出 菜单），下拉「我的主页」直达 /home；点击外部收起；未登录展示「登录」按钮；
+ *   「退出」清理登录态后整页刷新回首页
+ * - 主题开关：明暗一键切换（frontend-ui-refine，浅色显月亮/深色显太阳，hover 提示切向主题）
  */
 import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -74,8 +89,9 @@ import { NAvatar } from 'naive-ui'
 import { useUserStore } from '@/store/user'
 import { messageApi } from '@sca/api'
 import { getToken } from '@sca/utils'
-import { Add, Notifications, Search } from '@/components/icons'
+import { Add, MoonOutline, Notifications, Search, SunnyOutline } from '@/components/icons'
 import { ROUTE } from '@/constants/routes'
+import { isDark, toggleTheme } from '@/hooks/useTheme'
 
 const route = useRoute()
 const router = useRouter()
@@ -257,11 +273,6 @@ function goMessages() {
     return
   }
   router.push('/messages')
-}
-
-/** 点击头像直达个人主页（内部重定向到 /home/profile） */
-function goProfile() {
-  router.push(ROUTE.HOME_CENTER)
 }
 
 /** 当前用户完整资料（含粉丝/关注/获赞统计，来自 /api/blog/users/me/mine） */

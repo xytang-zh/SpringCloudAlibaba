@@ -49,18 +49,37 @@ async function handleDelete(article: ArticleVO) {
   }
 }
 
+/** 精选/隐藏写操作防重入：key=articleId，请求期间对应按钮 loading（对齐 ArticleCard CAS 锁模式） */
+const actionLoading = ref<Record<string, string>>({})
+
 /** 精选/取消精选（幂等，作者本人或管理员），成功后刷新列表 */
 async function toggleFeature(article: ArticleVO) {
-  const next = await articleApi.featureArticle(article.id)
-  message.success(next ? '已精选' : '已取消精选')
-  load()
+  if (actionLoading.value[article.id]) {
+    return
+  }
+  actionLoading.value[article.id] = 'feature'
+  try {
+    const next = await articleApi.featureArticle(article.id)
+    message.success(next ? '已精选' : '已取消精选')
+    load()
+  } finally {
+    actionLoading.value[article.id] = ''
+  }
 }
 
 /** 隐藏/取消隐藏（幂等，作者本人或管理员），隐藏后文章退出公开浏览与搜索，成功后刷新列表 */
 async function toggleHide(article: ArticleVO) {
-  const next = await articleApi.hideArticle(article.id)
-  message.success(next ? '已隐藏' : '已取消隐藏')
-  load()
+  if (actionLoading.value[article.id]) {
+    return
+  }
+  actionLoading.value[article.id] = 'hide'
+  try {
+    const next = await articleApi.hideArticle(article.id)
+    message.success(next ? '已隐藏' : '已取消隐藏')
+    load()
+  } finally {
+    actionLoading.value[article.id] = ''
+  }
 }
 
 /** 状态展示 Tag 类型（按字符码映射：草稿中性 / 待审核警告 / 已发布成功 / 已驳回错误） */
@@ -94,17 +113,25 @@ onMounted(load)
         <ArticleCard v-for="article in articles" :key="article.id" :article="article">
           <template #actions>
             <!-- 底部操作栏：状态/精选/隐藏标签 + 精选/隐藏/编辑/删除 -->
-            <div class="flex items-center justify-between gap-2 px-5 pb-4 pt-3 border-t border-gray-100 mt-1">
+            <div class="flex items-center justify-between gap-2 px-5 pb-4 pt-3 border-t border-neutral-light mt-1">
               <div class="flex items-center gap-1 overflow-hidden">
                 <n-tag :type="statusType(article.status)" size="small" round>{{ article.statusText ?? article.status ?? '已发布' }}</n-tag>
                 <n-tag v-if="article.featured" type="success" size="small" round>精选</n-tag>
                 <n-tag v-if="article.hidden" type="warning" size="small" round>隐藏</n-tag>
               </div>
               <div class="flex gap-2">
-                <n-button size="tiny" @click="toggleFeature(article)">
+                <n-button
+                  size="tiny"
+                  :loading="actionLoading[article.id] === 'feature'"
+                  @click="toggleFeature(article)"
+                >
                   {{ article.featured ? '取消精选' : '精选' }}
                 </n-button>
-                <n-button size="tiny" @click="toggleHide(article)">
+                <n-button
+                  size="tiny"
+                  :loading="actionLoading[article.id] === 'hide'"
+                  @click="toggleHide(article)"
+                >
                   {{ article.hidden ? '取消隐藏' : '隐藏' }}
                 </n-button>
                 <n-button size="tiny" @click="goEdit(article)">编辑</n-button>

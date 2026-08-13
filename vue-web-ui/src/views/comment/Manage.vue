@@ -90,11 +90,11 @@ onMounted(load)
               <n-text depth="3" class="text-xs">
                 「{{ comment.nickname }}」评论于
                 <!-- !p-0 保留：内联文本按钮须覆盖 Naive UI 默认 padding 才能与 n-text 同行对齐 -->
-          <n-button text size="tiny" class="text-indigo-500 !p-0" @click="goArticle(comment.articleId)">
+          <n-button text size="tiny" class="text-brand !p-0" @click="goArticle(comment.articleId)">
                   #{{ comment.articleId }}
                 </n-button>
               </n-text>
-              <n-text class="text-body text-gray-700 block mt-1">{{ comment.content }}</n-text>
+              <n-text class="text-body text-text2 block mt-1">{{ comment.content }}</n-text>
               <n-text depth="3" class="text-xs mt-2 block">
                 {{ formatTime(comment.createdAt) }}
                 <template v-if="comment.parentId"> · 回复级</template>

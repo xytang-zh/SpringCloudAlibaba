@@ -10,6 +10,7 @@ import { createDiscreteApi } from 'naive-ui'
 import { MdEditor, type UploadImgEvent } from 'md-editor-v3'
 import 'md-editor-v3/lib/style.css'
 import { articleApi, fileApi } from '@sca/api'
+import { isDark } from '@/hooks/useTheme'
 
 const { message } = createDiscreteApi(['message'])
 const route = useRoute()
@@ -126,6 +127,7 @@ async function save(status: 'DRAFT' | 'PUBLISHED') {
       v-model="form.contentMd"
       :style="{ height: 'calc(100vh - 260px)' }"
       preview-theme="github"
+      :theme="isDark ? 'dark' : 'light'"
       placeholder="支持 Markdown 语法，开始写作…"
       :on-upload-img="handleUploadImg"
       @update:modelValue="() => (isDirty = true)"

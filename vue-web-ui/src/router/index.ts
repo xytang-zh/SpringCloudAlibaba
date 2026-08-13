@@ -35,7 +35,8 @@ const routes: RouteRecordRaw[] = [
         path: 'articles/:id',
         name: 'ArticleDetail',
         component: () => import('@/views/ArticleDetail.vue'),
-        meta: { title: '文章详情' }
+        // hideFooter：详情页为固定视口布局（整页禁滚），PublicLayout 据此隐藏页脚；其他公开页不设该标记
+        meta: { title: '文章详情', hideFooter: true }
       },
       {
         path: 'users/:id',

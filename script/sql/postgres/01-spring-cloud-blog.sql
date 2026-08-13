@@ -13,7 +13,7 @@ SET client_encoding TO 'UTF8';
 
 CREATE DATABASE "spring-cloud-blog" ENCODING 'UTF8';
 
-\connect "spring-cloud-blog"
+connect "spring-cloud-blog"
 
 -- ============================================================
 -- spring-cloud-blog 评论域初始化脚本（V1.0.0 全新初始化，PostgreSQL 方言）

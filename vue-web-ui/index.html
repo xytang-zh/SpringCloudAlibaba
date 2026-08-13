@@ -5,6 +5,24 @@
     <link rel="icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sca 公开门户</title>
+    <script>
+      // 首字节主题防闪（frontend-ui-refine）：在 CSS/JS 加载前按与 src/hooks/useTheme.ts 完全一致的
+      // 解析策略预置 html[data-theme]（localStorage 显式偏好 → 操作系统偏好 → light）。
+      // 存储 key 为 @sca/utils THEME_STORAGE_KEY 'sca-theme'，与 hook/@sca/utils 两处须同步维护，禁止单改。
+      ;(function () {
+        try {
+          var saved = localStorage.getItem('sca-theme')
+          var mode = saved === 'light' || saved === 'dark' ? saved : null
+          if (!mode) {
+            mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          }
+          document.documentElement.dataset.theme = mode
+        } catch (err) {
+          // localStorage 不可用（隐私模式等）时默认浅色，不影响页面加载
+          document.documentElement.dataset.theme = 'light'
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="app"></div>

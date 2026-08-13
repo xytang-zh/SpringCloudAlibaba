@@ -29,7 +29,7 @@ const followed = ref(false)
 const isLoggedIn = computed(() => userStore.token !== '')
 
 /** 该作者的公开文章卡片流（无限滚动）。每次拉取动态读取 route.params.id，避免闭包捕获旧 id */
-const { list, loading, hasMore, reset: resetArticles, loadMore } = useInfiniteScroll<ArticleVO>(
+const { list, total, loading, hasMore, reset: resetArticles, loadMore } = useInfiniteScroll<ArticleVO>(
   (page, size) => articleApi.pageArticles({ page, size, sort: 'time', authorIds: String(route.params.id) })
 )
 
@@ -103,7 +103,7 @@ onActivated(() => {
             {{ (author.nickname ?? author.username).charAt(0) }}
           </n-avatar>
           <div class="flex-1 min-w-0">
-            <h1 class="text-2xl font-bold text-gray-900">
+            <h1 class="text-h2 font-bold text-text1">
               {{ author.nickname ?? author.username }}
             </h1>
             <n-text depth="3" class="text-body block mt-1">@{{ author.username }}</n-text>
@@ -117,25 +117,25 @@ onActivated(() => {
             {{ followed ? '已关注' : '关注' }}
           </n-button>
         </div>
-        <div class="flex gap-8 mt-6 pt-6 border-t border-gray-100">
+        <div class="flex gap-8 mt-6 pt-6 border-t border-neutral-light">
           <div>
-            <n-text class="text-body-lg font-bold text-gray-800 block">{{ author.followCount ?? 0 }}</n-text>
+            <n-text class="text-body-lg font-bold text-text1 block">{{ author.followCount ?? 0 }}</n-text>
             <n-text depth="3" class="text-xs">关注</n-text>
           </div>
           <div>
-            <n-text class="text-body-lg font-bold text-gray-800 block">{{ author.followerCount ?? 0 }}</n-text>
+            <n-text class="text-body-lg font-bold text-text1 block">{{ author.followerCount ?? 0 }}</n-text>
             <n-text depth="3" class="text-xs">粉丝</n-text>
           </div>
           <div>
-            <n-text class="text-body-lg font-bold text-gray-800 block">{{ list.length }}</n-text>
-            <n-text depth="3" class="text-xs">已加载文章</n-text>
+            <n-text class="text-body-lg font-bold text-text1 block">{{ total }}</n-text>
+            <n-text depth="3" class="text-xs">文章</n-text>
           </div>
         </div>
       </n-card>
     </template>
     <n-card v-else-if="loadingAuthor" :bordered="true">
       <div class="flex items-center gap-5">
-        <div class="w-[72px] h-[72px] rounded-full bg-gray-100 animate-pulse" />
+        <div class="w-[72px] h-[72px] rounded-full bg-neutral-border-light animate-pulse" />
         <div class="flex-1 min-w-0 space-y-2">
           <n-skeleton text :repeat="1" class="w-1/3" />
           <n-skeleton text :repeat="1" class="w-1/4" />
@@ -143,7 +143,7 @@ onActivated(() => {
         </div>
         <n-skeleton text :repeat="1" class="w-20" />
       </div>
-      <div class="flex gap-8 mt-6 pt-6 border-t border-gray-100">
+      <div class="flex gap-8 mt-6 pt-6 border-t border-neutral-light">
         <div>
           <n-skeleton text :repeat="2" class="w-16" />
         </div>
@@ -163,7 +163,7 @@ onActivated(() => {
         <ArticleCard v-for="article in list" :key="article.id" :article="article" />
       </div>
       <n-empty v-else-if="!loading" description="该作者还没有发布文章" class="blank-page" />
-      <div v-if="list.length" class="py-6 text-center text-body text-gray-400">
+      <div v-if="list.length" class="py-6 text-center text-body text-text3">
         <template v-if="loading">加载中...</template>
         <template v-else-if="!hasMore">— 没有更多内容了 —</template>
       </div>

@@ -10,7 +10,9 @@ import { unoPreset } from './packages/uno-preset/src/index'
 
 export default defineConfig({
   presets: [
-    presetUno(),
+    // dark: 变体挂到数据主题（frontend-ui-refine）：CLAUDE.md「暗黑模式用 dark: 前缀，禁止 prefers-color-scheme」，
+    // dark 原子类（如 dark:bg-neutral-card）在 [data-theme='dark'] 下生效，与 uno-preset 双档 CSS 变量同源
+    presetUno({ dark: { light: '[data-theme="light"]', dark: '[data-theme="dark"]' } }),
     presetAttributify(),
     // 项目预设放最后，覆盖默认色板/圆角/阴影的冲突 key
     unoPreset()

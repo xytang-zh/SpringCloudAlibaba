@@ -110,10 +110,10 @@ onMounted(load)
             <td class="text-xs">{{ row.module || '-' }}</td>
             <td class="text-xs">{{ row.action || '-' }}</td>
             <td class="text-xs">
-              <span class="text-gray-500">{{ row.requestMethod }}</span>
-              <span class="ml-1 text-gray-600">{{ row.requestUri }}</span>
+              <span class="text-text3">{{ row.requestMethod }}</span>
+              <span class="ml-1 text-text2">{{ row.requestUri }}</span>
             </td>
-            <td class="text-xs text-gray-400 max-w-40 truncate">{{ row.params || '-' }}</td>
+            <td class="text-xs text-text3 max-w-40 truncate">{{ row.params || '-' }}</td>
             <td class="text-xs">{{ row.resultMsg || '-' }}</td>
             <td class="text-xs">{{ formatCost(row.costMs) }}</td>
             <td class="text-xs">{{ row.ip || '-' }}</td>

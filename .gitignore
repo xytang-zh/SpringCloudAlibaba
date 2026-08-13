@@ -86,7 +86,8 @@ desktop.ini
 *.key
 
 # ========== 基础设施运行时数据（docker bind mount，不提交） ==========
-script/data/
+# 注意：script/docker/data/README.md 已在版本库跟踪（忽略规则不影响已跟踪文件）
+script/docker/data/
 
 # ========== 日志 ==========
 logs/

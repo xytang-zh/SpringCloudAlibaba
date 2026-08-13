@@ -105,6 +105,16 @@ markdownIt.renderer.rules.heading_open = (tokens, idx): string => {
   return `<${tag} id="${id}">`
 }
 
+// 原 image 渲染规则（markdown-it 默认实现），保留其输出再附加懒加载属性
+const defaultImageRule = markdownIt.renderer.rules.image
+
+// 图片懒加载：长文首屏不一次性请求全部图片，滚动到可视区附近才加载（frontend-ui-audit）
+markdownIt.renderer.rules.image = (tokens, idx, options, env, self) => {
+  const html = defaultImageRule?.(tokens, idx, options, env, self) ?? ''
+  // 默认规则输出 `<img src=... alt=...>`，在此补 loading="lazy"（DOMPurify ALLOWED_ATTR 已放行）
+  return html.replace('<img', '<img loading="lazy"')
+}
+
 /** 渲染 Markdown 并做 XSS 白名单过滤：先清空目录缓存，再渲染 + 净化 */
 function render(md: string): string {
   toc.length = 0
@@ -119,7 +129,7 @@ function render(md: string): string {
       'table', 'thead', 'tbody', 'tr', 'th', 'td',
       'hr'
     ],
-    ALLOWED_ATTR: ['id', 'class', 'href', 'title', 'src', 'alt', 'target', 'rel', 'align']
+    ALLOWED_ATTR: ['id', 'class', 'href', 'title', 'src', 'alt', 'target', 'rel', 'align', 'loading']
   })
 }
 

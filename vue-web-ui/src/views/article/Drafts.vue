@@ -71,7 +71,7 @@ onMounted(load)
           :content-style="{ padding: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }"
         >
           <div class="min-w-0 cursor-pointer" @click="goEdit(draft)">
-            <n-text class="font-medium text-gray-800 block truncate">{{ draft.title }}</n-text>
+            <n-text class="font-medium text-text1 block truncate">{{ draft.title }}</n-text>
             <n-text depth="3" class="text-xs">
               更新于 {{ (draft.publishTime ?? '').replace('T', ' ').slice(0, 10) || '未知' }}
             </n-text>

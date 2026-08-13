@@ -74,6 +74,7 @@ public class CommentServiceImpl implements CommentService {
 
     /**
      * 分页查询文章对外可见（APPROVED）评论，并批量标注当前用户的点赞态与本人标记。
+     * 按创建时间倒序（最新在前）：发表后刷新第一页即可见新评论（无审核，创建即 APPROVED），"加载更多"取更早评论。
      *
      * @param articleId     文章 ID
      * @param page          页码（从 1 开始）
@@ -88,7 +89,7 @@ public class CommentServiceImpl implements CommentService {
         IPage<Comment> result = commentMapper.selectPage(commentPage, new LambdaQueryWrapper<Comment>()
                 .eq(Comment::getArticleId, articleId)
                 .eq(Comment::getStatus, CommentStatus.APPROVED)
-                .orderByAsc(Comment::getCreateTime));
+                .orderByDesc(Comment::getCreateTime));
         // 批量解析当前用户已点赞的评论 ID，避免逐条判断产生 N+1 查询
         Set<Long> likedIds = resolveLikedIds(result.getRecords(), currentUserId);
         List<CommentVO> list = result.getRecords().stream()
@@ -243,12 +244,17 @@ public class CommentServiceImpl implements CommentService {
         if (!isOwn && !isAdmin) {
             throw new BizException(BizCode.AUTH_PERMISSION_DENIED);
         }
-        // 2. 收集级联删除集：一级评论 + 其全部二级回复（parent_id = commentId）
-        List<Comment> replies = commentMapper.selectList(new LambdaQueryWrapper<Comment>()
-                .eq(Comment::getParentId, commentId));
+        // 2. 收集级联删除集：一级评论 + 其全部后代回复（BFS 按 parent_id 逐层收集，
+        //    覆盖"回复的回复"等任意嵌套层级，保证根评论删除后所有回复一并消失）
         List<Long> ids = new ArrayList<>();
         ids.add(commentId);
-        replies.forEach(reply -> ids.add(reply.getId()));
+        List<Long> frontier = List.of(commentId);
+        while (!frontier.isEmpty()) {
+            List<Comment> children = commentMapper.selectList(new LambdaQueryWrapper<Comment>()
+                    .in(Comment::getParentId, frontier));
+            frontier = children.stream().map(Comment::getId).collect(Collectors.toList());
+            ids.addAll(frontier);
+        }
         // 3. 统计被删评论中已对外可见的数量，用于评论数 DECR（创建时每条 APPROVED 已 INCR）
         int approvedCount = (int) ids.stream()
                 .map(commentMapper::selectById)
@@ -262,6 +268,10 @@ public class CommentServiceImpl implements CommentService {
         if (approvedCount > 0) {
             countAfterCommit(root.getArticleId(), -approvedCount);
         }
+        // 7. 删除审计（配合 Controller @OperationLog 的"操作人/时间/IP/评论 ID"，此处补充"级联范围/文章 ID"，
+        //    保证一条删除操作的全量范围可追溯，防止"无记录的全量不可见"再次发生）
+        log.info("评论删除审计: operatorId={}, targetCommentId={}, cascadeSize={}, articleId={}",
+                userId, commentId, ids.size(), root.getArticleId());
     }
 
     /**

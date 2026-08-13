@@ -38,7 +38,7 @@ function scrollTo(id: string) {
         :key="item.id"
         class="toc-nav__item"
         :class="[
-          item.level === 3 ? 'toc-nav__item--sub' : '',
+          `toc-nav__item--lv${Math.min(Math.max(item.level, 2), 6)}`,
           { 'toc-nav__item--active': item.id === props.activeId }
         ]"
       >
@@ -57,7 +57,7 @@ function scrollTo(id: string) {
 }
 .toc-nav__title {
   font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
-  font-size: 0.75rem;
+  font-size: var(--font-size-small);
   letter-spacing: 0.15em;
   color: var(--color-text3);
   text-transform: uppercase;
@@ -79,7 +79,7 @@ function scrollTo(id: string) {
   width: 100%;
   text-align: left;
   padding: 0.4rem 0.9rem;
-  font-size: 0.875rem;
+  font-size: var(--font-size-body);
   color: var(--color-text3);
   cursor: pointer;
   transition: color 0.2s;
@@ -89,14 +89,28 @@ function scrollTo(id: string) {
 }
 .toc-nav__index {
   font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
-  font-size: 0.75rem;
+  font-size: var(--font-size-small);
   color: var(--color-text3);
   flex-shrink: 0;
 }
-.toc-nav__item--sub .toc-nav__link {
+/* 层级缩进档位：h3 起逐级递进（2.1/2.9/3.7/4.5rem），每级隐藏编号仅保留缩进；
+   h1/h2（lv2）作为顶层不缩进，h2 编号逻辑见 numbered */
+.toc-nav__item--lv3 .toc-nav__link {
   padding-left: 2.1rem;
 }
-.toc-nav__item--sub .toc-nav__index {
+.toc-nav__item--lv4 .toc-nav__link {
+  padding-left: 2.9rem;
+}
+.toc-nav__item--lv5 .toc-nav__link {
+  padding-left: 3.7rem;
+}
+.toc-nav__item--lv6 .toc-nav__link {
+  padding-left: 4.5rem;
+}
+.toc-nav__item--lv3 .toc-nav__index,
+.toc-nav__item--lv4 .toc-nav__index,
+.toc-nav__item--lv5 .toc-nav__index,
+.toc-nav__item--lv6 .toc-nav__index {
   display: none;
 }
 .toc-nav__item--active {

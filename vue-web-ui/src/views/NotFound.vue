@@ -6,6 +6,7 @@
  */
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { navigateBack } from '@/utils/navigation'
 
 const router = useRouter()
 const countdown = ref(5)
@@ -41,7 +42,7 @@ onUnmounted(() => {
   <!-- A-P2-02 空态语义化：原 padding 档位 → blank-page（页面级空态档），保留居中/间距修饰 -->
   <div class="w-full blank-page justify-center gap-4">
     <!-- 大号 404 标题（品牌色 + 粗体） -->
-    <div class="text-7xl font-bold text-brand select-none">404</div>
+    <div class="text-display-xl font-bold text-brand select-none">404</div>
 
     <!-- 文案 -->
     <p class="text-body text-text2 text-center max-w-md leading-relaxed">
@@ -57,7 +58,7 @@ onUnmounted(() => {
         </template>
         返回首页
       </n-button>
-      <n-button size="medium" @click="router.back()">返回上一页</n-button>
+      <n-button size="medium" @click="navigateBack(router, '/')">返回上一页</n-button>
     </div>
   </div>
 </template>

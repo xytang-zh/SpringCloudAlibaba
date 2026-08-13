@@ -18,7 +18,7 @@ const { list, loading, hasMore, loadMore, reset } = useInfiniteScroll<ArticleVO>
   (page, size) => articleApi.pageArticles({ page, size, sort: sort.value })
 )
 
-/** 切换排序：重置列表后重新加载第一页 */
+/** 切换排序：重置列表后重新加载第一页，并回顶到新列表起点（避免停留在旧列表的滚动位置产生「没切换」错觉） */
 function changeSort(s: 'time' | 'hot') {
   if (sort.value === s) {
     return
@@ -26,6 +26,7 @@ function changeSort(s: 'time' | 'hot') {
   sort.value = s
   reset()
   loadMore()
+  window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 </script>
 
@@ -48,7 +49,7 @@ function changeSort(s: 'time' | 'hot') {
     <n-empty v-else-if="!loading" description="暂无内容，敬请期待" class="blank-page" />
 
     <!-- 触底加载状态：加载中显示「加载中...」，无更多显示「没有更多了」 -->
-    <div v-if="list.length" class="py-6 text-center text-body text-gray-400">
+    <div v-if="list.length" class="py-6 text-center text-body text-text3">
       <template v-if="loading">加载中...</template>
       <template v-else-if="!hasMore">— 没有更多内容了 —</template>
     </div>
