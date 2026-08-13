@@ -60,19 +60,19 @@ MySQL、Redis、PostgreSQL、Elasticsearch、MongoDB、MinIO、Nacos、XXL-JOB �
 - **WHEN** 删除 `script/docker/data/` 下某服务目录后重启该容器
 - **THEN** 容器重新执行 `docker-entrypoint-initdb.d` 初始化脚本，数据库/集合重建完成
 
-### Requirement: 凭据存放于 .env
+### Requirement: 凭据内联（学习项目）
 
-中间件敏感凭据（Nacos 认证密钥、PostgreSQL 密码、Elasticsearch 密码等）SHALL 存放于 `script/docker/.env`，禁止硬编码在 compose 文件中；`.env` SHALL 保持 git ignored，不进入版本库。
+中间件敏感凭据（Nacos 认证密钥、PostgreSQL 密码、Elasticsearch 密码等）SHALL 直接内联在 compose 文件与 Nacos 配置快照（`03-nacos-config.sql`）中，保证 clone 后零配置开箱即用（学习项目定位，git 公开可见为明确取舍，清单见 `script/CLAUDE.md` §5）；项目 SHALL 不提供 `.env*` 凭据文件。
 
-#### Scenario: 凭据不落入版本库
+#### Scenario: 零配置开箱即用
 
-- **WHEN** 检查 `.gitignore` 与 `git status`
-- **THEN** `script/docker/.env` 不被 git 跟踪，其中凭据不进入版本库
+- **WHEN** 克隆仓库后执行 `docker compose up -d` 并启动各后端服务
+- **THEN** 全部中间件凭据由内联值提供，服务正常启动，无任何环境变量或 `.env` 前置要求
 
-#### Scenario: 缺失凭据时启动失败
+#### Scenario: 凭据修改口令
 
-- **WHEN** `.env` 中缺少必需凭据（如 Nacos 密钥）时执行 `docker compose up -d`
-- **THEN** compose 以 `?必须在 .env 设置` 形式报错，明确提示缺失项，不静默使用弱默认值
+- **WHEN** 修改任一中间件凭据
+- **THEN** 同步更新 compose 对应行与 `03-nacos-config.sql` 对应内容（content 变更后重算该 dataId 的 md5），并 `docker compose down -v && up -d` 清卷重建容器生效
 
 ### Requirement: Elasticsearch 中文分词
 

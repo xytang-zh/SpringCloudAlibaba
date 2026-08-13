@@ -430,7 +430,7 @@ GET /api/system/users?page=1&size=10&orderBy=createTime DESC&keyword=admin
 
 > **RPC 接口定义**：跨服务 RPC 契约（接口 + 可序列化 DTO）统一放在 `spring-cloud-common-dubbo` 模块（`com.xytang.common.dubbo`），**禁止**在单个服务内私定义跨服务接口。被调方实现后用 `@DubboService` 暴露，调用方用 `@DubboReference` 注入（Dubbo 3.3.6 不支持构造器参数注入，采用字段注入——Dubbo 官方惯例，非 `@Autowired`）。
 >
-> **协议与端口**：Triple 协议（`tri`），端口见 §7 端口分配表（blog 20893）。注册中心复用 Nacos（`dubbo.registry.address=nacos://${NACOS_ADDR:127.0.0.1:8848}`）。
+> **协议与端口**：Triple 协议（`tri`），端口见 §7 端口分配表（blog 20893）。注册中心复用 Nacos（`dubbo.registry.address=nacos://127.0.0.1:8848`，学习项目内联值）。
 >
 > **配置要点**：`dubbo.protocol.name=tri`、`dubbo.protocol.port={端口}`、`dubbo.consumer.check=false`（启动不因被调方未起而失败）、`dubbo.consumer.timeout=3000`。启动类需加 `@EnableDubbo`。
 >
@@ -444,34 +444,42 @@ GET /api/system/users?page=1&size=10&orderBy=createTime DESC&keyword=admin
 
 ```
 nacos:/
-├── spring-cloud-shared.yaml          所有服务共享（Redis、Sa-Token）
+├── spring-cloud-shared.yaml          所有服务共享（Redis、Argon2）
 ├── spring-cloud-gateway.yaml
 ├── spring-cloud-auth.yaml
 ├── spring-cloud-system.yaml
-├── spring-cloud-system-dev.yaml     dev 环境
-├── spring-cloud-system-prod.yaml    prod 环境
-└── ...
+├── spring-cloud-blog.yaml
+├── spring-cloud-gateway-dev.yaml     dev 环境级（预留）
+├── spring-cloud-auth-dev.yaml        dev 环境级（预留）
+├── spring-cloud-system-dev.yaml      dev 环境级（预留）
+└── spring-cloud-blog-dev.yaml        dev 环境级（预留）
 ```
 
-### 11.2 bootstrap.yml 必须包含
+### 11.2 Nacos 引导（内联在 application.yml，无 bootstrap.yml）
+
+项目无 `bootstrap.yml`，Nacos 引导直接内联在各服务 `application.yml`：
 
 ```yaml
 spring:
   application:
     name: spring-cloud-system
   profiles:
-    active: dev
+    active: dev                # 学习项目内联 dev，生产经 SPRING_PROFILES_ACTIVE 覆盖
+  config:
+    import:                    # 三层 dataId（共享/服务级/环境级），optional: 前缀=缺失不中断启动
+      - optional:nacos:spring-cloud-shared.yaml
+      - optional:nacos:${spring.application.name}.yaml
+      - optional:nacos:${spring.application.name}-${spring.profiles.active}.yaml
   cloud:
     nacos:
+      username: nacos          # 学习项目内联（与 03-nacos-config.sql 初始化账号一致）
+      password: nacos
       discovery:
-        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
-        namespace: ${NACOS_NAMESPACE:public}
+        server-addr: 127.0.0.1:8848     # 学习项目内联本机 Nacos
+        namespace: sca-dev
       config:
-        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+        server-addr: 127.0.0.1:8848
         file-extension: yaml
-        shared-configs:
-          - data-id: spring-cloud-shared.yaml
-            refresh: true
 ```
 
 ### 11.3 动态刷新

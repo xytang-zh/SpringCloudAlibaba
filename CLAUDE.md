@@ -48,7 +48,7 @@ sca-fullstack-lab/
 │   ├── apps/                       2 个独立部署应用（admin / portal）
 │   └── packages/                   5 个共享包（ui / api / utils / types / uno-preset）
 ├── script/                         基础设施编排与脚本（详见该目录下 CLAUDE.md）
-│   ├── docker/                     docker-compose 文件 + .env 凭据 + data 卷说明
+│   ├── docker/                     docker-compose 文件（凭据内联）+ data 卷说明
 │   ├── elasticsearch/              ES ik 分词镜像 Dockerfile
 │   └── sql/                        初始化脚本，按数据库分组（mysql/ postgres/ mongodb/）
 ├── openspec/                       规范与变更（specs/ + changes/，详见 §10 设计文档索引）
@@ -301,7 +301,7 @@ sca-fullstack-lab/
 
 ### 7.4 配置与占位符注释规范（配置讲解）
 
-> 本项目的核心读者是**学习者**。配置类文件（`application.yml`、`docker-compose.yml`、`.env*`、`pom.xml <properties>`、Nacos 配置快照 SQL）与配置消费端代码，必须让读者能回答两个问题：**「这个配置在哪生效、被谁消费？」** 和 **「这个 `${}` 占位符解析到哪个值？」（这里消费的是哪个配置中的参数？）**。
+> 本项目的核心读者是**学习者**。配置类文件（`application.yml`、`docker-compose.yml`、`pom.xml <properties>`、Nacos 配置快照 SQL）与配置消费端代码，必须让读者能回答两个问题：**「这个配置在哪生效、被谁消费？」** 和 **「这个配置值从哪里来、如何修改？」（如凭据内联位置、dataId 拼接规则）**。
 
 #### 7.4.1 配置文件注释：三段式行尾注释
 
@@ -339,11 +339,10 @@ sca-fullstack-lab/
 - `@Value` 字段：注明 key 与来源文件
 - 读取索引/中间件配置的类（如 `EsIndexInitializer`）：额外注明索引名来自哪个 dataId
 
-#### 7.4.4 `.env*` 与 Docker 变量注释
+#### 7.4.4 Docker 变量注释
 
-- `.env` 中每个变量：注明「注入到 compose 的哪个 `${}`、对应哪个服务/容器、被容器内哪个组件消费」
 - `docker-compose.yml` 每个服务：注明「环境变量注入到哪个容器、端口映射用途、被哪个镜像内组件消费」
-- 新增模板文件用 `.env.example`（真实凭据文件 `.env` 禁止提交 git）
+- 本项目学习定位，中间件凭据**内联**在 compose 与 Nacos 配置快照中（凭据清单见 `script/CLAUDE.md` §5），**禁止**再引入 `.env*` 凭据文件
 
 #### 7.4.5 禁止项
 

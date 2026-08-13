@@ -70,7 +70,7 @@ Nacos 配置 MUST 按三层组织：`spring-cloud-shared.yaml`（全服务共享
 
 #### Scenario: 本地 yml 只留启动必备
 - **WHEN** 检查任一服务 `application.yml`
-- **THEN** 仅含端口、import 声明、`spring.cloud.nacos.*` 连接配置与 `$VAR` 默认值，不含数据源/Redis/Sa-Token 等业务配置
+- **THEN** 仅含端口、import 声明、内联的 `spring.cloud.nacos.*` 连接配置，不含数据源/Redis/Sa-Token 等业务配置
 
 ### Requirement: 共享配置提取全服务通用项
 
@@ -80,21 +80,19 @@ Redis、RabbitMQ、日志级别、management 监控端点等全服务通用配�
 - **WHEN** 任一服务启动并加载共享配置
 - **THEN** 该服务获得统一的 Redis/RabbitMQ/日志/actuator 配置，且可在服务级覆盖
 
-### Requirement: 敏感凭据外置环境变量
+### Requirement: 敏感凭据内联（学习项目）
 
-数据库密码、Redis 密码、Sa-Token JWT secret、Nacos 令牌等敏感值 MUST 通过 `${VAR:default}` 占位引用，由环境变量注入，禁止明文写入 Nacos 配置或本地 yml；默认值仅用于本地开发，生产必须显式注入。
+数据库密码、Redis 密码、ES 密码、Nacos JWT secret 等敏感值 MUST 以内联明文写入 Nacos 配置快照 `03-nacos-config.sql` 与 compose 文件（学习项目定位，git 公开可见为明确取舍，清单见 `script/CLAUDE.md` §5），保证 clone 后零配置开箱即用；项目 MUST NOT 提供 `.env*` 凭据文件。修改任一凭据 MUST 同步 compose 与 Nacos 快照两处（content 变更后重算该 dataId 的 md5），并清卷重建容器生效。
 
-**特例（学习项目）**：超级管理员的账号与密码（`security.super-admin.username` / `security.super-admin.password`，见能力 `super-admin-authentication`）允许以明文形式存储于 Nacos 服务级配置 `spring-cloud-auth.yaml`，不适用本条外置规则；除该特例外，其余敏感值一律遵守本条规则。该特例仅限 `spring-cloud-auth.yaml`，禁止扩散到共享配置或本地 `application.yml`。
+Nacos 2.4.3 镜像中 `nacos.core.auth.plugin.nacos.token.secret.key` 由环境变量 `NACOS_AUTH_TOKEN` 提供（JWT secret key），`NACOS_AUTH_TOKEN_SECRET_KEY` 环境变量不被镜像读取。因此 `NACOS_AUTH_TOKEN` 必须为 Base64 编码且原始密钥 ≥32 字节（≥256 bits），禁止改为 UUID 或短串格式；compose 中 `NACOS_AUTH_TOKEN` 与 `NACOS_AUTH_TOKEN_SECRET_KEY` 内联同一值（同一 secret 的两种引用）。
 
-Nacos 2.4.3 镜像中 `nacos.core.auth.plugin.nacos.token.secret.key` 由环境变量 `NACOS_AUTH_TOKEN` 提供（JWT secret key），`NACOS_AUTH_TOKEN_SECRET_KEY` 环境变量不被镜像读取。因此 `NACOS_AUTH_TOKEN` 必须为 Base64 编码且原始密钥 ≥32 字节（≥256 bits），禁止改为 UUID 或短串格式；`docker-compose.infra.yml` 中 `NACOS_AUTH_TOKEN: ${NACOS_AUTH_TOKEN_SECRET_KEY}` 的映射是正确且必须保留的（同一 secret 的两种引用）。
-
-#### Scenario: 环境变量注入访问 Key
-- **WHEN** 服务启动时环境变量提供 `MYSQL_PASSWORD`、`REDIS_PASSWORD`、`SA_TOKEN_JWT_SECRET`
-- **THEN** 服务用注入值连接数据源/Redis/签发 Token，配置文件中无明文凭据
+#### Scenario: 内联凭据开箱即用
+- **WHEN** 克隆仓库后执行 `docker compose up -d` 并启动各后端服务
+- **THEN** 中间件凭据由 compose 与 Nacos 快照内联值提供，无 `.env`、无环境变量前置要求，服务正常启动
 
 #### Scenario: JWT secret key 满足强度
-- **WHEN** 检查 `.env` 中 `NACOS_AUTH_TOKEN_SECRET_KEY` 与 `docker-compose.infra.yml` 中 `NACOS_AUTH_TOKEN` 映射
-- **THEN** `NACOS_AUTH_TOKEN` 为 Base64 值且 Base64 解码后 ≥32 字节，Nacos 容器可正常启动（`docker ps` 显示 healthy）
+- **WHEN** 检查 compose 中 `NACOS_AUTH_TOKEN` 与 `NACOS_AUTH_TOKEN_SECRET_KEY`
+- **THEN** 两者为同一 Base64 值且 Base64 解码后 ≥32 字节，Nacos 容器可正常启动（`docker ps` 显示 healthy）
 
 #### Scenario: 控制台命名空间访问正常
 - **WHEN** 以 `nacos/nacos` 登录 Nacos 控制台并访问 public 与 `sca-dev` 命名空间

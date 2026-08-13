@@ -74,10 +74,9 @@ spring-cloud-{服务名}/
     │   │   │   └── {Biz}RpcProvider.java
     │   │   └── constant/                            常量
     │   └── resources/
-    │       ├── application.yml
+    │       ├── application.yml（含 Nacos 引导，无 bootstrap.yml）
     │       ├── application-dev.yml
     │       ├── application-prod.yml
-    │       ├── bootstrap.yml                         Nacos 引导
     │       ├── mapper/                                MyBatis XML
     │       │   └── {Biz}Mapper.xml
     │       └── i18n/                                  国际化
@@ -406,26 +405,9 @@ GET /system/users?page=1&size=10&orderBy=createTime DESC&keyword=admin
 
 ## 9. 配置文件规范
 
-### 9.1 bootstrap.yml 模板
+### 9.1 application.yml（Nacos 引导内联）
 
-```yaml
-spring:
-  application:
-    name: spring-cloud-{服务名}
-  profiles:
-    active: ${SPRING_PROFILES_ACTIVE:dev}
-  cloud:
-    nacos:
-      discovery:
-        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
-        namespace: ${NACOS_NAMESPACE:public}
-      config:
-        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
-        file-extension: yaml
-        shared-configs:
-          - data-id: spring-cloud-shared.yaml
-            refresh: true
-```
+> 项目无 `bootstrap.yml`，Nacos 引导直接内联在 `application.yml`：`spring.config.import: optional:nacos:...` 声明 dataId（共享/服务级/环境级三层），`spring.cloud.nacos.*` 为学习项目内联值（账号/地址见对应服务 `src/main/resources/application.yml`）。
 
 ### 9.2 application.yml 模板
 

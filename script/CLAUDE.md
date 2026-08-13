@@ -15,8 +15,7 @@
 script/
 ├── CLAUDE.md                 本文件（目录契约 + 运维说明）
 ├── docker/                   基础设施编排 + 运行时数据
-│   ├── docker-compose.yml    基础设施编排（8 件套，stack=blog-basis，容器 blog-* 前缀）
-│   ├── .env                  基础设施凭据（Nacos/PG/ES/Mongo 密码，git 忽略）
+│   ├── docker-compose.yml    基础设施编排（8 件套，stack=blog-basis，容器 blog-* 前缀；全部凭据内联，见 §5）
 │   └── data/                 容器运行时数据（bind mount，git 忽略，README 见 data/README.md）
 ├── elasticsearch/            ES ik 中文分词专用镜像
 │   └── Dockerfile
@@ -123,28 +122,24 @@ docker exec -i blog-mysql mysql -uroot -proot < script/sql/mysql/03-nacos-config
 
 ---
 
-## 5. 所需 .env 变量清单
+## 5. 凭据内联约定（学习项目，无 .env）
 
-`script/docker/.env` 存放全部基础设施凭据（git ignored），缺失任一必需变量时 compose 启动直接报错（`?必须在 .env 设置`）。
+本项目学习定位，全部基础设施凭据（账号/密码）**直接内联**在 `docker-compose.yml` 与 Nacos 配置快照（`03-nacos-config.sql`）中，无 `.env` 文件、无需任何环境变量注入，clone 后开箱即用（git 公开可见，此为本项目的明确取舍；上生产前必须全部替换为强随机值并清卷重建容器）。
 
-| 变量 | 用途 | 开发默认值（示例） |
-|------|------|-------------------|
-| `NACOS_AUTH_TOKEN_SECRET_KEY` | Nacos JWT secret（Base64 ≥32 字节） | 见 .env 实际值 |
-| `NACOS_AUTH_IDENTITY_VALUE` | Nacos serverIdentity 身份值 | 见 .env 实际值 |
-| `NACOS_DB_PASSWORD` | Nacos 持久化 MySQL nacos 用户密码 | `Nacos-2026-Dev` |
-| `POSTGRES_PASSWORD` | PostgreSQL 超级用户 postgres 密码 | `Postgres-2026-Dev` |
-| `ELASTIC_PASSWORD` | Elasticsearch elastic 用户密码 | `Elastic-2026-Dev` |
-| `MONGO_INITDB_ROOT_PASSWORD` | MongoDB root 用户密码 | `Mongo-2026-Dev` |
-| `MINIO_ROOT_USER` | MinIO root 账号（S3 API 9000 / 控制台 9001） | `blog-minio` |
-| `MINIO_ROOT_PASSWORD` | MinIO root 密码（后端 `${MINIO_ACCESS_KEY}/${MINIO_SECRET_KEY}` 同值注入） | `Minio-2026-Dev` |
-| `XXL_JOB_ADMIN_ADDRESSES` | XXL-JOB Admin 地址（服务端执行器注册用） | `http://127.0.0.1:8099/` |
-| `XXL_JOB_ACCESS_TOKEN` | XXL-JOB Admin 与执行器共享令牌（两端一致，默认空） | （空） |
-| `XXL_JOB_EXECUTOR_LOG_PATH` | XXL-JOB 执行器任务日志目录 | `./logs/xxl-job/jobhandler` |
-| `ES_PASSWORD` | 后端服务 ES 客户端密码（Nacos 配置 `spring.elasticsearch.password` 注入，**必填**否则连不上） | `Elastic-2026-Dev` |
+| 组件 | 账号 | 密码 | 内联位置 |
+|------|------|------|---------|
+| MySQL root | `root` | `root` | compose + Nacos 快照（`${MYSQL_PASSWORD}` 处） |
+| Redis | 无（requirepass） | `rootpass` | compose command + Nacos 快照 shared |
+| Nacos 用户 | `nacos` | `nacos` | 4 个后端 application.yml + Nacos 快照 Dubbo 段 |
+| Nacos JWT 密钥 | - | `zHpo3u3SQji1YUhvzrmuPhJ95Fg/skbeHTSff/qFJic=`（Base64 ≥32B） | compose nacos 段 |
+| Nacos serverIdentity | - | `fa8a6eae4ee79b021ee7becf4bb261db` | compose nacos 段 |
+| PostgreSQL postgres | `postgres` | `Postgres-2026-Dev` | compose + Nacos 快照 blog 段 |
+| Elasticsearch elastic | `elastic` | `Elastic-2026-Dev` | compose（`ELASTIC_PASSWORD`）+ Nacos 快照 blog 段 |
+| MongoDB root | `root` | `Mongo-2026-Dev` | compose + Nacos 快照 mongo uri 内嵌 |
+| MinIO S3 | `sca-minio` | `Minio-2026-Dev` | compose + system application.yml `minio.*` |
+| XXL-JOB Admin | - | `default_token` | Nacos 快照 xxl 段 |
 
-> XXL_JOB 三项由后端服务经 Nacos 配置读取（`03-nacos-config.sql` 中 `xxl.job.*`），有开发默认值，非 compose 必需；生产环境如给 Admin 配置 accessToken 则服务端必须一致。
-> `ES_PASSWORD` 由后端 article/comment 服务经 Nacos 的 `spring.elasticsearch.password` 占位符 `${ES_PASSWORD:}` 读取，默认空串会导致 ES 认证失败，**必须**在启动环境注入（可与 `ELASTIC_PASSWORD` 同值，两者均为 elastic 用户密码）。
-> 生产环境必须替换为强随机值，且**禁止**提交 .env 到 git。
+> **修改凭据的口令**：以上任一密码改动，**必须**同步改 `docker-compose.yml` 对应行 + `03-nacos-config.sql` 对应内容（content 变更后重算该 dataId 的 md5）两处，并 `docker compose down -v && up -d` 清卷重建容器生效（容器首次初始化后密码固化在数据卷内，改环境/配置不重建不生效）。
 
 ---
 
@@ -158,5 +153,5 @@ docker exec -i blog-mysql mysql -uroot -proot < script/sql/mysql/03-nacos-config
 5. 无前缀脚本（`fix-mojibake.sql`）为手动执行，**禁止**加入 compose 挂载
 6. 有状态容器数据**必须** bind mount 到 `docker/data/{服务名}/`（见 `docker/data/README.md`），该目录被 `.gitignore` 忽略；清库重建 = 删除对应 data 子目录后重启容器
 7. 新增中间件**必须**同步更新本文件组件清单与根 CLAUDE.md 端口表
-8. `.env`（`docker/.env`）含基础设施凭据，**禁止**提交到 git
+8. 凭据**必须**内联（学习项目取舍，git 可见），**禁止**再引入 `.env*` 凭据文件；`docker/data/{服务名}/` 数据卷目录**禁止**提交 git
 9. ES 镜像版本（`elasticsearch/Dockerfile`）升级时，`FROM` 与 ik 安装 URL 两处版本号**必须**同步（ik 版本号与 ES 完全一致）

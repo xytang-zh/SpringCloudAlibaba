@@ -87,10 +87,9 @@ spring-cloud-auth/
     │   │       ├── AuthConstants.java            Redis Key 前缀
     │   │       └── SaTokenConstants.java
     │   └── resources/
-    │       ├── application.yml                    基础配置
+    │       ├── application.yml                    基础配置（含 Nacos 引导，无 bootstrap.yml）
     │       ├── application-dev.yml
     │       ├── application-prod.yml
-    │       ├── bootstrap.yml                       Nacos 引导
     │       └── mapper/                              MyBatis XML
     └── test/
         └── java/com/xytang/auth/
@@ -298,18 +297,17 @@ spring-cloud-auth/
 
 ### 6.1 application-dev.yml
 
+> 实际落地配置以 Nacos 快照 `spring-cloud-auth.yaml` 的 sa-token 段为准（基础项：token-name/token-prefix/timeout/is-kickout 等）；下方为规划期完整示例（含 SSO/OAuth2 扩展项，落地后不再维护示例）。
+
 ```yaml
 sa-token:
   token-name: Authorization
   token-prefix: Bearer
   timeout: 7200              # Access Token 2h
-  active-timeout: -1
   is-concurrent: false        # 不允许同账号并发登录（关键：踢人下线）
-  is-share: false             # 不共享 Token
   is-kickout: true            # 启用踢人下线
   token-style: random-128
   is-log: false
-  jwt-secret-key: ${SA_TOKEN_JWT_SECRET:change-me-in-prod}
   is-read-cookie: false
   is-read-header: true
 
@@ -330,13 +328,6 @@ sa-token:
     is-password: false         # 密码模式已废弃（OAuth2.1）
     refresh-token-timeout: 604800   # 7d
     access-token-timeout: 7200
-
-  # 单独 Redis（Sa-Token 用独立 Redis，避免与业务缓存冲突）
-  alone-redis:
-    host: ${REDIS_HOST:127.0.0.1}
-    port: ${REDIS_PORT:6379}
-    password: ${REDIS_PASSWORD:}
-    database: 1
 ```
 
 ### 6.2 SaTokenConfig.java 关键代码
@@ -541,26 +532,9 @@ CREATE TABLE sys_user (
 
 ## 10. 配置文件规范
 
-### 10.1 bootstrap.yml
+### 10.1 application.yml（Nacos 引导内联）
 
-```yaml
-spring:
-  application:
-    name: spring-cloud-auth
-  profiles:
-    active: ${SPRING_PROFILES_ACTIVE:dev}
-  cloud:
-    nacos:
-      discovery:
-        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
-        namespace: ${NACOS_NAMESPACE:public}
-      config:
-        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
-        file-extension: yaml
-        shared-configs:
-          - data-id: spring-cloud-shared.yaml
-            refresh: true
-```
+> 项目无 `bootstrap.yml`，Nacos 引导直接内联在 `application.yml`（`spring.cloud.nacos.*`，账号/地址为学习项目内联值，见 `src/main/resources/application.yml`）。
 
 ### 10.2 application.yml
 

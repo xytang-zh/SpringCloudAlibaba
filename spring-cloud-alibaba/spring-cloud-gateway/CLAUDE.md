@@ -76,10 +76,9 @@ spring-cloud-gateway/
     │   │       ├── GatewayConstants.java
     │   │       └── SaTokenConstants.java
     │   └── resources/
-    │       ├── application.yml
+    │       ├── application.yml（含 Nacos 引导，无 bootstrap.yml）
     │       ├── application-dev.yml
     │       ├── application-prod.yml
-    │       ├── bootstrap.yml                          Nacos 引导
     │       └── logback-spring.xml
     └── test/
         └── java/com/xytang/gateway/
@@ -304,7 +303,7 @@ spring:
       datasource:
         ds1:
           nacos:
-            server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+            server-addr: 127.0.0.1:8848
             data-id: ${spring.application.name}-sentinel-rules
             group-id: SENTINEL_GROUP
             data-type: json
@@ -471,26 +470,9 @@ knife4j:
 
 ## 13. 配置文件
 
-### 13.1 bootstrap.yml
+### 13.1 application.yml（Nacos 引导内联）
 
-```yaml
-spring:
-  application:
-    name: spring-cloud-gateway
-  profiles:
-    active: ${SPRING_PROFILES_ACTIVE:dev}
-  cloud:
-    nacos:
-      discovery:
-        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
-        namespace: ${NACOS_NAMESPACE:public}
-      config:
-        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
-        file-extension: yaml
-        shared-configs:
-          - data-id: spring-cloud-shared.yaml
-            refresh: true
-```
+> 项目无 `bootstrap.yml`，Nacos 引导直接内联在 `application.yml`（`spring.cloud.nacos.*`，账号/地址为学习项目内联值，见 `src/main/resources/application.yml`）。
 
 ### 13.2 application.yml
 

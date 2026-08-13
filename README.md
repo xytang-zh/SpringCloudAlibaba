@@ -68,7 +68,9 @@
 docker compose -f script/docker/docker-compose.yml up -d
 ```
 
-启动 MySQL / PostgreSQL / Redis / MongoDB / Elasticsearch / Nacos / MinIO / XXL-JOB-Admin 等（凭据见 `script/docker/.env`，数据卷在 `script/data/`）。
+启动 MySQL / PostgreSQL / Redis / MongoDB / Elasticsearch / Nacos / MinIO / XXL-JOB-Admin 等。
+
+> 学习项目所有凭据**直接内联**在 `docker-compose.yml` 与 Nacos 配置快照中（无 `.env`、无需环境变量），**零配置开箱即用**；凭据清单与修改口令见 `script/CLAUDE.md` §5。
 
 ### 2. 启动后端
 
@@ -76,7 +78,7 @@ docker compose -f script/docker/docker-compose.yml up -d
 # 编译整个聚合工程（含 checkstyle 校验）
 mvn clean install -DskipTests
 
-# 逐个启动服务（开发模式，需先配置 Nacos 各服务 dataId）
+# 逐个启动服务（开发模式，无需配置任何环境变量，凭据全部内联在 compose 与 Nacos 配置快照）
 mvn spring-boot:run -pl spring-cloud-gateway -Dspring-boot.run.profiles=dev
 mvn spring-boot:run -pl spring-cloud-auth -Dspring-boot.run.profiles=dev
 mvn spring-boot:run -pl spring-cloud-services/spring-cloud-system -Dspring-boot.run.profiles=dev

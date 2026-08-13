@@ -6,7 +6,7 @@
 
 ### Requirement: 统一脚本目录布局
 
-项目根目录 SHALL 存在单一 `script/` 目录，作为所有基础设施编排、初始化与运维脚本的唯一存放位置；`docker/` 与 `scripts/` 两个目录 SHALL 不存在。`script/` SHALL 包含：`docker/`（compose 编排、凭据与数据目录说明）、`elasticsearch/`（ES ik 镜像）、`sql/`（初始化脚本，按数据库分组：`mysql/`、`postgres/`、`mongodb/`），以及一份 `CLAUDE.md` 说明文件。
+项目根目录 SHALL 存在单一 `script/` 目录，作为所有基础设施编排、初始化与运维脚本的唯一存放位置；`docker/` 与 `scripts/` 两个目录 SHALL 不存在。`script/` SHALL 包含：`docker/`（compose 编排与数据目录说明）、`elasticsearch/`（ES ik 镜像）、`sql/`（初始化脚本，按数据库分组：`mysql/`、`postgres/`、`mongodb/`），以及一份 `CLAUDE.md` 说明文件。
 
 #### Scenario: 目录结构合规
 
@@ -20,17 +20,17 @@
 
 ### Requirement: compose 编排文件位置与命名
 
-基础设施编排 SHALL 以单文件 `script/docker/docker-compose.yml` 提供，无需按平台拆分；`script/docker/.env` SHALL 存放基础设施凭据（如 Nacos 认证密钥），且 SHALL 保持 git ignored。有状态容器数据 SHALL 以 bind mount 持久化到 `script/docker/data/{服务名}/`，该目录被 `.gitignore` 忽略。
+基础设施编排 SHALL 以单文件 `script/docker/docker-compose.yml` 提供，无需按平台拆分；基础设施凭据（如 Nacos 认证密钥）SHALL 直接内联于 `docker-compose.yml`（学习项目取舍），`script/docker/` 下 MUST NOT 存在 `.env*` 凭据文件。有状态容器数据 SHALL 以 bind mount 持久化到 `script/docker/data/{服务名}/`，该目录被 `.gitignore` 忽略。
 
 #### Scenario: 编排文件可启动
 
 - **WHEN** 在仓库根执行 `docker compose -f script/docker/docker-compose.yml up -d`
 - **THEN** MySQL/Redis/Nacos 容器按定义启动，端口与仓库根 CLAUDE.md §5.3 端口表一致
 
-#### Scenario: 凭据不落入版本库
+#### Scenario: 凭据内联开箱即用
 
-- **WHEN** 检查 `.gitignore` 与 `git status`
-- **THEN** `script/docker/.env` 与 `script/docker/data/` 不被跟踪，含 Nacos 认证密钥与运行时数据不进入 git
+- **WHEN** 在仓库根执行 `docker compose -f script/docker/docker-compose.yml up -d`
+- **THEN** 无 `.env` 前置要求、凭据由 compose 内联值提供，容器正常启动；`script/docker/data/` 不被 git 跟踪（运行时数据不进入 git）
 
 ### Requirement: 自动初始化脚本确定性排序
 
