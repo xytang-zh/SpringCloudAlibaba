@@ -20,7 +20,8 @@ services:
       MYSQL_ROOT_PASSWORD: root          # root 密码（仅开发环境，生产必须改）
       MYSQL_DATABASE: spring-cloud-system  # 默认库（另一业务库 spring-cloud-blog 由 01-nacos-db.sh 一并创建）
       # 供 01-nacos-db.sh 创建 nacos 账号；同一值同步给 nacos 容器 MYSQL_SERVICE_PASSWORD（见下方 nacos 服务）
-      NACOS_DB_PASSWORD: ${NACOS_DB_PASSWORD:?必须在 .env 设置}
+      # 开发密码内联（学习项目开箱即用；改动须同步 Nacos 配置快照并清卷重建容器生效）
+      NACOS_DB_PASSWORD: Nacos-2026-Dev
       TZ: Asia/Shanghai                  # 时区：与后端 LocalDateTime 保持一致
     command:
       - --character-set-server=utf8mb4   # 全 UTF8 编码，避免中文乱码
@@ -78,12 +79,14 @@ services:
       # === 认证（改造前 NACOS_AUTH_ENABLE=false，任意可读写）===
       # 以下变量注入到 nacos 容器，被镜像内部 application.properties 消费：NACOS_AUTH_ENABLE/TOKEN 系列绑定 nacos.core.auth.*（JWT 认证），NACOS_AUTH_IDENTITY_* 绑定 serverIdentity（运维请求身份识别）
       NACOS_AUTH_ENABLE: "true"
-      NACOS_AUTH_TOKEN_SECRET_KEY: ${NACOS_AUTH_TOKEN_SECRET_KEY:?必须在 .env 设置}
+      # ↓ 两行 JWT 签名密钥内联（Base64 ≥32 字节，解码 32 字节；学习项目开箱即用，改动须与 Nacos 快照/既有容器密钥同步）
+      NACOS_AUTH_TOKEN_SECRET_KEY: zHpo3u3SQji1YUhvzrmuPhJ95Fg/skbeHTSff/qFJic=
       # 兼容：Nacos 2.4.3 镜像默认 application.properties 读取旧变量名 NACOS_AUTH_TOKEN 作为 JWT secret key
       # 注意：镜像中 nacos.core.auth.plugin.nacos.token.secret.key=${NACOS_AUTH_TOKEN}，故 NACOS_AUTH_TOKEN 必须为 Base64 ≥32 字节密钥
-      NACOS_AUTH_TOKEN: ${NACOS_AUTH_TOKEN_SECRET_KEY:?必须在 .env 设置}
+      NACOS_AUTH_TOKEN: zHpo3u3SQji1YUhvzrmuPhJ95Fg/skbeHTSff/qFJic=
       NACOS_AUTH_IDENTITY_KEY: serverIdentity
-      NACOS_AUTH_IDENTITY_VALUE: ${NACOS_AUTH_IDENTITY_VALUE:?必须在 .env 设置}
+      # 身份校验值内联（学习项目开箱即用），被 Nacos 镜像 serverIdentity 校验消费
+      NACOS_AUTH_IDENTITY_VALUE: fa8a6eae4ee79b021ee7becf4bb261db
       NACOS_AUTH_ENABLE_USER_AGENT_AUTH_WHITE: "false"
       # === MySQL 持久化（改造前 Derby 内嵌，容器重建即丢配置）===
       # 以下变量注入到 nacos 容器，组成 Nacos 持久化到 MySQL 的 DataSource：SPRING_DATASOURCE_PLATFORM 指定库类型，MYSQL_SERVICE_* 指定 host/port/库名/账号密码，被 Nacos 镜像 DataSource 装配消费
@@ -92,7 +95,7 @@ services:
       MYSQL_SERVICE_PORT: 3306
       MYSQL_SERVICE_DB_NAME: nacos
       MYSQL_SERVICE_USER: nacos
-      MYSQL_SERVICE_PASSWORD: ${NACOS_DB_PASSWORD:?必须在 .env 设置}
+      MYSQL_SERVICE_PASSWORD: Nacos-2026-Dev   # 与 mysql 服务 NACOS_DB_PASSWORD 同值
       MYSQL_SERVICE_DB_PARAM: characterEncoding=utf8&connectTimeout=1000&socketTimeout=3000&autoReconnect=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
       JVM_XMS: 512m
       JVM_Xmx: 512m
@@ -117,8 +120,8 @@ services:
     container_name: blog-postgres
     restart: unless-stopped
     environment:
-      # 被 PG 官方镜像 docker-entrypoint.sh 消费：初始化 postgres 超级用户密码（后端 blog 服务经 Nacos 读取同值）
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?必须在 .env 设置}
+      # 被 PG 官方镜像 docker-entrypoint.sh 消费：初始化 postgres 超级用户密码（后端 blog 服务 Nacos 配置内联同值 Postgres-2026-Dev）
+      POSTGRES_PASSWORD: Postgres-2026-Dev
       TZ: Asia/Shanghai
     ports:
       - "127.0.0.1:5432:5432"           # 仅本机可访问，端口 5432
@@ -142,8 +145,8 @@ services:
     environment:
       discovery.type: single-node
       xpack.security.enabled: "true"
-      # 被 ES 内置 xpack.security 消费，初始化 elastic 用户密码；后端 article/comment 连 ES 用 ES_PASSWORD（需与 ELASTIC_PASSWORD 同值，见 script/CLAUDE.md §5）
-      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?必须在 .env 设置}
+      # 被 ES 内置 xpack.security 消费，初始化 elastic 用户密码；后端 blog 连 ES 的 Nacos 配置内联同值 Elastic-2026-Dev（见 script/CLAUDE.md §5）
+      ELASTIC_PASSWORD: Elastic-2026-Dev
       xpack.security.http.ssl.enabled: "false"   # 开发环境关闭 HTTPS，后端可用 http+密码连接
       ES_JAVA_OPTS: "-Xms512m -Xmx512m"          # 限制堆内存，避免开发机 OOM
       TZ: Asia/Shanghai
@@ -165,9 +168,9 @@ services:
     container_name: blog-mongodb
     restart: unless-stopped
     environment:
-      # 被 Mongo 官方镜像 docker-entrypoint.sh 消费：初始化 root 用户；后端 common-mongo 经 Nacos 的 ${MONGO_INITDB_ROOT_PASSWORD} 读取同值
+      # 被 Mongo 官方镜像 docker-entrypoint.sh 消费：初始化 root 用户（后端 Nacos 配置的 MongoDB uri 内联同值密码）
       MONGO_INITDB_ROOT_USERNAME: root
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?必须在 .env 设置}
+      MONGO_INITDB_ROOT_PASSWORD: Mongo-2026-Dev
       TZ: Asia/Shanghai
     ports:
       - "127.0.0.1:27017:27017"         # 仅本机可访问，端口 27017
@@ -175,7 +178,7 @@ services:
       - ../data/mongodb:/data/db
       - ../sql/mongodb:/docker-entrypoint-initdb.d:ro   # 首次启动自动建 spring-cloud-common / spring-cloud-blog 两库四集合
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok", "-u", "root", "-p", "${MONGO_INITDB_ROOT_PASSWORD}"]
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok", "-u", "root", "-p", "Mongo-2026-Dev"]
       interval: 10s
       timeout: 5s
       retries: 20
@@ -207,8 +210,9 @@ services:
     restart: unless-stopped
     command: server /data --address ":9000" --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?必须在 .env 设置}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?必须在 .env 设置}
+      # 开发账号密码内联（学习项目开箱即用；后端 system 服务 application.yml 的 minio.* 内联同值）
+      MINIO_ROOT_USER: sca-minio
+      MINIO_ROOT_PASSWORD: Minio-2026-Dev
       TZ: Asia/Shanghai
     ports:
       - "127.0.0.1:9000:9000"           # S3 API（上传/下载，仅本机）
@@ -216,7 +220,7 @@ services:
     volumes:
       - ../data/minio:/data
     healthcheck:
-      test: ["CMD-SHELL", "mc alias set local http://127.0.0.1:9000 ${MINIO_ROOT_USER} ${MINIO_ROOT_PASSWORD} >/dev/null 2>&1 && mc ready local"]
+      test: ["CMD-SHELL", "mc alias set local http://127.0.0.1:9000 sca-minio Minio-2026-Dev >/dev/null 2>&1 && mc ready local"]
       interval: 10s
       timeout: 5s
       retries: 20

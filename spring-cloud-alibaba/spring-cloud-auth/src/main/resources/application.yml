@@ -31,24 +31,23 @@ spring:
       - optional:nacos:${spring.application.name}-${spring.profiles.active}.yaml  # 环境级配置（dev/prod）
   cloud:
     nacos:
-      # ← 环境变量 NACOS_USERNAME（未设置默认 nacos），被 Nacos 客户端读取用于「配置中心/注册中心」HTTP 认证
-      username: ${NACOS_USERNAME:nacos}       # Nacos 账号（开启认证后必须填）
-      # ← 环境变量 NACOS_PASSWORD（未设置默认 nacos），生产务必环境变量注入
-      password: ${NACOS_PASSWORD:nacos}       # Nacos 密码（生产务必环境变量注入）
+      # Nacos 账号/密码内联开发账号 nacos/nacos（与 03-nacos-config.sql 初始化的用户一致），被 Nacos 客户端读取用于「配置中心/注册中心」HTTP 认证
+      username: nacos
+      password: nacos
       discovery:
-        # ← 环境变量 NACOS_ADDR（未设置默认 127.0.0.1:8848），被 discovery 客户端读取，用于向注册中心上报实例
-        server-addr: ${NACOS_ADDR:127.0.0.1:8848}   # 注册中心地址，默认本地
-        # ← 环境变量 NACOS_NAMESPACE（未设置默认 sca-dev），命名空间隔离环境
-        namespace: ${NACOS_NAMESPACE:sca-dev}       # 命名空间（隔离环境）
-        # ← 环境变量 NACOS_GROUP（未设置默认 DEFAULT_GROUP），配置分组
-        group: ${NACOS_GROUP:DEFAULT_GROUP}         # 配置分组
+        # 注册中心地址内联本机单机 Nacos（学习项目开箱即用），被 discovery 客户端读取，用于向注册中心上报实例
+        server-addr: 127.0.0.1:8848   # 注册中心地址
+        # 命名空间内联 sca-dev（与 03-nacos-config.sql 创建的命名空间一致），隔离环境
+        namespace: sca-dev       # 命名空间（隔离环境）
+        # 配置分组内联 DEFAULT_GROUP
+        group: DEFAULT_GROUP         # 配置分组
       config:
-        # ← 环境变量 NACOS_ADDR（同上），被 config 客户端读取，用于拉取 import 声明的 dataId
-        server-addr: ${NACOS_ADDR:127.0.0.1:8848}   # 配置中心地址，默认本地
-        # ← 环境变量 NACOS_NAMESPACE（同上），与 discovery 保持一致，否则配置拉取不到
-        namespace: ${NACOS_NAMESPACE:sca-dev}       # 命名空间（与 discovery 保持一致）
-        # ← 环境变量 NACOS_GROUP（同上），dataId 需在此分组下才能被加载
-        group: ${NACOS_GROUP:DEFAULT_GROUP}         # 配置分组
+        # 配置中心地址（与 discovery 同址），被 config 客户端读取，用于拉取 import 声明的 dataId
+        server-addr: 127.0.0.1:8848   # 配置中心地址
+        # 命名空间（与 discovery 保持一致，否则配置拉取不到）
+        namespace: sca-dev       # 命名空间（与 discovery 保持一致）
+        # 配置分组（dataId 需在此分组下才能被加载）
+        group: DEFAULT_GROUP         # 配置分组
         # 生效：Nacos config 客户端｜链路：dataId 后缀用 yaml，nacos 按扩展名解析格式
         file-extension: yaml                        # 配置文件扩展名
         # 生效：Nacos config 客户端 + @RefreshScope Bean｜链路：配置变更后推送重建 Bean（如 PasswordEncoderConfig 的 Argon2id 参数）

@@ -43,10 +43,10 @@ security:
 spring:
   data:
     redis:
-      host: ${REDIS_HOST:127.0.0.1}
-      port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:rootpass}
-      database: 0', '49969de13df7ca33f11ff1d39bb49983', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '全服务共享配置（Redis/Argon2）', NULL, NULL, 'yaml', NULL, '')
+      host: 127.0.0.1
+      port: 6379
+      password: rootpass
+      database: 0', 'baeb43b8ca512fa981eda6138875cd7f', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '全服务共享配置（Redis/Argon2）', NULL, NULL, 'yaml', NULL, '')
 ON DUPLICATE KEY UPDATE `content`=VALUES(`content`), `md5`=VALUES(`md5`), `gmt_modified`=VALUES(`gmt_modified`), `type`=VALUES(`type`);
 
 -- dataId=spring-cloud-gateway.yaml｜消费方：spring-cloud-gateway｜作用层：服务级（路由表在本地 application.yml，本 dataId 承载共享之外的 Sa-Token 网关侧基础项）
@@ -75,7 +75,7 @@ gateway:
       - /actuator/health
       - /doc.html
       - /v3/api-docs/**
-      - /webjars/**', '3f5effafc0019e72f4f4527a122b3bb4', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '网关服务级配置', NULL, NULL, 'yaml', NULL, '')
+      - /webjars/**', 'c7fe7f9f651b4c0d099e9f36a0d3b187', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '网关服务级配置', NULL, NULL, 'yaml', NULL, '')
 ON DUPLICATE KEY UPDATE `content`=VALUES(`content`), `md5`=VALUES(`md5`), `gmt_modified`=VALUES(`gmt_modified`), `type`=VALUES(`type`);
 
 -- dataId=spring-cloud-auth.yaml｜消费方：spring-cloud-auth｜作用层：服务级（Sa-Token 鉴权/风控参数/Dubbo 注册；超管已迁移为数据库用户，不再配置）
@@ -84,7 +84,7 @@ VALUES ('spring-cloud-auth.yaml', 'DEFAULT_GROUP', '# auth 认证中心服务配
 spring:
   data:
     mongodb:
-      uri: ${MONGO_URI:mongodb://root:${MONGO_INITDB_ROOT_PASSWORD:Mongo-2026-Dev}@127.0.0.1:27017/spring-cloud-common?authSource=admin}
+      uri: mongodb://root:Mongo-2026-Dev@127.0.0.1:27017/spring-cloud-common?authSource=admin
   datasource:
     dynamic:
       primary: master
@@ -94,7 +94,7 @@ spring:
           driver-class-name: com.mysql.cj.jdbc.Driver
           url: jdbc:mysql://127.0.0.1:3306/spring-cloud-system?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
           username: root
-          password: ${MYSQL_PASSWORD:root}
+          password: root
 
 mybatis-plus:
   configuration:
@@ -125,28 +125,28 @@ dubbo:
   application:
     name: spring-cloud-auth
   registry:
-    address: nacos://${NACOS_ADDR:127.0.0.1:8848}
+    address: nacos://127.0.0.1:8848
     parameters:
-      username: ${NACOS_USERNAME:nacos}
-      password: ${NACOS_PASSWORD:nacos}
-      namespace: ${NACOS_NAMESPACE:sca-dev}
+      username: nacos
+      password: nacos
+      namespace: sca-dev
   config-center:
-    address: nacos://${NACOS_ADDR:127.0.0.1:8848}
+    address: nacos://127.0.0.1:8848
     parameters:
-      username: ${NACOS_USERNAME:nacos}
-      password: ${NACOS_PASSWORD:nacos}
-      namespace: ${NACOS_NAMESPACE:sca-dev}
+      username: nacos
+      password: nacos
+      namespace: sca-dev
   metadata-report:
-    address: nacos://${NACOS_ADDR:127.0.0.1:8848}
+    address: nacos://127.0.0.1:8848
     parameters:
-      username: ${NACOS_USERNAME:nacos}
-      password: ${NACOS_PASSWORD:nacos}
-      namespace: ${NACOS_NAMESPACE:sca-dev}
+      username: nacos
+      password: nacos
+      namespace: sca-dev
   consumer:
     check: false
     timeout: 3000
 
-', '98da66d2ee0cabcf7cbc5a7896ca463f', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '认证中心服务级配置', NULL, NULL, 'yaml', NULL, '')
+', 'd581a43b226eb5e0eb2ec922bf1892bb', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '认证中心服务级配置', NULL, NULL, 'yaml', NULL, '')
 ON DUPLICATE KEY UPDATE `content`=VALUES(`content`), `md5`=VALUES(`md5`), `gmt_modified`=VALUES(`gmt_modified`), `type`=VALUES(`type`);
 
 -- dataId=spring-cloud-system.yaml｜消费方：spring-cloud-system｜作用层：服务级（dynamic-datasource 主数据源/MyBatis-Plus/Flyway/MongoDB）
@@ -156,7 +156,7 @@ VALUES ('spring-cloud-system.yaml', 'DEFAULT_GROUP', '# ==================== sys
 spring:
   data:
     mongodb:
-      uri: ${MONGO_URI:mongodb://root:${MONGO_INITDB_ROOT_PASSWORD:Mongo-2026-Dev}@127.0.0.1:27017/spring-cloud-common?authSource=admin}
+      uri: mongodb://root:Mongo-2026-Dev@127.0.0.1:27017/spring-cloud-common?authSource=admin
   # Flyway 已停用（infra-docker-managed 变更）：建库建表由 docker-initdb 统一管理，服务不再迁移
   # 注：system 服务独占 spring-cloud-system 库（blog 服务连 MySQL/PG 的 spring-cloud-blog 库）
   flyway:
@@ -170,7 +170,7 @@ spring:
           driver-class-name: com.mysql.cj.jdbc.Driver
           url: jdbc:mysql://127.0.0.1:3306/spring-cloud-system?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
           username: root
-          password: ${MYSQL_PASSWORD:root}
+          password: root
 
 mybatis-plus:
   configuration:
@@ -203,38 +203,38 @@ dubbo:
     name: tri
     port: 20882
   registry:
-    address: nacos://${NACOS_ADDR:127.0.0.1:8848}
+    address: nacos://127.0.0.1:8848
     parameters:
-      username: ${NACOS_USERNAME:nacos}
-      password: ${NACOS_PASSWORD:nacos}
-      namespace: ${NACOS_NAMESPACE:sca-dev}
+      username: nacos
+      password: nacos
+      namespace: sca-dev
   config-center:
-    address: nacos://${NACOS_ADDR:127.0.0.1:8848}
+    address: nacos://127.0.0.1:8848
     parameters:
-      username: ${NACOS_USERNAME:nacos}
-      password: ${NACOS_PASSWORD:nacos}
-      namespace: ${NACOS_NAMESPACE:sca-dev}
+      username: nacos
+      password: nacos
+      namespace: sca-dev
   metadata-report:
-    address: nacos://${NACOS_ADDR:127.0.0.1:8848}
+    address: nacos://127.0.0.1:8848
     parameters:
-      username: ${NACOS_USERNAME:nacos}
-      password: ${NACOS_PASSWORD:nacos}
-      namespace: ${NACOS_NAMESPACE:sca-dev}
+      username: nacos
+      password: nacos
+      namespace: sca-dev
   consumer:
     check: false
     timeout: 3000
 
-# XXL-JOB 执行器：注册为 sca-system 执行器（端口 10000），Admin 地址/accessToken 走环境变量
+# XXL-JOB 执行器：注册为 sca-system 执行器（端口 10000），Admin 地址/accessToken 开发值内联（学习项目开箱即用）
 xxl:
   job:
     admin:
-      addresses: ${XXL_JOB_ADMIN_ADDRESSES:http://127.0.0.1:8099/}
-    accessToken: ${XXL_JOB_ACCESS_TOKEN:default_token}
+      addresses: http://127.0.0.1:8099/
+    accessToken: default_token
     executor:
       appname: sca-system
       port: 10000
-      logpath: ${XXL_JOB_EXECUTOR_LOG_PATH:./logs/xxl-job/jobhandler}
-      logretentiondays: 30', '940f9e89777713985305cd2e65d2636c', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '系统管理服务级配置', NULL, NULL, 'yaml', NULL, '')
+      logpath: ./logs/xxl-job/jobhandler
+      logretentiondays: 30', '92b38ebdb455e5aafeb42157b972f926', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '系统管理服务级配置', NULL, NULL, 'yaml', NULL, '')
 ON DUPLICATE KEY UPDATE `content`=VALUES(`content`), `md5`=VALUES(`md5`), `gmt_modified`=VALUES(`gmt_modified`), `type`=VALUES(`type`);
 
 -- dataId=spring-cloud-blog.yaml｜消费方：spring-cloud-blog｜作用层：博客服务级配置（双数据源/ES/热度权重/XXL-JOB/Dubbo consumer）
@@ -244,12 +244,12 @@ VALUES ('spring-cloud-blog.yaml', 'DEFAULT_GROUP', '# ==================== blog 
 spring:
   data:
     mongodb:
-      uri: ${MONGO_URI:mongodb://root:${MONGO_INITDB_ROOT_PASSWORD:Mongo-2026-Dev}@127.0.0.1:27017/spring-cloud-blog?authSource=admin}
-  # Elasticsearch 全文检索连接（文章索引 blog_article + 评论索引 blog_comment；凭据走环境变量，禁止硬编码）
+      uri: mongodb://root:Mongo-2026-Dev@127.0.0.1:27017/spring-cloud-blog?authSource=admin
+  # Elasticsearch 全文检索连接（文章索引 blog_article + 评论索引 blog_comment；开发密码内联，与 compose 的 ELASTIC_PASSWORD 同值）
   elasticsearch:
-    uris: ${ES_URI:http://127.0.0.1:9200}
-    username: ${ES_USERNAME:elastic}
-    password: ${ES_PASSWORD:}
+    uris: http://127.0.0.1:9200
+    username: elastic
+    password: Elastic-2026-Dev
   # Flyway 已停用（infra-docker-managed 变更）：blog 双数据源建表由 docker-initdb 统一管理，
   # BlogFlywayConfig 已移除，本服务不再执行任何迁移
   flyway:
@@ -264,13 +264,13 @@ spring:
           driver-class-name: com.mysql.cj.jdbc.Driver
           url: jdbc:mysql://127.0.0.1:3306/spring-cloud-blog?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
           username: root
-          password: ${MYSQL_PASSWORD:root}
+          password: root
         # 评论数据源：评论/回复/点赞/评论 ES 兜底（PostgreSQL spring-cloud-blog），评论 Mapper 经 @DS(comment) 切换
         comment:
           driver-class-name: org.postgresql.Driver
           url: jdbc:postgresql://127.0.0.1:5432/spring-cloud-blog?useUnicode=true&characterEncoding=UTF-8
           username: postgres
-          password: ${POSTGRES_PASSWORD:postgres}
+          password: Postgres-2026-Dev
 
 mybatis-plus:
   configuration:
@@ -301,23 +301,23 @@ dubbo:
   application:
     name: spring-cloud-blog
   registry:
-    address: nacos://${NACOS_ADDR:127.0.0.1:8848}
+    address: nacos://127.0.0.1:8848
     parameters:
-      username: ${NACOS_USERNAME:nacos}
-      password: ${NACOS_PASSWORD:nacos}
-      namespace: ${NACOS_NAMESPACE:sca-dev}
+      username: nacos
+      password: nacos
+      namespace: sca-dev
   config-center:
-    address: nacos://${NACOS_ADDR:127.0.0.1:8848}
+    address: nacos://127.0.0.1:8848
     parameters:
-      username: ${NACOS_USERNAME:nacos}
-      password: ${NACOS_PASSWORD:nacos}
-      namespace: ${NACOS_NAMESPACE:sca-dev}
+      username: nacos
+      password: nacos
+      namespace: sca-dev
   metadata-report:
-    address: nacos://${NACOS_ADDR:127.0.0.1:8848}
+    address: nacos://127.0.0.1:8848
     parameters:
-      username: ${NACOS_USERNAME:nacos}
-      password: ${NACOS_PASSWORD:nacos}
-      namespace: ${NACOS_NAMESPACE:sca-dev}
+      username: nacos
+      password: nacos
+      namespace: sca-dev
   consumer:
     check: false
     timeout: 3000
@@ -339,13 +339,13 @@ app:
 xxl:
   job:
     admin:
-      addresses: ${XXL_JOB_ADMIN_ADDRESSES:http://127.0.0.1:8099/}
-    accessToken: ${XXL_JOB_ACCESS_TOKEN:default_token}
+      addresses: http://127.0.0.1:8099/
+    accessToken: default_token
     executor:
       appname: sca-blog
       port: 10011
-      logpath: ${XXL_JOB_EXECUTOR_LOG_PATH:./logs/xxl-job/jobhandler}
-      logretentiondays: 30', 'b4640f4ead773995ca2a9916d4f662b0', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '博客服务级配置（双数据源/ES/热度权重/XXL-JOB/Dubbo consumer）', NULL, NULL, 'yaml', NULL, '')
+      logpath: ./logs/xxl-job/jobhandler
+      logretentiondays: 30', '5aa7f657071a18c5262494c7184d6a5c', NOW(), NOW(), NULL, '127.0.0.1', NULL, 'sca-dev', '博客服务级配置（双数据源/ES/热度权重/XXL-JOB/Dubbo consumer）', NULL, NULL, 'yaml', NULL, '')
 ON DUPLICATE KEY UPDATE `content`=VALUES(`content`), `md5`=VALUES(`md5`), `gmt_modified`=VALUES(`gmt_modified`), `type`=VALUES(`type`);
 
 -- dataId=spring-cloud-gateway-dev.yaml｜消费方：spring-cloud-gateway（dev profile）｜作用层：环境级（优先级最高，覆盖服务级/共享级，当前为预留扩展位）
