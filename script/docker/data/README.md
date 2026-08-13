@@ -28,7 +28,7 @@
 # 查看/备份某服务数据
 docker exec -it blog-mysql mysql -uroot -proot -e "SHOW TABLES FROM \`spring-cloud-system\`;"
 docker exec -it blog-postgres psql -U postgres -d "spring-cloud-blog" -c "\dt"
-docker exec -it blog-mongodb mongosh -u root -p "${MONGO_INITDB_ROOT_PASSWORD}" --quiet --eval "db.getSiblingDB('spring-cloud-common').getCollectionNames()"
+docker exec -it blog-mongodb mongosh -u root -p "Mongo-2026-Dev" --quiet --eval "db.getSiblingDB('spring-cloud-common').getCollectionNames()"
 
 # 清空某服务数据并重建（该服务数据丢失）
 rm -rf data/mysql

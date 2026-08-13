@@ -20,12 +20,17 @@ PostgreSQL 容器首次启动 SHALL 自动执行评论建库建表脚本，创�
 
 ### Requirement: 评论表结构对齐
 
-`blog_comment` SHALL 包含既有 comment 表一致的字段与语义：`id`（雪花主键）、`article_id`、`user_id`、`parent_id`（一级评论为 0）、`reply_to_id`、`content`、`status`（审核状态：1=待审核 2=已审核 3=已驳回 4=已删除）、`ip`、`user_agent`、`likes`、`create_time`、`update_time`、`version`、`deleted`；`blog_comment_like` SHALL 对 `(comment_id, user_id)` 建立唯一约束以保证点赞幂等。
+`blog_comment` SHALL 包含既有 comment 表一致的字段与语义：`id`（雪花主键）、`article_id`、`user_id`、`parent_id`（一级评论为 0）、`reply_to_id`、`content`、`status`（展示状态：`PENDING`/`APPROVED`/`REJECTED`/`DELETED` 字符串枚举，评论创建即置 `APPROVED` 对外可见——无审核环节，其余枚举值仅兼容历史存量数据）、`ip`、`user_agent`、`likes`、`create_time`、`update_time`、`version`、`deleted`；`blog_comment_like` SHALL 对 `(comment_id, user_id)` 建立唯一约束以保证点赞幂等。
 
 #### Scenario: 字段与约束对齐
 
 - **WHEN** 检查 `spring-cloud-blog` 库中 `blog_comment` 与 `blog_comment_like` 的表结构
 - **THEN** 列名、类型语义与既有 comment 表一致；`blog_comment_like` 存在 `(comment_id, user_id)` 唯一约束
+
+#### Scenario: 新建评论即对外可见
+
+- **WHEN** 用户发表一条新评论（或回复）
+- **THEN** 评论落库状态为 `APPROVED`，立即被公开评论列表查询返回，无需任何审核操作
 
 ### Requirement: PostgreSQL 方言
 
@@ -35,3 +40,31 @@ PostgreSQL 容器首次启动 SHALL 自动执行评论建库建表脚本，创�
 
 - **WHEN** 在 PostgreSQL 中执行评论建表脚本
 - **THEN** 无语法错误，三张表创建成功，未使用 MySQL 私有语法
+
+### Requirement: 评论删除可审计
+
+系统 SHALL 在删除评论（本人或管理员，含级联删除二级回复）时记录审计信息，使删除操作可追溯：审计内容 SHALL 包含操作人用户 ID、被删除的目标评论 ID、级联删除的评论数量、所属文章 ID、删除时间；审计记录 SHALL 写入统一操作日志集合（MongoDB `common_operation_log`），与既有操作日志链路一致。
+
+#### Scenario: 删除一级评论记录审计
+
+- **WHEN** 管理员或评论本人删除一条一级评论（其下存在多条回复）
+- **THEN** 操作日志集合新增一条记录，包含操作人 ID、目标评论 ID、级联删除的评论总数（含回复）、文章 ID 与删除时间
+
+#### Scenario: 删除单条回复记录审计
+
+- **WHEN** 用户删除一条二级回复
+- **THEN** 操作日志集合新增一条记录，级联数量为 1
+
+### Requirement: 对外可见评论可得性基线
+
+系统 SHALL 保证文章对外评论列表（`/articles/{articleId}/comments`）返回所有 `status=APPROVED` 且未逻辑删除（`deleted=0`）的评论；任何使评论不可见的操作（删除）SHALL 经过审计日志记录，禁止产生"无记录的全量不可见"状态。
+
+#### Scenario: 列表只返回可见评论
+
+- **WHEN** 游客或登录用户查询文章评论列表
+- **THEN** 返回记录均为 `APPROVED` 且 `deleted=0` 的评论，数量与数据库该状态计数一致
+
+#### Scenario: 评论数计数与可见评论一致
+
+- **WHEN** 文章详情展示评论数
+- **THEN** 展示的评论数等于该文章对外可见评论的实际数量（Redis 计数与 PG 可见评论数最终一致，删除/新建后同步更新）
